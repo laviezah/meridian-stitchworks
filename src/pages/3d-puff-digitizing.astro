@@ -1,0 +1,143 @@
+---
+import ServiceLayout from '../layouts/ServiceLayout.astro';
+import SpecTable from '../components/SpecTable.astro';
+import FaqAccordion from '../components/FaqAccordion.astro';
+import { PAGES_CONFIG } from '../lib/site-data';
+
+const page = PAGES_CONFIG.puffDigitizing;
+
+const puffSpecs = {
+  title: '3D Puff Design Rules & Engineering Limits',
+  subtitle: 'Strict parameters required to ensure clean foam perforation and full satin coverage.',
+  headers: ['Parameter', 'Optimal Range', 'Absolute Limit', 'Production Consequence'],
+  rows: [
+    ['Satin Column Width', '4.0 mm – 7.5 mm', 'Min 3.0 mm / Max 9.5 mm', 'Below 3mm tears foam off; above 10mm stitches snag easily'],
+    ['Stitch Density Increase', '+40% to +50% over flat', '0.22mm to 0.26mm spacing', 'Ensures foam is 100% hidden without background show-through'],
+    ['Foam Thickness', '2.0 mm – 3.0 mm EVA', 'Max 3.5 mm on heavy twill', 'Standard 2.5mm EVA gives bold relief with clean tear-away'],
+    ['Open-End Capping Angle', 'Sharp triangles / 45° angles', 'Flat open ends prohibited', 'Programmed needle punches cleanly guillotine the foam edge'],
+    ['Machine Stop (Frame-Out)', 'Sequenced after flat elements', 'Mandatory color change', 'Allows operator to lay down foam sheet and tape corners'],
+  ],
+};
+---
+
+<ServiceLayout
+  title={page.title}
+  description={page.metaDescription}
+  serviceName={page.name}
+  h1={page.h1}
+  lead="3D puff embroidery delivers bold, tactile, retail-grade dimension on caps and heavy outerwear. Our specialist 3D puff digitizing files feature calibrated column densities, programmed machine stops, and sharp capping stitches that guillotine foam cleanly."
+  pillar="digitizing"
+  breadcrumbs={[
+    { name: 'Services', url: '/embroidery-digitizing/' },
+    { name: page.name, url: page.url },
+  ]}
+  turnaround="12–24h Standard • 2–4h Rush Available"
+  supportedFormats={[
+    'Tajima (.DST)',
+    'Brother (.PES)',
+    'Melco (.EXP)',
+    'Wilcom (.EMB)',
+    'Janome (.JEF)',
+    'Husqvarna (.VP3)',
+  ]}
+  features={[
+    'Calibrated +45% satin density for complete foam coverage',
+    'Chiseled end-capping stitches for zero-fringe tear-away',
+    'Programmed machine pause stops for easy foam placement',
+    'Compatible with standard 2mm–3mm EVA embroidery foam',
+  ]}
+  relatedServices={[
+    {
+      title: 'Cap & Hat Digitizing',
+      href: '/cap-digitizing/',
+      description: 'The primary headwear application for 3D puff letters and logos.',
+    },
+    {
+      title: 'Left Chest Digitizing',
+      href: '/left-chest-digitizing/',
+      description: 'Flat companion embroidery files for complete apparel programs.',
+    },
+    {
+      title: 'Custom Patches',
+      href: '/custom-patches/',
+      description: 'Physical patches with 3D sculpted PVC or embroidered textures.',
+    },
+  ]}
+>
+  {/* The Science of 3D Puff */}
+  <section class="space-y-4">
+    <span class="section-tag">Foam Physics</span>
+    <h2 class="text-2xl sm:text-3xl font-display font-bold text-ivory-100 tracking-tight">
+      How High-Density Capping Creates Flawless 3D Puff
+    </h2>
+    <p class="text-sm sm:text-base text-meridian-muted leading-relaxed">
+      3D puff is not simply standard embroidery sewn over foam. If you sew a standard file over EVA foam, the foam will peek through thin satin stitches, open column ends will leave ragged edges of colored rubber exposed, and loose loops will catch and unravel.
+    </p>
+    <p class="text-sm sm:text-base text-meridian-muted leading-relaxed">
+      A true 3D puff digitizing file is engineered like a precision cutting die. First, underlay runs tack the foam into place. Second, sharp triangular 'capping' stitches punch through the perimeter of every letter terminal, perforating the foam along the exact cut line. Finally, ultra-dense satin top-stitches cover the foam completely, pulling tight to seal the edges and sever the waste foam so your operator can tear it away in one clean motion.
+    </p>
+  </section>
+
+  {/* 4 Steps to 3D Puff Success */}
+  <section class="space-y-4 pt-4">
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+      <div class="card-surface p-6 border-charcoal-800">
+        <h3 class="text-base font-display font-bold text-ivory-100 mb-2 flex items-center gap-2">
+          <span class="text-gold-400 font-mono text-sm">01.</span> Flat Base Sequencing
+        </h3>
+        <p class="text-xs text-meridian-muted leading-relaxed">
+          Any flat background fills, small secondary lettering, or border details are digitized to run first on the garment before the foam is introduced.
+        </p>
+      </div>
+
+      <div class="card-surface p-6 border-charcoal-800">
+        <h3 class="text-base font-display font-bold text-ivory-100 mb-2 flex items-center gap-2">
+          <span class="text-gold-400 font-mono text-sm">02.</span> Programmed Frame-Out Stop
+        </h3>
+        <p class="text-xs text-meridian-muted leading-relaxed">
+          The file automatically halts your machine and indexes the pantograph forward so your operator can lay down the EVA foam sheet without manual button presses.
+        </p>
+      </div>
+
+      <div class="card-surface p-6 border-charcoal-800">
+        <h3 class="text-base font-display font-bold text-ivory-100 mb-2 flex items-center gap-2">
+          <span class="text-gold-400 font-mono text-sm">03.</span> Guillotine Capping Stitches
+        </h3>
+        <p class="text-xs text-meridian-muted leading-relaxed">
+          Open letter ends (such as the ends of 'E', 'H', or 'T') are programmed with triangular needle penetrations that slice the foam clean off at the boundary.
+        </p>
+      </div>
+
+      <div class="card-surface p-6 border-charcoal-800">
+        <h3 class="text-base font-display font-bold text-ivory-100 mb-2 flex items-center gap-2">
+          <span class="text-gold-400 font-mono text-sm">04.</span> Heavy-Duty Satin Seal
+        </h3>
+        <p class="text-xs text-meridian-muted leading-relaxed">
+          Satin stitches run at 0.22mm to 0.25mm density spacing, locking the foam down firmly and ensuring complete color encapsulation from every viewing angle.
+        </p>
+      </div>
+    </div>
+  </section>
+
+  {/* Technical Rules Matrix */}
+  <section id="specifications" class="space-y-4 pt-4">
+    <SpecTable
+      title={puffSpecs.title}
+      subtitle={puffSpecs.subtitle}
+      tag="Design Tolerances"
+      headers={puffSpecs.headers}
+      rows={puffSpecs.rows}
+      caption="Our team pre-flights all artwork submitted for 3D puff and advises if column widths require widening or tapering."
+    />
+  </section>
+
+  {/* Puff FAQs */}
+  <section class="pt-6">
+    <FaqAccordion
+      faqs={page.faqs || []}
+      title="3D Puff Digitizing FAQ"
+      subtitle="Frequently asked questions about foam thickness, combination files, and machine setups."
+      tag="3D Puff FAQ"
+    />
+  </section>
+</ServiceLayout>

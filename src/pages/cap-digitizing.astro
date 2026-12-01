@@ -1,0 +1,143 @@
+---
+import ServiceLayout from '../layouts/ServiceLayout.astro';
+import SpecTable from '../components/SpecTable.astro';
+import FaqAccordion from '../components/FaqAccordion.astro';
+import { PAGES_CONFIG } from '../lib/site-data';
+
+const page = PAGES_CONFIG.capDigitizing;
+
+const capSpecs = {
+  title: 'Cap Profile & Dimensional Guidelines',
+  subtitle: 'Engineered safe boundaries for standard 270° rotary cap frames and hooping systems.',
+  headers: ['Cap Profile', 'Recommended Max Height', 'Recommended Max Width', 'Digitizing Strategy'],
+  rows: [
+    ['Structured 6-Panel (Mid-Profile)', '2.25 inches (57 mm)', '4.50 inches (114 mm)', 'Bottom-up, center-out pathing; seam bridging'],
+    ['Low-Profile Unstructured Dad Hat', '2.00 inches (50 mm)', '4.25 inches (108 mm)', 'Heavy tatami base underlay to counter fabric rippling'],
+    ['High-Profile Trucker (e.g. Richardson 112)', '2.50–2.75 inches (70 mm)', '4.75 inches (120 mm)', 'Reinforced vertical tacking for foam/mesh front'],
+    ['Cap Side / Temple Panels', '1.25–1.50 inches (38 mm)', '2.50 inches (63 mm)', 'Compact sequencing avoiding extreme curve distortion'],
+    ['Cap Arch / Back Closure Strap', '0.75–1.00 inches (25 mm)', '3.50 inches (89 mm)', 'Curved pathing matching standard plastic/cloth strap arcs'],
+  ],
+};
+---
+
+<ServiceLayout
+  title={page.title}
+  description={page.metaDescription}
+  serviceName={page.name}
+  h1={page.h1}
+  lead="Cap embroidery is notoriously unforgiving. Our cap digitizing files are sequenced from the center-outward and bottom-up to prevent fabric shifting, center-seam bunching, and broken needles on 270° rotary frames."
+  pillar="digitizing"
+  breadcrumbs={[
+    { name: 'Services', url: '/embroidery-digitizing/' },
+    { name: page.name, url: page.url },
+  ]}
+  turnaround="12–24h Standard • 2–4h Rush Available"
+  supportedFormats={[
+    'Tajima (.DST)',
+    'Brother (.PES)',
+    'Melco (.EXP)',
+    'Wilcom (.EMB)',
+    'Janome (.JEF)',
+    'Husqvarna (.VP3)',
+  ]}
+  features={[
+    'Center-out, bottom-up pathing logic',
+    'Reinforced vertical center seam bridging',
+    'Profile-matched compensation (Mid, Low, Trucker)',
+    'Rotary cap frame stitch angle calibration',
+  ]}
+  relatedServices={[
+    {
+      title: '3D Puff Digitizing',
+      href: '/3d-puff-digitizing/',
+      description: 'Dimensional foam embroidery for high-impact cap front graphics.',
+    },
+    {
+      title: 'Patch Digitizing',
+      href: '/patch-digitizing/',
+      description: 'Clean files formatted for cap-sized emblem sew-outs.',
+    },
+    {
+      title: 'Left Chest Digitizing',
+      href: '/left-chest-digitizing/',
+      description: 'Matching chest logos for complete uniform and apparel programs.',
+    },
+  ]}
+>
+  {/* The Mechanics of Cap Digitizing */}
+  <section class="space-y-4">
+    <span class="section-tag">Cap Engineering</span>
+    <h2 class="text-2xl sm:text-3xl font-display font-bold text-ivory-100 tracking-tight">
+      Overcoming the Curved Surface and Center Seam
+    </h2>
+    <p class="text-sm sm:text-base text-meridian-muted leading-relaxed">
+      Unlike flat garment embroidery, caps are hooped around a curved cylinder. As the needle travels outward, the fabric naturally wants to push away from the hoop, causing outlines to separate from fills. On 6-panel hats, the needle must also punch through four thick layers of folded twill and stiff buckram at the vertical center seam.
+    </p>
+    <p class="text-sm sm:text-base text-meridian-muted leading-relaxed">
+      Standard flat digitizing will fail on a cap. Meridian Stitchworks uses specialized cap pathing techniques: we program elements to sew from the bottom crown upward toward the button, and from the center seam outward to the sides. This pushes excess fabric smoothly toward the edges rather than gathering it into ugly wrinkles at the seam.
+    </p>
+  </section>
+
+  {/* Technical Highlights Grid */}
+  <section class="space-y-4 pt-4">
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+      <div class="card-surface p-6 border-charcoal-800">
+        <h3 class="text-base font-display font-bold text-ivory-100 mb-2 flex items-center gap-2">
+          <span class="text-gold-400 font-mono text-sm">01.</span> Seam Crossing Underlay
+        </h3>
+        <p class="text-xs text-meridian-muted leading-relaxed">
+          We lay down specialized horizontal bridge stitches across the thick vertical crown seam before applying satin topstitches. This flattens the ridge, preventing needle deflection and thread slicing.
+        </p>
+      </div>
+
+      <div class="card-surface p-6 border-charcoal-800">
+        <h3 class="text-base font-display font-bold text-ivory-100 mb-2 flex items-center gap-2">
+          <span class="text-gold-400 font-mono text-sm">02.</span> Bottom-Up Sequencing
+        </h3>
+        <p class="text-xs text-meridian-muted leading-relaxed">
+          Stitching begins closest to the cap visor where clamping tension is highest, advancing upward toward the loose crown. This prevents the fabric from bubbling or flagging during rotation.
+        </p>
+      </div>
+
+      <div class="card-surface p-6 border-charcoal-800">
+        <h3 class="text-base font-display font-bold text-ivory-100 mb-2 flex items-center gap-2">
+          <span class="text-gold-400 font-mono text-sm">03.</span> Structured vs Unstructured
+        </h3>
+        <p class="text-xs text-meridian-muted leading-relaxed">
+          Structured caps with buckram can handle higher stitch densities. Unstructured dad hats receive lighter tatami fills and enhanced edge-walk underlay to avoid chewing up the soft cotton twill.
+        </p>
+      </div>
+
+      <div class="card-surface p-6 border-charcoal-800">
+        <h3 class="text-base font-display font-bold text-ivory-100 mb-2 flex items-center gap-2">
+          <span class="text-gold-400 font-mono text-sm">04.</span> Popular Blank Testing
+        </h3>
+        <p class="text-xs text-meridian-muted leading-relaxed">
+          Our parameters are calibrated against the industry's most popular headwear blanks: Richardson 112, Yupoong 6606 Classic Retro Trucker, Flexfit 6277, and Otto Cap snapbacks.
+        </p>
+      </div>
+    </div>
+  </section>
+
+  {/* Specification Table */}
+  <section id="specifications" class="space-y-4 pt-4">
+    <SpecTable
+      title={capSpecs.title}
+      subtitle={capSpecs.subtitle}
+      tag="Dimensional Specs"
+      headers={capSpecs.headers}
+      rows={capSpecs.rows}
+      caption="Dimensions reflect safe embroidery boundaries for commercial cap frames. Low-profile hats may require conservative height ceilings."
+    />
+  </section>
+
+  {/* Cap FAQs */}
+  <section class="pt-6">
+    <FaqAccordion
+      faqs={page.faqs || []}
+      title="Cap &amp; Hat Digitizing FAQ"
+      subtitle="Frequently asked questions about cap frames, seam compensation, and sizing limits."
+      tag="Cap FAQ"
+    />
+  </section>
+</ServiceLayout>

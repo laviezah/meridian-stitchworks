@@ -1,0 +1,204 @@
+---
+const digitizingLinks = [
+  { name: 'All Digitizing Services', href: '/embroidery-digitizing/' },
+  { name: 'Cap & Hat Digitizing', href: '/cap-digitizing/' },
+  { name: '3D Puff Digitizing', href: '/3d-puff-digitizing/' },
+  { name: 'Left Chest Digitizing', href: '/left-chest-digitizing/' },
+  { name: 'Jacket Back Digitizing', href: '/jacket-back-digitizing/' },
+  { name: 'Appliqué Digitizing', href: '/applique-digitizing/' },
+  { name: 'Chenille Digitizing', href: '/chenille-digitizing/' },
+  { name: 'Patch Digitizing', href: '/patch-digitizing/' },
+];
+
+const patchLinks = [
+  { name: 'All Custom Patches', href: '/custom-patches/' },
+  { name: 'Embroidered Patches', href: '/embroidered-patches/' },
+  { name: 'Woven Patches', href: '/woven-patches/' },
+  { name: 'Chenille Patches', href: '/chenille-patches/' },
+  { name: 'PVC Rubber Patches', href: '/pvc-patches/' },
+  { name: 'Wholesale Patches', href: '/wholesale-patches/' },
+];
+---
+
+<div 
+  id="mobile-nav-drawer" 
+  class="fixed inset-0 z-50 transform translate-x-full transition-transform duration-300 ease-in-out lg:hidden"
+  role="dialog" 
+  aria-modal="true" 
+  aria-label="Mobile Navigation Menu"
+  aria-hidden="true"
+>
+  {/* Dark Backdrop */}
+  <div id="mobile-nav-backdrop" class="fixed inset-0 bg-charcoal-950/80 backdrop-blur-sm transition-opacity opacity-0 pointer-events-none"></div>
+
+  {/* Drawer Content */}
+  <div class="relative ml-auto w-full max-w-sm h-full bg-charcoal-900 border-l border-charcoal-700 p-6 flex flex-col justify-between overflow-y-auto shadow-2xl">
+    <div>
+      {/* Drawer Header */}
+      <div class="flex items-center justify-between pb-4 border-b border-charcoal-700">
+        <a href="/" class="flex items-center gap-2">
+          <img src="/favicon.svg" alt="" class="w-7 h-7" width="28" height="28" />
+          <span class="font-display font-bold text-sm tracking-widest uppercase text-ivory-100">
+            MERIDIAN <span class="text-gold-400 font-normal">STITCHWORKS</span>
+          </span>
+        </a>
+        <button 
+          type="button" 
+          id="close-mobile-nav" 
+          class="p-2 rounded-md text-meridian-muted hover:text-ivory-100 hover:bg-charcoal-800 focus:outline-none focus:ring-2 focus:ring-gold-400"
+          aria-label="Close navigation menu"
+        >
+          <svg class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      {/* Nav List with expandable sections */}
+      <nav class="mt-6 space-y-6">
+        <div>
+          <p class="text-xs font-mono uppercase tracking-wider text-gold-400 font-semibold mb-2">
+            Embroidery Digitizing
+          </p>
+          <ul class="space-y-1.5 pl-2 list-none p-0 m-0 border-l border-charcoal-700">
+            {digitizingLinks.map((item) => (
+              <li>
+                <a 
+                  href={item.href} 
+                  class="block py-1.5 px-3 text-sm text-ivory-200 hover:text-gold-300 hover:bg-charcoal-800/60 rounded transition-colors"
+                >
+                  {item.name}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </div>
+
+        <div>
+          <p class="text-xs font-mono uppercase tracking-wider text-gold-400 font-semibold mb-2">
+            Custom Patches
+          </p>
+          <ul class="space-y-1.5 pl-2 list-none p-0 m-0 border-l border-charcoal-700">
+            {patchLinks.map((item) => (
+              <li>
+                <a 
+                  href={item.href} 
+                  class="block py-1.5 px-3 text-sm text-ivory-200 hover:text-gold-300 hover:bg-charcoal-800/60 rounded transition-colors"
+                >
+                  {item.name}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </div>
+
+        <div>
+          <p class="text-xs font-mono uppercase tracking-wider text-gold-400 font-semibold mb-2">
+            Artwork &amp; Production
+          </p>
+          <ul class="space-y-1.5 pl-2 list-none p-0 m-0 border-l border-charcoal-700">
+            <li>
+              <a href="/vector-art-services/" class="block py-1.5 px-3 text-sm text-ivory-200 hover:text-gold-300 hover:bg-charcoal-800/60 rounded transition-colors">
+                Vector Art Services
+              </a>
+            </li>
+            <li>
+              <a href="/how-it-works/" class="block py-1.5 px-3 text-sm text-ivory-200 hover:text-gold-300 hover:bg-charcoal-800/60 rounded transition-colors">
+                How It Works
+              </a>
+            </li>
+            <li>
+              <a href="/pricing/" class="block py-1.5 px-3 text-sm text-ivory-200 hover:text-gold-300 hover:bg-charcoal-800/60 rounded transition-colors">
+                Pricing &amp; Turnaround
+              </a>
+            </li>
+            <li>
+              <a href="/portfolio/" class="block py-1.5 px-3 text-sm text-ivory-200 hover:text-gold-300 hover:bg-charcoal-800/60 rounded transition-colors">
+                Portfolio &amp; Gallery
+              </a>
+            </li>
+            <li>
+              <a href="/resources/" class="block py-1.5 px-3 text-sm text-ivory-200 hover:text-gold-300 hover:bg-charcoal-800/60 rounded transition-colors">
+                Resources &amp; Guides
+              </a>
+            </li>
+            <li>
+              <a href="/about/" class="block py-1.5 px-3 text-sm text-ivory-200 hover:text-gold-300 hover:bg-charcoal-800/60 rounded transition-colors">
+                About Meridian
+              </a>
+            </li>
+            <li>
+              <a href="/contact/" class="block py-1.5 px-3 text-sm text-ivory-200 hover:text-gold-300 hover:bg-charcoal-800/60 rounded transition-colors">
+                Contact &amp; Support
+              </a>
+            </li>
+          </ul>
+        </div>
+      </nav>
+    </div>
+
+    {/* Drawer Bottom Actions */}
+    <div class="pt-6 border-t border-charcoal-700 mt-6">
+      <div class="mb-4 px-3 py-2 rounded bg-charcoal-800/80 border border-charcoal-700 text-center">
+        <p class="text-[10px] font-mono uppercase tracking-wider text-gold-400 font-semibold">
+          ★ American Craft Standards
+        </p>
+        <p class="text-[11px] text-ivory-300 mt-0.5">
+          Precision in Every Stitch • Quality in Every Patch
+        </p>
+      </div>
+
+      <a href="/get-a-quote/" class="w-full btn-primary py-3 text-center justify-center font-bold text-sm block">
+        Get a Fast Quote
+      </a>
+      <div class="mt-4 text-center">
+        <a href="mailto:quotes@meridianstitchworks.com" class="text-xs text-gold-400 font-mono hover:underline">
+          quotes@meridianstitchworks.com
+        </a>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  const mobileDrawer = document.getElementById('mobile-nav-drawer');
+  const backdrop = document.getElementById('mobile-nav-backdrop');
+  const closeBtn = document.getElementById('close-mobile-nav');
+
+  function closeDrawer() {
+    if (mobileDrawer && backdrop) {
+      mobileDrawer.classList.add('translate-x-full');
+      mobileDrawer.setAttribute('aria-hidden', 'true');
+      backdrop.classList.add('opacity-0', 'pointer-events-none');
+      backdrop.classList.remove('opacity-100');
+      document.body.style.overflow = '';
+    }
+  }
+
+  if (closeBtn) {
+    closeBtn.addEventListener('click', closeDrawer);
+  }
+
+  if (backdrop) {
+    backdrop.addEventListener('click', closeDrawer);
+  }
+
+  // Handle escape key
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+      closeDrawer();
+    }
+  });
+
+  // Listen to custom open event triggered by header button
+  window.addEventListener('open-mobile-nav', () => {
+    if (mobileDrawer && backdrop) {
+      mobileDrawer.classList.remove('translate-x-full');
+      mobileDrawer.setAttribute('aria-hidden', 'false');
+      backdrop.classList.remove('opacity-0', 'pointer-events-none');
+      backdrop.classList.add('opacity-100');
+      document.body.style.overflow = 'hidden';
+      closeBtn?.focus();
+    }
+  });
+</script>

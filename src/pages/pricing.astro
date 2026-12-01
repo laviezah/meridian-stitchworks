@@ -1,0 +1,430 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import TrustBadges from '../components/TrustBadges.astro';
+import FaqAccordion from '../components/FaqAccordion.astro';
+import { PAGES_CONFIG, PRICING_TABLES, SITE_INFO } from '../lib/site-data';
+import { getCanonicalUrl } from '../lib/seo';
+
+const page = PAGES_CONFIG.pricing;
+
+const webPageSchema = {
+  '@context': 'https://schema.org',
+  '@type': 'WebPage',
+  name: page.h1,
+  description: page.metaDescription,
+  url: 'https://meridianstitchworks.com/pricing/',
+  publisher: {
+    '@id': 'https://meridianstitchworks.com/#organization',
+  },
+};
+
+const serviceSchema = {
+  '@context': 'https://schema.org',
+  '@type': 'Service',
+  name: 'Commercial Embroidery Digitizing & Custom Patch Production',
+  provider: {
+    '@id': 'https://meridianstitchworks.com/#organization',
+  },
+  url: 'https://meridianstitchworks.com/pricing/',
+  description: page.metaDescription,
+  hasOfferCatalog: {
+    '@type': 'OfferCatalog',
+    name: 'Meridian Stitchworks B2B Pricing Catalog',
+    itemListElement: [
+      ...PRICING_TABLES.digitizingTiers.map((tier) => ({
+        '@type': 'Offer',
+        name: tier.title,
+        price: tier.priceNote,
+        priceCurrency: 'USD',
+        description: tier.description,
+      })),
+      ...PRICING_TABLES.patchVolumeTiers.map((tier) => ({
+        '@type': 'Offer',
+        name: `Custom Patches - ${tier.quantity}`,
+        price: tier.embroideredUnit,
+        priceCurrency: 'USD',
+        description: `Custom patches wholesale volume tier ${tier.quantity} with ${tier.turnaround} turnaround`,
+      })),
+      ...PRICING_TABLES.vectorArtTiers.map((tier) => ({
+        '@type': 'Offer',
+        name: tier.title,
+        price: tier.priceNote,
+        priceCurrency: 'USD',
+        description: tier.description,
+      })),
+    ],
+  },
+};
+
+const faqSchema = page.faqs && page.faqs.length > 0 ? {
+  '@context': 'https://schema.org',
+  '@type': 'FAQPage',
+  mainEntity: page.faqs.map((faq) => ({
+    '@type': 'Question',
+    name: faq.question,
+    acceptedAnswer: {
+      '@type': 'Answer',
+      text: faq.answer,
+    },
+  })),
+} : null;
+
+const schemas = [webPageSchema, serviceSchema, ...(faqSchema ? [faqSchema] : [])];
+---
+
+<BaseLayout
+  title={page.title}
+  description={page.metaDescription}
+  canonicalUrl={getCanonicalUrl(page.url)}
+  schema={schemas}
+>
+  {/* Hero Header */}
+  <section class="relative border-b border-charcoal-700/60 bg-gradient-to-b from-charcoal-950 via-charcoal-900 to-charcoal-950 pt-12 pb-16 sm:pb-24 text-center overflow-hidden">
+    <div class="absolute inset-0 bg-[radial-gradient(ellipse_80%_80%_at_50%_-20%,rgba(197,168,105,0.12),rgba(255,255,255,0))] pointer-events-none" aria-hidden="true"></div>
+
+    <div class="relative max-w-4xl mx-auto px-4 sm:px-6">
+      <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-gold-500/10 border border-gold-500/25 text-gold-300 text-xs font-mono font-medium tracking-wide uppercase mb-4 shadow-sm">
+        <span class="w-1.5 h-1.5 rounded-full bg-gold-400 animate-pulse"></span>
+        Transparent B2B Production Rates
+      </div>
+      
+      <h1 class="text-3xl sm:text-4xl md:text-5xl font-display font-extrabold text-ivory-100 tracking-tight leading-tight">
+        {page.h1}
+      </h1>
+
+      <p class="mt-4 text-base sm:text-lg text-ivory-300 leading-relaxed max-w-2xl mx-auto">
+        {page.metaDescription}
+      </p>
+
+      {/* Industrial Craft Standards Callout */}
+      <div class="mt-6 inline-flex flex-wrap items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-charcoal-900/80 border border-charcoal-800 text-xs text-ivory-200">
+        <span class="text-gold-400 font-semibold tracking-wider uppercase font-mono text-[11px]">Industrial Standard:</span>
+        <span>Zero hidden export fees, free minor adjustments for 30 days, and machine-tested run sheets included.</span>
+      </div>
+
+      <div class="mt-8 flex flex-wrap justify-center gap-4">
+        <a href="/get-a-quote/" class="btn-primary text-xs py-3.5 px-8 font-bold tracking-wider">
+          Request a Custom Quote
+        </a>
+        <a href="#digitizing-pricing" class="btn-secondary text-xs py-3.5 px-7 font-semibold">
+          View Digitizing Tiers
+        </a>
+      </div>
+    </div>
+  </section>
+
+  {/* Machine Badges */}
+  <TrustBadges variant="compact" class="border-b border-charcoal-800" />
+
+  {/* SECTION 1: Digitizing Tiers Section */}
+  <section id="digitizing-pricing" class="py-16 sm:py-24 bg-charcoal-950" aria-labelledby="digitizing-heading">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="text-center max-w-3xl mx-auto mb-16">
+        <span class="section-tag">Embroidery Digitizing</span>
+        <h2 id="digitizing-heading" class="text-2xl sm:text-3xl md:text-4xl font-display font-bold text-ivory-100 tracking-tight">
+          Commercial Digitizing Tiers
+        </h2>
+        <p class="mt-4 text-sm sm:text-base text-meridian-muted leading-relaxed">
+          Predictable flat-rate pricing based on design placement and complexity. Never pay per 1,000 stitches or deal with unexpected invoice spikes.
+        </p>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-8 items-stretch">
+        {PRICING_TABLES.digitizingTiers.map((tier) => (
+          <div class:list={[
+            'card-surface p-7 sm:p-9 flex flex-col justify-between transition-all duration-300 relative',
+            tier.isPopular ? 'border-gold-500/60 shadow-craft ring-1 ring-gold-500/30' : 'border-charcoal-800 hover:border-gold-500/30'
+          ]}>
+            {tier.isPopular && (
+              <div class="absolute -top-3.5 left-1/2 -translate-x-1/2 px-3.5 py-1 rounded-full bg-gold-500 text-charcoal-950 font-mono text-[10px] font-bold tracking-widest uppercase shadow-md">
+                Most Popular for Shops
+              </div>
+            )}
+            <div>
+              <h3 class="text-xl font-display font-bold text-ivory-100 mb-2">
+                {tier.title}
+              </h3>
+
+              <div class="mt-4 mb-3 flex items-baseline gap-1.5">
+                <span class="font-mono text-3xl sm:text-4xl font-extrabold text-gold-400">
+                  {tier.priceNote}
+                </span>
+                <span class="text-xs text-meridian-muted font-mono">/ flat rate</span>
+              </div>
+
+              <p class="text-xs text-meridian-muted leading-relaxed mb-5">
+                {tier.description}
+              </p>
+
+              <div class="text-[11px] font-mono text-gold-300/90 bg-charcoal-900 px-3 py-2 rounded mb-6 border border-charcoal-750 flex items-center justify-between">
+                <span class="text-meridian-muted uppercase tracking-wider text-[10px]">Turnaround SLA:</span>
+                <span class="font-bold">{tier.turnaround}</span>
+              </div>
+
+              <ul class="space-y-3 text-xs text-ivory-300 border-t border-charcoal-800 pt-5 mb-8 list-none p-0">
+                {tier.features.map((feat) => (
+                  <li class="flex items-start gap-2.5">
+                    <svg class="w-4 h-4 text-gold-400 flex-shrink-0 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
+                    </svg>
+                    <span>{feat}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+
+            <a 
+              href={tier.ctaUrl} 
+              class:list={[
+                'w-full py-3.5 text-xs text-center justify-center font-bold block rounded tracking-wider uppercase transition-all',
+                tier.isPopular ? 'btn-primary' : 'btn-secondary'
+              ]}
+            >
+              Order This Tier &rarr;
+            </a>
+          </div>
+        ))}
+      </div>
+    </div>
+  </section>
+
+  {/* SECTION 2: Custom Patches Wholesale Volume Tiers */}
+  <section class="py-16 sm:py-24 bg-charcoal-900 border-t border-b border-charcoal-800" aria-labelledby="patches-volume-heading">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="text-center max-w-3xl mx-auto mb-16">
+        <span class="section-tag">Custom Patches</span>
+        <h2 id="patches-volume-heading" class="text-2xl sm:text-3xl md:text-4xl font-display font-bold text-ivory-100 tracking-tight">
+          Physical Patch Wholesale Volume Tiers
+        </h2>
+        <p class="mt-4 text-sm sm:text-base text-meridian-muted leading-relaxed">
+          Aggressive volume discounts for apparel brands, promotional distributors, uniform manufacturers, and public safety organizations.
+        </p>
+      </div>
+
+      {/* MOQ Notice Banner */}
+      <div class="mb-8 p-4 rounded-lg bg-gold-500/10 border border-gold-500/25 flex flex-wrap items-center justify-between gap-3 text-xs text-ivory-200">
+        <div class="flex items-center gap-2">
+          <span class="w-2 h-2 rounded-full bg-gold-400"></span>
+          <span><strong>Minimum Order Quantity (MOQ):</strong> 50 pieces for embroidered, woven, and chenille emblems (100 pieces for custom molded PVC rubber).</span>
+        </div>
+        <span class="font-mono text-gold-300 font-semibold uppercase tracking-wider text-[11px]">Wholesale Pricing Guaranteed</span>
+      </div>
+
+      {/* Responsive Table */}
+      <div class="overflow-x-auto rounded-lg border border-charcoal-800 shadow-craft">
+        <table class="w-full text-left text-xs sm:text-sm text-ivory-200">
+          <thead class="bg-charcoal-850 text-[11px] font-mono uppercase tracking-wider text-gold-400 border-b border-charcoal-800">
+            <tr>
+              <th scope="col" class="py-4 px-5">Quantity Tier</th>
+              <th scope="col" class="py-4 px-5">Embroidered Unit</th>
+              <th scope="col" class="py-4 px-5">Woven Unit</th>
+              <th scope="col" class="py-4 px-5">PVC Rubber Unit</th>
+              <th scope="col" class="py-4 px-5">Lead Time (Turnaround)</th>
+              <th scope="col" class="py-4 px-5">Production Notes</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-charcoal-800/80 bg-charcoal-950 font-mono">
+            {PRICING_TABLES.patchVolumeTiers.map((tier) => (
+              <tr class="hover:bg-charcoal-900/60 transition-colors">
+                <td class="py-4 px-5 font-bold text-ivory-100 whitespace-nowrap">{tier.quantity}</td>
+                <td class="py-4 px-5 text-gold-300 font-bold whitespace-nowrap">{tier.embroideredUnit}</td>
+                <td class="py-4 px-5 text-gold-300 font-bold whitespace-nowrap">{tier.wovenUnit}</td>
+                <td class="py-4 px-5 text-gold-300 font-bold whitespace-nowrap">{tier.pvcUnit}</td>
+                <td class="py-4 px-5 text-meridian-muted text-xs font-sans whitespace-nowrap">{tier.turnaround}</td>
+                <td class="py-4 px-5 text-meridian-muted text-xs font-sans leading-relaxed">{tier.notes}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
+      {/* Volume Benefits Callout Cards */}
+      <div class="mt-8 grid grid-cols-1 md:grid-cols-2 gap-6">
+        <div class="p-5 rounded-lg bg-charcoal-950 border border-charcoal-800 flex items-start gap-3.5">
+          <div class="w-8 h-8 rounded-full bg-gold-500/10 border border-gold-500/25 flex items-center justify-center text-gold-400 font-bold text-xs flex-shrink-0">
+            ✓
+          </div>
+          <div>
+            <strong class="text-ivory-100 text-sm font-semibold block">Free US Commercial Delivery on 500+ Units</strong>
+            <p class="text-xs text-meridian-muted mt-1 leading-relaxed">
+              All wholesale custom patch production runs of 500 pieces or more qualify for complimentary insured FedEx or UPS commercial shipping across the continental United States.
+            </p>
+          </div>
+        </div>
+
+        <div class="p-5 rounded-lg bg-charcoal-950 border border-charcoal-800 flex items-start gap-3.5">
+          <div class="w-8 h-8 rounded-full bg-gold-500/10 border border-gold-500/25 flex items-center justify-center text-gold-400 font-bold text-xs flex-shrink-0">
+            ★
+          </div>
+          <div>
+            <strong class="text-ivory-100 text-sm font-semibold block">Permanent Mold Archiving on 1,000+ Units</strong>
+            <p class="text-xs text-meridian-muted mt-1 leading-relaxed">
+              PVC molds, custom jacquard loom setups, and embroidery punch patterns are permanently archived in our cleanroom facility, guaranteeing $0 setup fees on all future reorders.
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <div class="mt-10 text-center">
+        <a href="/get-a-quote/?service=patches" class="btn-primary text-xs py-3.5 px-8 font-bold inline-block tracking-wider uppercase">
+          Request a Custom Patch Quote &rarr;
+        </a>
+      </div>
+    </div>
+  </section>
+
+  {/* SECTION 3: Vector Art & Color Separations Tiers */}
+  <section class="py-16 sm:py-24 bg-charcoal-950" aria-labelledby="vector-heading">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="text-center max-w-3xl mx-auto mb-16">
+        <span class="section-tag">Vector Artwork Services</span>
+        <h2 id="vector-heading" class="text-2xl sm:text-3xl md:text-4xl font-display font-bold text-ivory-100 tracking-tight">
+          Vector Art &amp; Color Separations Tiers
+        </h2>
+        <p class="mt-4 text-sm sm:text-base text-meridian-muted leading-relaxed">
+          Transform low-resolution bitmaps into infinitely scalable mathematical vector curves or print-ready film positive color separations.
+        </p>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-8 items-stretch">
+        {PRICING_TABLES.vectorArtTiers.map((tier) => (
+          <div class="card-surface p-7 sm:p-9 flex flex-col justify-between border-charcoal-800 hover:border-gold-500/30 transition-all duration-300">
+            <div>
+              <h3 class="text-xl font-display font-bold text-ivory-100 mb-2">
+                {tier.title}
+              </h3>
+
+              <div class="mt-4 mb-3 flex items-baseline gap-1.5">
+                <span class="font-mono text-3xl sm:text-4xl font-extrabold text-gold-400">
+                  {tier.priceNote}
+                </span>
+                <span class="text-xs text-meridian-muted font-mono">/ file</span>
+              </div>
+
+              <p class="text-xs text-meridian-muted leading-relaxed mb-5">
+                {tier.description}
+              </p>
+
+              <div class="text-[11px] font-mono text-gold-300/90 bg-charcoal-900 px-3 py-2 rounded mb-6 border border-charcoal-750 flex items-center justify-between">
+                <span class="text-meridian-muted uppercase tracking-wider text-[10px]">Turnaround:</span>
+                <span class="font-bold">{tier.turnaround}</span>
+              </div>
+
+              <ul class="space-y-3 text-xs text-ivory-300 border-t border-charcoal-800 pt-5 mb-8 list-none p-0">
+                {tier.features.map((feat) => (
+                  <li class="flex items-start gap-2.5">
+                    <svg class="w-4 h-4 text-gold-400 flex-shrink-0 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
+                    </svg>
+                    <span>{feat}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+
+            <a 
+              href={tier.ctaUrl} 
+              class="w-full btn-secondary py-3.5 text-xs text-center justify-center font-bold block rounded tracking-wider uppercase hover:border-gold-400"
+            >
+              Order Vector Service &rarr;
+            </a>
+          </div>
+        ))}
+      </div>
+    </div>
+  </section>
+
+  {/* SECTION 4: Production Guarantees & SLA Commitments */}
+  <section class="py-16 sm:py-24 bg-charcoal-900 border-t border-b border-charcoal-800" aria-labelledby="guarantees-heading">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="text-center max-w-3xl mx-auto mb-16">
+        <span class="section-tag">Trade Commitments</span>
+        <h2 id="guarantees-heading" class="text-2xl sm:text-3xl md:text-4xl font-display font-bold text-ivory-100 tracking-tight">
+          Production Guarantees &amp; SLA Commitments
+        </h2>
+        <p class="mt-4 text-sm sm:text-base text-meridian-muted leading-relaxed">
+          Transparent terms engineered to protect multi-head shop profitability and ensure complete peace of mind.
+        </p>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+        <div class="card-surface p-6 sm:p-7 border-charcoal-800">
+          <div class="w-10 h-10 rounded-lg bg-gold-500/10 border border-gold-500/25 flex items-center justify-center text-gold-400 font-mono font-bold mb-4">
+            01
+          </div>
+          <h3 class="text-base font-display font-bold text-ivory-100 mb-2">
+            Free 30-Day Minor Adjustments
+          </h3>
+          <p class="text-xs text-meridian-muted leading-relaxed">
+            Need density tweaks, pull compensation shifts, or size adjustments up to 15% after running a test sew-out? Revisions are completed within 2 hours at zero cost.
+          </p>
+        </div>
+
+        <div class="card-surface p-6 sm:p-7 border-charcoal-800">
+          <div class="w-10 h-10 rounded-lg bg-gold-500/10 border border-gold-500/25 flex items-center justify-center text-gold-400 font-mono font-bold mb-4">
+            02
+          </div>
+          <h3 class="text-base font-display font-bold text-ivory-100 mb-2">
+            Zero Hidden Export Fees
+          </h3>
+          <p class="text-xs text-meridian-muted leading-relaxed">
+            All native commercial machine formats (.DST, .DSB, .PES, .EXP, .EMB, .TAP) are included with every digitizing order. No extra format fees, ever.
+          </p>
+        </div>
+
+        <div class="card-surface p-6 sm:p-7 border-charcoal-800">
+          <div class="w-10 h-10 rounded-lg bg-gold-500/10 border border-gold-500/25 flex items-center justify-center text-gold-400 font-mono font-bold mb-4">
+            03
+          </div>
+          <h3 class="text-base font-display font-bold text-ivory-100 mb-2">
+            Digital 3D Sew-Out &amp; Run Sheet
+          </h3>
+          <p class="text-xs text-meridian-muted leading-relaxed">
+            Every file arrives with a true-to-thread 3D virtual proof and comprehensive PDF production run sheet listing exact stitch counts, dimensions, and needle color sequences.
+          </p>
+        </div>
+
+        <div class="card-surface p-6 sm:p-7 border-charcoal-800">
+          <div class="w-10 h-10 rounded-lg bg-gold-500/10 border border-gold-500/25 flex items-center justify-center text-gold-400 font-mono font-bold mb-4">
+            04
+          </div>
+          <h3 class="text-base font-display font-bold text-ivory-100 mb-2">
+            Transparent Hybrid Fulfillment
+          </h3>
+          <p class="text-xs text-meridian-muted leading-relaxed">
+            {SITE_INFO.disclosure}
+          </p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  {/* FAQs */}
+  <FaqAccordion
+    faqs={page.faqs || []}
+    title="Pricing &amp; Payment Questions"
+    subtitle="Clear information regarding payment terms, volume discounts, and revision policies."
+    tag="Pricing FAQ"
+  />
+
+  {/* Final Conversion CTA */}
+  <section class="py-16 sm:py-20 bg-gradient-to-b from-charcoal-900 to-charcoal-950 border-t border-charcoal-800 text-center">
+    <div class="max-w-4xl mx-auto px-4 sm:px-6">
+      <span class="section-tag">Request an Estimate</span>
+      <h2 class="text-2xl sm:text-3xl md:text-4xl font-display font-bold text-ivory-100 tracking-tight mt-2">
+        Get an Accurate Quote with Exact Stitch Counts
+      </h2>
+      <p class="mt-4 text-sm sm:text-base text-meridian-muted max-w-2xl mx-auto leading-relaxed">
+        Upload your artwork and substrate details. Our commercial estimators return an exact flat-rate quote and turnaround schedule within 1–2 hours.
+      </p>
+      <div class="mt-8 flex flex-wrap justify-center gap-4">
+        <a href="/get-a-quote/" class="btn-primary text-xs py-3.5 px-8 font-bold tracking-wider">
+          Request a Production Quote
+        </a>
+        <a href="/contact/" class="btn-secondary text-xs py-3.5 px-8 font-semibold">
+          Contact Customer Support
+        </a>
+      </div>
+    </div>
+  </section>
+</BaseLayout>

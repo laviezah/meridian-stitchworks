@@ -1,0 +1,143 @@
+---
+import ServiceLayout from '../layouts/ServiceLayout.astro';
+import SpecTable from '../components/SpecTable.astro';
+import FaqAccordion from '../components/FaqAccordion.astro';
+import { PAGES_CONFIG } from '../lib/site-data';
+
+const page = PAGES_CONFIG.leftChestDigitizing;
+
+const leftChestSpecs = {
+  title: 'Left-Chest Corporate Apparel Standards',
+  subtitle: 'Calibrated dimensions and stitch densities for standard corporate and workwear placements.',
+  headers: ['Garment Classification', 'Recommended Width', 'Recommended Height', 'Underlay Strategy'],
+  rows: [
+    ['Standard Cotton Piqué Polo', '3.50–3.75 in (89–95 mm)', '2.00–2.50 in (51–64 mm)', 'Perpendicular double-grid underlay with +0.38mm pull comp'],
+    ['Poly Performance / Moisture-Wicking', '3.25–3.50 in (83–89 mm)', '1.75–2.25 in (44–57 mm)', 'Lightweight contour + edge-walk; low density to prevent stiffness'],
+    ['Heavyweight Fleece / Hoodies', '3.50–4.00 in (89–102 mm)', '2.50–3.00 in (64–76 mm)', 'Tatami mesh stabilizer to prevent stitch sinking into loft'],
+    ['Woven Oxford / Dress Shirts', '3.00–3.25 in (76–83 mm)', '1.50–2.00 in (38–51 mm)', 'High-precision micro satin with sharp corners'],
+    ['Hi-Vis Safety Vests / Work Jackets', '3.75–4.25 in (95–108 mm)', '2.50–3.25 in (64–83 mm)', 'Heavy zig-zag underlay for coarse canvas and ballistic nylon'],
+  ],
+};
+---
+
+<ServiceLayout
+  title={page.title}
+  description={page.metaDescription}
+  serviceName={page.name}
+  h1={page.h1}
+  lead="Left-chest embroidery is the backbone of commercial apparel decoration. Our digitizing files are calibrated to prevent puckering on lightweight performance knits, maintain crisp micro-lettering, and sew cleanly across multi-head production runs."
+  pillar="digitizing"
+  breadcrumbs={[
+    { name: 'Services', url: '/embroidery-digitizing/' },
+    { name: page.name, url: page.url },
+  ]}
+  turnaround="12–24h Standard • 2–4h Rush Available"
+  supportedFormats={[
+    'Tajima (.DST)',
+    'Brother (.PES)',
+    'Melco (.EXP)',
+    'Wilcom (.EMB)',
+    'Janome (.JEF)',
+    'Husqvarna (.VP3)',
+  ]}
+  features={[
+    'Anti-puckering dual-grid underlay for stretchy knits',
+    'Crisp micro-lettering calibrated down to 4.5mm',
+    'Standard 3.5" to 3.75" corporate placement sizing',
+    'Free format conversions and size tweaks up to 15%',
+  ]}
+  relatedServices={[
+    {
+      title: 'Cap & Hat Digitizing',
+      href: '/cap-digitizing/',
+      description: 'Matching cap files for complete corporate uniform programs.',
+    },
+    {
+      title: 'Jacket Back Digitizing',
+      href: '/jacket-back-digitizing/',
+      description: 'Large-scale artwork digitizing for workwear and outerwear.',
+    },
+    {
+      title: 'Vector Art Services',
+      href: '/vector-art-services/',
+      description: 'Clean logo redraws before digitizing begins.',
+    },
+  ]}
+>
+  {/* The Challenge of Performance Knits */}
+  <section class="space-y-4">
+    <span class="section-tag">Performance Fabric Control</span>
+    <h2 class="text-2xl sm:text-3xl font-display font-bold text-ivory-100 tracking-tight">
+      Ending Puckering on Lightweight Moisture-Wicking Polos
+    </h2>
+    <p class="text-sm sm:text-base text-meridian-muted leading-relaxed">
+      Today's corporate apparel market is dominated by polyester performance knits—such as Nike Dri-FIT, Under Armour, and Adidas golf shirts. These stretchy fabrics have zero tolerance for poor digitizing. Excessive stitch density or incorrect push-pull compensation will pull the fabric into an unsightly 'bullet-proof' puckered ring around the logo that cannot be ironed out.
+    </p>
+    <p class="text-sm sm:text-base text-meridian-muted leading-relaxed">
+      Meridian Stitchworks uses sophisticated fabric-adaptive digitizing. We lay down an open-grid underlay that bonds the polo fabric directly to your backing stabilizer before the topstitches sew. We increase pull compensation along the grain line by +0.38mm to +0.42mm, counteracting fabric draw and ensuring perfectly circular circles and square borders.
+    </p>
+  </section>
+
+  {/* Micro-Lettering Precision */}
+  <section class="space-y-4 pt-4">
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+      <div class="card-surface p-6 border-charcoal-800">
+        <h3 class="text-base font-display font-bold text-ivory-100 mb-2 flex items-center gap-2">
+          <span class="text-gold-400 font-mono text-sm">01.</span> Micro-Lettering Legibility
+        </h3>
+        <p class="text-xs text-meridian-muted leading-relaxed">
+          Small corporate taglines and web URLs are manually reconstructed with center-walk underlays, slightly opened letter tracking, and calibrated stitch lengths to ensure zero thread knotting or loop clumping.
+        </p>
+      </div>
+
+      <div class="card-surface p-6 border-charcoal-800">
+        <h3 class="text-base font-display font-bold text-ivory-100 mb-2 flex items-center gap-2">
+          <span class="text-gold-400 font-mono text-sm">02.</span> Minimal Trims &amp; Jumps
+        </h3>
+        <p class="text-xs text-meridian-muted leading-relaxed">
+          Paths are sequenced intelligently to bury travel stitches beneath upcoming satin bars or fills, eliminating unnecessary automatic trims that slow down multi-head machines.
+        </p>
+      </div>
+
+      <div class="card-surface p-6 border-charcoal-800">
+        <h3 class="text-base font-display font-bold text-ivory-100 mb-2 flex items-center gap-2">
+          <span class="text-gold-400 font-mono text-sm">03.</span> Soft Hand Feel
+        </h3>
+        <p class="text-xs text-meridian-muted leading-relaxed">
+          By eliminating unnecessary stitch build-up, our files remain soft and supple against the wearer's chest rather than stiff like cardboard.
+        </p>
+      </div>
+
+      <div class="card-surface p-6 border-charcoal-800">
+        <h3 class="text-base font-display font-bold text-ivory-100 mb-2 flex items-center gap-2">
+          <span class="text-gold-400 font-mono text-sm">04.</span> Standard Hoop Fitting
+        </h3>
+        <p class="text-xs text-meridian-muted leading-relaxed">
+          Every file is proportioned to fit safely within standard 12cm or 15cm round magnetic and tubular hoops, preventing outer hoop collision risks.
+        </p>
+      </div>
+    </div>
+  </section>
+
+  {/* Specifications Table */}
+  <section id="specifications" class="space-y-4 pt-4">
+    <SpecTable
+      title={leftChestSpecs.title}
+      subtitle={leftChestSpecs.subtitle}
+      tag="Corporate Sizing"
+      headers={leftChestSpecs.headers}
+      rows={leftChestSpecs.rows}
+      caption="All left-chest orders include a 1:1 scale sew-out simulation PDF showing exact width, height, and stitch count."
+    />
+  </section>
+
+  {/* Left Chest FAQs */}
+  <section class="pt-6">
+    <FaqAccordion
+      faqs={page.faqs || []}
+      title="Left Chest Digitizing FAQ"
+      subtitle="Frequently asked questions regarding shirt fabrics, minimum text sizes, and stitch count optimization."
+      tag="Left Chest FAQ"
+    />
+  </section>
+</ServiceLayout>

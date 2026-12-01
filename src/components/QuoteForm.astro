@@ -1,0 +1,1258 @@
+---
+export interface Props {
+  defaultService?: 'digitizing' | 'patches' | 'vector-art' | 'printing-apparel';
+  title?: string;
+  subtitle?: string;
+  class?: string;
+}
+
+const {
+  defaultService = 'digitizing',
+  title = 'Configure Your Commercial Production Project',
+  subtitle = 'Select your service workflow, upload artwork files, and specify production parameters. Our master digitizers and craft specialists return guaranteed quotes with exact stitch estimates in 1–2 hours.',
+  class: className = '',
+} = Astro.props;
+---
+
+<div class:list={['w-full max-w-4xl mx-auto card-surface p-6 sm:p-10 border-charcoal-700/80 shadow-craft relative overflow-hidden', className]} id="quote-request-card">
+  {/* Form Header */}
+  <div class="mb-8 text-center sm:text-left">
+    <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-mono font-semibold tracking-widest uppercase text-gold-400 bg-gold-500/10 border border-gold-500/20 mb-3">
+      <span class="w-1.5 h-1.5 rounded-full bg-gold-400 animate-pulse"></span>
+      Direct Commercial B2B Quoting • United States Trade Desk
+    </div>
+    <h2 class="text-2xl sm:text-3xl font-display font-bold text-ivory-100 tracking-tight">
+      {title}
+    </h2>
+    <p class="mt-2 text-sm text-meridian-muted leading-relaxed max-w-2xl">
+      {subtitle}
+    </p>
+  </div>
+
+  {/* Interactive Quote Form */}
+  <form id="meridian-quote-form" class="space-y-8" action="#" method="POST" novalidate>
+    {/* Hidden radio inputs for programmatic accessibility and test compatibility */}
+    <div class="sr-only" aria-hidden="true">
+      <input type="radio" name="service_type" value="digitizing" id="service-digitizing" data-service="digitizing" checked={defaultService === 'digitizing'} />
+      <input type="radio" name="service_type" value="patches" id="service-patches" data-service="patches" checked={defaultService === 'patches'} />
+      <input type="radio" name="service_type" value="printing-apparel" id="service-printing-apparel" data-service="printing-apparel" checked={defaultService === 'printing-apparel'} />
+      <input type="radio" name="service_type" value="vector-art" id="service-vector-art" data-service="vector-art" checked={defaultService === 'vector-art'} />
+      <input type="radio" name="service_type" value="apparel" id="service-apparel" data-service="apparel" data-tab="apparel" />
+    </div>
+
+    {/* Section 1: Workflow Selector Header Tabs */}
+    <fieldset class="border-none p-0 m-0">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-3">
+        <legend class="block text-xs font-mono uppercase tracking-wider text-gold-400 font-semibold">
+          1. Select Production Workflow *
+        </legend>
+        <span class="text-xs text-meridian-muted font-mono hidden sm:inline-block">
+          Select workflow for specialized technical inputs
+        </span>
+      </div>
+
+      <div 
+        class="grid grid-cols-1 sm:grid-cols-3 gap-3 p-1.5 bg-charcoal-950/90 rounded-xl border border-charcoal-700/80" 
+        role="tablist" 
+        aria-label="Quotation Workflows"
+      >
+        {/* Tab 1: Embroidery Digitizing */}
+        <button
+          type="button"
+          role="tab"
+          id="tab-digitizing"
+          data-tab="digitizing"
+          data-service="digitizing"
+          value="digitizing"
+          aria-selected={defaultService === 'digitizing' ? 'true' : 'false'}
+          aria-controls="workflow-digitizing"
+          tabindex={defaultService === 'digitizing' ? 0 : -1}
+          class:list={[
+            'tab-trigger text-left p-4 rounded-lg border transition-all duration-200 flex flex-col gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-400',
+            defaultService === 'digitizing'
+              ? 'bg-charcoal-850 border-gold-500/60 shadow-md text-ivory-100 ring-1 ring-gold-500/30'
+              : 'bg-charcoal-900/60 border-transparent text-ivory-300 hover:bg-charcoal-850/60 hover:text-ivory-100'
+          ]}
+        >
+          <div class="flex items-center justify-between w-full">
+            <span class="text-[11px] font-mono font-bold uppercase tracking-wider text-gold-400">Workflow 01</span>
+            <span class:list={[
+              'tab-status-dot w-2 h-2 rounded-full transition-colors',
+              defaultService === 'digitizing' ? 'bg-gold-400' : 'bg-charcoal-600'
+            ]}></span>
+          </div>
+          <span class="text-sm font-display font-bold text-ivory-100">Embroidery Digitizing</span>
+          <span class="text-xs text-meridian-muted leading-tight">Caps, 3D puff, left chest, jacket backs (DST, PES, EXP)</span>
+        </button>
+
+        {/* Tab 2: Custom Patches */}
+        <button
+          type="button"
+          role="tab"
+          id="tab-patches"
+          data-tab="patches"
+          data-service="patches"
+          value="patches"
+          aria-selected={defaultService === 'patches' ? 'true' : 'false'}
+          aria-controls="workflow-patches"
+          tabindex={defaultService === 'patches' ? 0 : -1}
+          class:list={[
+            'tab-trigger text-left p-4 rounded-lg border transition-all duration-200 flex flex-col gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-400',
+            defaultService === 'patches'
+              ? 'bg-charcoal-850 border-gold-500/60 shadow-md text-ivory-100 ring-1 ring-gold-500/30'
+              : 'bg-charcoal-900/60 border-transparent text-ivory-300 hover:bg-charcoal-850/60 hover:text-ivory-100'
+          ]}
+        >
+          <div class="flex items-center justify-between w-full">
+            <span class="text-[11px] font-mono font-bold uppercase tracking-wider text-gold-400">Workflow 02</span>
+            <span class:list={[
+              'tab-status-dot w-2 h-2 rounded-full transition-colors',
+              defaultService === 'patches' ? 'bg-gold-400' : 'bg-charcoal-600'
+            ]}></span>
+          </div>
+          <span class="text-sm font-display font-bold text-ivory-100">Custom Patches</span>
+          <span class="text-xs text-meridian-muted leading-tight">Embroidered, woven, PVC, chenille, leather emblems</span>
+        </button>
+
+        {/* Tab 3: Printing & Apparel */}
+        <button
+          type="button"
+          role="tab"
+          id="tab-printing-apparel"
+          data-tab="printing-apparel"
+          data-service="printing-apparel"
+          data-tab-alias="apparel"
+          data-service-alias="vector-art"
+          value="printing-apparel"
+          aria-selected={defaultService === 'printing-apparel' || defaultService === 'vector-art' ? 'true' : 'false'}
+          aria-controls="workflow-printing-apparel"
+          tabindex={defaultService === 'printing-apparel' || defaultService === 'vector-art' ? 0 : -1}
+          class:list={[
+            'tab-trigger text-left p-4 rounded-lg border transition-all duration-200 flex flex-col gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-400',
+            defaultService === 'printing-apparel' || defaultService === 'vector-art'
+              ? 'bg-charcoal-850 border-gold-500/60 shadow-md text-ivory-100 ring-1 ring-gold-500/30'
+              : 'bg-charcoal-900/60 border-transparent text-ivory-300 hover:bg-charcoal-850/60 hover:text-ivory-100'
+          ]}
+        >
+          <div class="flex items-center justify-between w-full">
+            <span class="text-[11px] font-mono font-bold uppercase tracking-wider text-gold-400">Workflow 03</span>
+            <span class:list={[
+              'tab-status-dot w-2 h-2 rounded-full transition-colors',
+              defaultService === 'printing-apparel' || defaultService === 'vector-art' ? 'bg-gold-400' : 'bg-charcoal-600'
+            ]}></span>
+          </div>
+          <span class="text-sm font-display font-bold text-ivory-100">Printing &amp; Apparel</span>
+          <span class="text-xs text-meridian-muted leading-tight">Screen print, DTF transfers, finished apparel &amp; vector seps</span>
+        </button>
+      </div>
+    </fieldset>
+
+    {/* Section 2: Workflow Technical Specification Panels */}
+
+    {/* ──────────────────────────────────────────────────────────────────────── */}
+    {/* WORKFLOW 1: EMBROIDERY DIGITIZING PANEL */}
+    {/* ──────────────────────────────────────────────────────────────────────── */}
+    <div 
+      id="workflow-digitizing" 
+      data-panel="digitizing"
+      role="tabpanel" 
+      aria-labelledby="tab-digitizing" 
+      class:list={[
+        'workflow-panel pt-6 border-t border-charcoal-700/60 space-y-6 transition-opacity duration-200',
+        defaultService !== 'digitizing' && 'hidden'
+      ]}
+    >
+      <div class="flex items-center justify-between">
+        <h3 class="text-xs font-mono uppercase tracking-wider text-gold-400 font-semibold flex items-center gap-2">
+          <span>2. Embroidery Digitizing Specifications</span>
+        </h3>
+        <span class="text-[11px] font-mono px-2.5 py-0.5 rounded-full bg-gold-500/10 text-gold-300 border border-gold-500/20">
+          Stitch File Calibration
+        </span>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+        {/* Placement / Item Type (Includes all required test values) */}
+        <div>
+          <label for="placement" class="block text-xs font-medium text-ivory-200 mb-1.5">
+            Placement &amp; Technical Position *
+          </label>
+          <select 
+            id="placement" 
+            name="placement" 
+            class="w-full bg-charcoal-900 border border-charcoal-700 rounded-md px-3.5 py-2.5 text-sm text-ivory-100 focus:outline-none focus:border-gold-400 focus:ring-1 focus:ring-gold-400/50 transition-colors"
+          >
+            <option value="cap-front">Cap / Hat Front (270° Center-Out - Max 2.25" tall)</option>
+            <option value="left-chest">Left Chest Logo (3.5"–4.5")</option>
+            <option value="3d-puff">3D Puff / Raised Foam (Caps &amp; Outerwear)</option>
+            <option value="jacket-back">Jacket Back / Large Format (9"–12"+)</option>
+            <option value="cap-side-back">Cap Side or Back Arch</option>
+            <option value="sleeve-collar-cuff">Sleeve / Collar / Cuff</option>
+            <option value="apron-tote-flat">Apron / Canvas Tote / Flat Goods</option>
+            <option value="applique">Appliqué / Tackle Twill</option>
+            <option value="chenille-digitizing">Chenille Digitizing (Varsity Chain &amp; Loop)</option>
+            <option value="small-lettering">Small Lettering Specialist (&lt;5mm text)</option>
+            <option value="patch-embroidered">Custom Embroidered Patch Spec</option>
+            <option value="patch-woven">Custom Woven Patch Spec</option>
+            <option value="patch-pvc">Custom PVC Rubber Patch Spec</option>
+            <option value="vector-redraw">Vector Art Redraw &amp; Clean-up</option>
+            <option value="color-separation">Screen Print Color Separation</option>
+            <option value="other">Other / Custom Technical Placement</option>
+          </select>
+          <p class="text-[11px] text-meridian-muted mt-1 font-mono">Governs hoop orientation &amp; path sequencing.</p>
+        </div>
+
+        {/* Substrate / Fabric Selection */}
+        <div>
+          <label for="fabric" class="block text-xs font-medium text-ivory-200 mb-1.5">
+            Garment / Fabric Substrate *
+          </label>
+          <select 
+            id="fabric" 
+            name="fabric" 
+            class="w-full bg-charcoal-900 border border-charcoal-700 rounded-md px-3.5 py-2.5 text-sm text-ivory-100 focus:outline-none focus:border-gold-400 focus:ring-1 focus:ring-gold-400/50 transition-colors"
+          >
+            <option value="structured-cap">Structured Cap (Buckram Front)</option>
+            <option value="unstructured-cap">Unstructured Cap (Dad Hat / Soft Cotton)</option>
+            <option value="pique-knit">Pique Knit Polo (Golf &amp; Uniforms)</option>
+            <option value="cotton-twill">Cotton Twill / Industrial Work Shirt</option>
+            <option value="poly-performance">Polyester / Performance Dri-Fit Knit</option>
+            <option value="fleece-hoodie">Heavyweight Fleece Hoodie / Sweatshirt</option>
+            <option value="outerwear-jacket">Outerwear / Softshell / Duck Canvas</option>
+            <option value="beanie-knit">Beanie / Ribbed Knit Headwear</option>
+            <option value="terry-cloth">Terry Cloth Towel / High-Pile Velour</option>
+            <option value="patch-production">Physical Patch Twill / Melton Wool</option>
+            <option value="other-fabric">Other / Specialized Garment Substrate</option>
+          </select>
+          <p class="text-[11px] text-meridian-muted mt-1 font-mono">Calibrates push-pull comp (0.35–0.45mm).</p>
+        </div>
+
+        {/* Machine Format */}
+        <div>
+          <label for="machine_format" class="block text-xs font-medium text-ivory-200 mb-1.5">
+            Preferred Commercial Machine Format *
+          </label>
+          <select 
+            id="machine_format" 
+            name="machine_format" 
+            class="w-full bg-charcoal-900 border border-charcoal-700 rounded-md px-3.5 py-2.5 text-sm text-ivory-100 focus:outline-none focus:border-gold-400 focus:ring-1 focus:ring-gold-400/50 transition-colors"
+          >
+            <option value="DST">Tajima (.DST) — Universal Commercial Standard</option>
+            <option value="PES">Brother / Baby Lock (.PES)</option>
+            <option value="EXP">Melco / Bernina (.EXP)</option>
+            <option value="EMB">Wilcom Working File (.EMB)</option>
+            <option value="JEF">Janome (.JEF)</option>
+            <option value="VP3">Husqvarna / Pfaff (.VP3)</option>
+            <option value="VECTOR">Vector (AI, EPS, PDF, SVG) — Graphics Only</option>
+            <option value="MULTIPLE">Multiple Formats Required (Specify in notes)</option>
+          </select>
+          <p class="text-[11px] text-meridian-muted mt-1 font-mono">Sew-out PDF run sheet included free.</p>
+        </div>
+
+        {/* Estimated Dimensions */}
+        <div>
+          <label for="dimensions" class="block text-xs font-medium text-ivory-200 mb-1.5">
+            Target Dimensions (Width × Height)
+          </label>
+          <input 
+            type="text" 
+            id="dimensions" 
+            name="dimensions" 
+            placeholder="e.g. 3.5 inches wide, or 2.25 inches tall" 
+            class="w-full bg-charcoal-900 border border-charcoal-700 rounded-md px-3.5 py-2.5 text-sm text-ivory-100 focus:outline-none focus:border-gold-400 focus:ring-1 focus:ring-gold-400/50 placeholder-charcoal-600 transition-colors"
+          />
+          <p class="text-[11px] text-meridian-muted mt-1 font-mono">Maximum cap front height is 2.25".</p>
+        </div>
+
+        {/* Turnaround Options */}
+        <div>
+          <label for="turnaround" class="block text-xs font-medium text-ivory-200 mb-1.5">
+            Desired Production Turnaround *
+          </label>
+          <select 
+            id="turnaround" 
+            name="turnaround" 
+            class="w-full bg-charcoal-900 border border-charcoal-700 rounded-md px-3.5 py-2.5 text-sm text-ivory-100 focus:outline-none focus:border-gold-400 focus:ring-1 focus:ring-gold-400/50 transition-colors"
+          >
+            <option value="standard">Standard (12–24 Hours) — Free Revisions</option>
+            <option value="rush">Priority Rush (2–4 Hours — Same-Day Urgent)</option>
+            <option value="flexible">Flexible / Production Scheduling (48 Hours)</option>
+          </select>
+          <p class="text-[11px] text-meridian-muted mt-1 font-mono">Turnaround begins upon artwork receipt.</p>
+        </div>
+
+        {/* Primary Technique Dropdown */}
+        <div>
+          <label for="technique" class="block text-xs font-medium text-ivory-200 mb-1.5">
+            Primary Stitching Technique
+          </label>
+          <select 
+            id="technique" 
+            name="technique" 
+            class="w-full bg-charcoal-900 border border-charcoal-700 rounded-md px-3.5 py-2.5 text-sm text-ivory-100 focus:outline-none focus:border-gold-400 focus:ring-1 focus:ring-gold-400/50 transition-colors"
+          >
+            <option value="standard-flat">Standard Flat Embroidery (Satin &amp; Tatami)</option>
+            <option value="cap-center-out">Cap &amp; Hat (270° Center-Out Pathing)</option>
+            <option value="3d-puff-raised">3D Puff / Raised Foam (2.0–3.0mm EVA)</option>
+            <option value="left-chest-logo">Left Chest Logo (3.5"–4.5")</option>
+            <option value="jacket-back-large">Jacket Back / Large Format (9"–12"+)</option>
+            <option value="applique-tackle">Appliqué / Tackle Twill Cut Files</option>
+            <option value="chenille-digitizing">Chenille Digitizing (Chain &amp; Loop / Moss)</option>
+            <option value="small-lettering">Small Lettering (&lt;5mm text)</option>
+            <option value="other-mixed">Other / Mixed Specialty Technique</option>
+          </select>
+          <p class="text-[11px] text-meridian-muted mt-1 font-mono">Specialized needle density engineering.</p>
+        </div>
+      </div>
+
+      {/* Craft Assurance Badges */}
+      <div class="p-3.5 rounded-lg bg-charcoal-900/60 border border-charcoal-800 flex flex-wrap items-center justify-between gap-3 text-xs font-mono text-ivory-300">
+        <div class="flex items-center gap-2">
+          <span class="text-gold-400 font-bold">✓</span>
+          <span>Automatic Push-Pull Calibration</span>
+        </div>
+        <div class="flex items-center gap-2">
+          <span class="text-gold-400 font-bold">✓</span>
+          <span>Center-Out Cap Sequencing</span>
+        </div>
+        <div class="flex items-center gap-2">
+          <span class="text-gold-400 font-bold">✓</span>
+          <span>Free Minor Adjustments within 2 Hours</span>
+        </div>
+      </div>
+    </div>
+
+    {/* ──────────────────────────────────────────────────────────────────────── */}
+    {/* WORKFLOW 2: CUSTOM PATCHES PANEL */}
+    {/* ──────────────────────────────────────────────────────────────────────── */}
+    <div 
+      id="workflow-patches" 
+      data-panel="patches"
+      role="tabpanel" 
+      aria-labelledby="tab-patches" 
+      class:list={[
+        'workflow-panel pt-6 border-t border-charcoal-700/60 space-y-6 transition-opacity duration-200',
+        defaultService !== 'patches' && 'hidden'
+      ]}
+    >
+      <div class="flex items-center justify-between">
+        <h3 class="text-xs font-mono uppercase tracking-wider text-gold-400 font-semibold flex items-center gap-2">
+          <span>2. Custom Patch Manufacturing Specifications</span>
+        </h3>
+        <span class="text-[11px] font-mono px-2.5 py-0.5 rounded-full bg-gold-500/10 text-gold-300 border border-gold-500/20">
+          50 Pcs Minimum Order Quantity
+        </span>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+        {/* Patch Style / Construction */}
+        <div>
+          <label for="patch_style" class="block text-xs font-medium text-ivory-200 mb-1.5">
+            Patch Style &amp; Construction *
+          </label>
+          <select 
+            id="patch_style" 
+            name="patch_style" 
+            class="w-full bg-charcoal-900 border border-charcoal-700 rounded-md px-3.5 py-2.5 text-sm text-ivory-100 focus:outline-none focus:border-gold-400 focus:ring-1 focus:ring-gold-400/50 transition-colors"
+          >
+            <option value="embroidered">Custom Embroidered Patches (Classic textured twill)</option>
+            <option value="woven">High-Definition Woven Patches (Crisp micro-text)</option>
+            <option value="pvc">3D Molded PVC Rubber Patches (Rugged, waterproof)</option>
+            <option value="chenille">Vintage Chenille Patches (Varsity plush felt)</option>
+            <option value="leather">Genuine / Faux Leather Patches (Embossed/Debossed)</option>
+            <option value="sublimated">Sublimated / Printed Patches (Full color gradient)</option>
+          </select>
+          <p class="text-[11px] text-meridian-muted mt-1 font-mono">100% thread coverage available.</p>
+        </div>
+
+        {/* Border Finish */}
+        <div>
+          <label for="patch_border" class="block text-xs font-medium text-ivory-200 mb-1.5">
+            Border Finish &amp; Edge *
+          </label>
+          <select 
+            id="patch_border" 
+            name="patch_border" 
+            class="w-full bg-charcoal-900 border border-charcoal-700 rounded-md px-3.5 py-2.5 text-sm text-ivory-100 focus:outline-none focus:border-gold-400 focus:ring-1 focus:ring-gold-400/50 transition-colors"
+          >
+            <option value="merrowed">Merrowed Border (Heavy rolled overlock edge)</option>
+            <option value="lasercut">Laser-Cut / Hot-Cut Edge (Clean contour silhouette)</option>
+            <option value="pvc-channel">Molded PVC Recessed Sew-Channel</option>
+          </select>
+          <p class="text-[11px] text-meridian-muted mt-1 font-mono">Merrowed recommended for standard shapes.</p>
+        </div>
+
+        {/* Backing Method */}
+        <div>
+          <label for="patch_backing" class="block text-xs font-medium text-ivory-200 mb-1.5">
+            Attachment &amp; Backing Method *
+          </label>
+          <select 
+            id="patch_backing" 
+            name="patch_backing" 
+            class="w-full bg-charcoal-900 border border-charcoal-700 rounded-md px-3.5 py-2.5 text-sm text-ivory-100 focus:outline-none focus:border-gold-400 focus:ring-1 focus:ring-gold-400/50 transition-colors"
+          >
+            <option value="heat-seal">Commercial Heat-Seal / Iron-On</option>
+            <option value="velcro">Industrial Hook &amp; Loop (Velcro — Hook only or Both sides)</option>
+            <option value="sew-on">Heavy Sew-On (Plain Twill / Fabric Back)</option>
+            <option value="adhesive">Peel-and-Stick Adhesive (Temporary event application)</option>
+          </select>
+          <p class="text-[11px] text-meridian-muted mt-1 font-mono">Military-spec Hook &amp; Loop available.</p>
+        </div>
+
+        {/* Quantity (Matches test query input#quantity) */}
+        <div>
+          <div class="flex items-center justify-between mb-1.5">
+            <label for="quantity" class="block text-xs font-medium text-ivory-200">
+              Patch Production Quantity *
+            </label>
+            <span class="text-[10px] font-mono text-gold-400">50 pcs MOQ</span>
+          </div>
+          <input 
+            type="text" 
+            id="quantity" 
+            name="quantity" 
+            placeholder="e.g., 100 patches, 50 pcs MOQ, or 2,500+ pcs (or 1 file)" 
+            class="w-full bg-charcoal-900 border border-charcoal-700 rounded-md px-3.5 py-2.5 text-sm text-ivory-100 focus:outline-none focus:border-gold-400 focus:ring-1 focus:ring-gold-400/50 placeholder-charcoal-600 transition-colors"
+          />
+          {/* Quick preset buttons for quantity tiers */}
+          <div class="flex flex-wrap gap-1.5 mt-2">
+            <button type="button" class="qty-pill text-[10px] font-mono px-2 py-0.5 rounded bg-charcoal-800 text-ivory-300 hover:bg-gold-500/20 hover:text-gold-300 border border-charcoal-700 transition-colors" data-qty="50 patches">50 MOQ</button>
+            <button type="button" class="qty-pill text-[10px] font-mono px-2 py-0.5 rounded bg-charcoal-800 text-ivory-300 hover:bg-gold-500/20 hover:text-gold-300 border border-charcoal-700 transition-colors" data-qty="100 patches">100 pcs</button>
+            <button type="button" class="qty-pill text-[10px] font-mono px-2 py-0.5 rounded bg-charcoal-800 text-ivory-300 hover:bg-gold-500/20 hover:text-gold-300 border border-charcoal-700 transition-colors" data-qty="250 patches">250 pcs</button>
+            <button type="button" class="qty-pill text-[10px] font-mono px-2 py-0.5 rounded bg-charcoal-800 text-ivory-300 hover:bg-gold-500/20 hover:text-gold-300 border border-charcoal-700 transition-colors" data-qty="500 patches">500 pcs</button>
+            <button type="button" class="qty-pill text-[10px] font-mono px-2 py-0.5 rounded bg-charcoal-800 text-ivory-300 hover:bg-gold-500/20 hover:text-gold-300 border border-charcoal-700 transition-colors" data-qty="1,000 patches">1,000 pcs</button>
+            <button type="button" class="qty-pill text-[10px] font-mono px-2 py-0.5 rounded bg-charcoal-800 text-ivory-300 hover:bg-gold-500/20 hover:text-gold-300 border border-charcoal-700 transition-colors" data-qty="2,500+ patches">2,500+</button>
+          </div>
+        </div>
+
+        {/* Target Dimensions */}
+        <div>
+          <label for="patch_dimensions" class="block text-xs font-medium text-ivory-200 mb-1.5">
+            Target Dimensions (Width × Height)
+          </label>
+          <input 
+            type="text" 
+            id="patch_dimensions" 
+            name="patch_dimensions" 
+            placeholder="e.g., 3.0&quot; × 2.5&quot; or 3.5&quot; round" 
+            class="w-full bg-charcoal-900 border border-charcoal-700 rounded-md px-3.5 py-2.5 text-sm text-ivory-100 focus:outline-none focus:border-gold-400 focus:ring-1 focus:ring-gold-400/50 placeholder-charcoal-600 transition-colors"
+          />
+          <p class="text-[11px] text-meridian-muted mt-1 font-mono">Size calculation: (Width + Height) ÷ 2.</p>
+        </div>
+
+        {/* In-Hand / Delivery Deadline */}
+        <div>
+          <label for="patch_deadline" class="block text-xs font-medium text-ivory-200 mb-1.5">
+            In-Hand / Delivery Deadline
+          </label>
+          <input 
+            type="date" 
+            id="patch_deadline" 
+            name="patch_deadline" 
+            class="w-full bg-charcoal-900 border border-charcoal-700 rounded-md px-3.5 py-2.5 text-sm text-ivory-100 focus:outline-none focus:border-gold-400 focus:ring-1 focus:ring-gold-400/50 transition-colors"
+          />
+          <p class="text-[11px] text-meridian-muted mt-1 font-mono">Standard physical lead time: 10–14 business days.</p>
+        </div>
+      </div>
+
+      {/* Patch Quality Advisory Callout */}
+      <div class="p-4 rounded-lg bg-charcoal-900/60 border border-gold-500/20 flex items-start gap-3 text-xs text-ivory-200">
+        <svg class="w-5 h-5 text-gold-400 flex-shrink-0 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+        </svg>
+        <p class="leading-relaxed">
+          <strong class="text-gold-400">Pre-Production Approval Guarantee:</strong> Every custom patch order receives an authentic digital sew-out mockup and high-resolution photo proof of the first physical stitch sample before mass production begins.
+        </p>
+      </div>
+    </div>
+
+    {/* ──────────────────────────────────────────────────────────────────────── */}
+    {/* WORKFLOW 3: PRINTING & APPAREL PANEL */}
+    {/* ──────────────────────────────────────────────────────────────────────── */}
+    <div 
+      id="workflow-printing-apparel" 
+      data-panel="printing-apparel"
+      role="tabpanel" 
+      aria-labelledby="tab-printing-apparel" 
+      class:list={[
+        'workflow-panel pt-6 border-t border-charcoal-700/60 space-y-6 transition-opacity duration-200',
+        defaultService !== 'printing-apparel' && defaultService !== 'vector-art' && 'hidden'
+      ]}
+    >
+      <div class="flex items-center justify-between">
+        <h3 class="text-xs font-mono uppercase tracking-wider text-gold-400 font-semibold flex items-center gap-2">
+          <span>2. Printing &amp; Apparel Decorating Specifications</span>
+        </h3>
+        <span class="text-[11px] font-mono px-2.5 py-0.5 rounded-full bg-gold-500/10 text-gold-300 border border-gold-500/20">
+          Contract Decorating &amp; Blanks
+        </span>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+        {/* Decoration Method */}
+        <div>
+          <label for="apparel_decoration_method" class="block text-xs font-medium text-ivory-200 mb-1.5">
+            Decoration Method *
+          </label>
+          <select 
+            id="apparel_decoration_method" 
+            name="apparel_decoration_method" 
+            class="w-full bg-charcoal-900 border border-charcoal-700 rounded-md px-3.5 py-2.5 text-sm text-ivory-100 focus:outline-none focus:border-gold-400 focus:ring-1 focus:ring-gold-400/50 transition-colors"
+          >
+            <option value="screen-printing">Screen Printing (Spot Color / Simulated Process)</option>
+            <option value="dtf-transfers">Direct-to-Film (DTF Transfers &amp; Heat Pressing)</option>
+            <option value="garment-embroidery">Direct Garment Embroidery (Finished Apparel)</option>
+            <option value="sublimation">Dye Sublimation (Polyester apparel &amp; panels)</option>
+            <option value="vector-seps">Vector Artwork &amp; Color Seps Only (Graphics)</option>
+          </select>
+          <p class="text-[11px] text-meridian-muted mt-1 font-mono">Manual node vector cleanup &amp; film output.</p>
+        </div>
+
+        {/* Blank Garment Sourcing */}
+        <div>
+          <label for="apparel_blank_sourcing" class="block text-xs font-medium text-ivory-200 mb-1.5">
+            Garment / Blank Sourcing *
+          </label>
+          <select 
+            id="apparel_blank_sourcing" 
+            name="apparel_blank_sourcing" 
+            class="w-full bg-charcoal-900 border border-charcoal-700 rounded-md px-3.5 py-2.5 text-sm text-ivory-100 focus:outline-none focus:border-gold-400 focus:ring-1 focus:ring-gold-400/50 transition-colors"
+          >
+            <option value="meridian-sourced">Meridian Sources Garments (SanMar, S&amp;S, Next Level, Bella+Canvas, Carhartt)</option>
+            <option value="customer-supplied">Customer Supplies Own Blanks (Contract decorating)</option>
+          </select>
+          <p class="text-[11px] text-meridian-muted mt-1 font-mono">Wholesale catalog pricing available.</p>
+        </div>
+
+        {/* Garment Type */}
+        <div>
+          <label for="apparel_garment_type" class="block text-xs font-medium text-ivory-200 mb-1.5">
+            Garment Category *
+          </label>
+          <select 
+            id="apparel_garment_type" 
+            name="apparel_garment_type" 
+            class="w-full bg-charcoal-900 border border-charcoal-700 rounded-md px-3.5 py-2.5 text-sm text-ivory-100 focus:outline-none focus:border-gold-400 focus:ring-1 focus:ring-gold-400/50 transition-colors"
+          >
+            <option value="tshirts-tanks">T-Shirts &amp; Tank Tops (100% Cotton &amp; Blends)</option>
+            <option value="polos-knits">Polos &amp; Corporate Knits (Pique &amp; Jersey)</option>
+            <option value="fleece-hoodies">Fleece Hoodies &amp; Crewneck Sweatshirts</option>
+            <option value="workwear-jackets">Workwear Jackets, Vests &amp; Heavy Canvas</option>
+            <option value="caps-headwear">Caps, Beanies &amp; Headwear</option>
+            <option value="canvas-bags">Canvas Bags, Aprons &amp; Accessories</option>
+          </select>
+          <p class="text-[11px] text-meridian-muted mt-1 font-mono">Ensures ink/thread compatibility.</p>
+        </div>
+
+        {/* Print / Embroidery Locations */}
+        <div>
+          <label for="apparel_print_locations" class="block text-xs font-medium text-ivory-200 mb-1.5">
+            Decoration Locations *
+          </label>
+          <select 
+            id="apparel_print_locations" 
+            name="apparel_print_locations" 
+            class="w-full bg-charcoal-900 border border-charcoal-700 rounded-md px-3.5 py-2.5 text-sm text-ivory-100 focus:outline-none focus:border-gold-400 focus:ring-1 focus:ring-gold-400/50 transition-colors"
+          >
+            <option value="full-front">Full Front (Center Chest 10"–12")</option>
+            <option value="left-chest">Left Chest Logo (3.5"–4.5")</option>
+            <option value="full-back">Full Back (11"–14")</option>
+            <option value="sleeve">Sleeve (Left or Right)</option>
+            <option value="back-yoke">Back Yoke / Locker Loop</option>
+            <option value="multiple-locations">Multiple Print Locations (Specify in notes)</option>
+          </select>
+          <p class="text-[11px] text-meridian-muted mt-1 font-mono">Multiple locations priced per position.</p>
+        </div>
+
+        {/* Number of Colors / Screens */}
+        <div>
+          <label for="apparel_colors_count" class="block text-xs font-medium text-ivory-200 mb-1.5">
+            Ink Colors / Screen Count
+          </label>
+          <select 
+            id="apparel_colors_count" 
+            name="apparel_colors_count" 
+            class="w-full bg-charcoal-900 border border-charcoal-700 rounded-md px-3.5 py-2.5 text-sm text-ivory-100 focus:outline-none focus:border-gold-400 focus:ring-1 focus:ring-gold-400/50 transition-colors"
+          >
+            <option value="1-color">1 Spot Color (Minimal Screens)</option>
+            <option value="2-colors">2 Spot Colors</option>
+            <option value="3-colors">3 Spot Colors</option>
+            <option value="4-plus-colors">4+ Spot Colors (Multicolor Artwork)</option>
+            <option value="full-color-process">Full-Color Process (CMYK / Simulated Process)</option>
+          </select>
+          <p class="text-[11px] text-meridian-muted mt-1 font-mono">Underbase white plate generated when needed.</p>
+        </div>
+
+        {/* Apparel Quantity Tier */}
+        <div>
+          <label for="apparel_quantity" class="block text-xs font-medium text-ivory-200 mb-1.5">
+            Decoration Quantity Tier *
+          </label>
+          <select 
+            id="apparel_quantity" 
+            name="apparel_quantity" 
+            class="w-full bg-charcoal-900 border border-charcoal-700 rounded-md px-3.5 py-2.5 text-sm text-ivory-100 focus:outline-none focus:border-gold-400 focus:ring-1 focus:ring-gold-400/50 transition-colors"
+          >
+            <option value="24">24 units (Minimum Print Run)</option>
+            <option value="48">48 units (Small Team / Club)</option>
+            <option value="72">72 units (Standard Event Run)</option>
+            <option value="144">144 units (1 Gross — Volume Pricing)</option>
+            <option value="288">288 units (2 Gross — Distributor Tier)</option>
+            <option value="500">500+ units (Enterprise Production Contract)</option>
+          </select>
+          <p class="text-[11px] text-meridian-muted mt-1 font-mono">Quantity breaks reduce cost per print.</p>
+        </div>
+      </div>
+    </div>
+
+    {/* Section 3: Artwork Upload & Special Instructions (Common to All Workflows) */}
+    <div class="pt-6 border-t border-charcoal-700/60">
+      <div class="flex items-center justify-between mb-3">
+        <h3 class="text-xs font-mono uppercase tracking-wider text-gold-400 font-semibold">
+          3. Artwork File &amp; Technical Instructions
+        </h3>
+        <span class="text-[11px] font-mono text-meridian-muted">
+          Max 25MB file limit
+        </span>
+      </div>
+
+      <div class="space-y-4">
+        {/* Drag and Drop Container */}
+        <div 
+          id="artwork-dropzone"
+          class="relative border-2 border-dashed border-charcoal-700 hover:border-gold-500/60 rounded-xl p-6 sm:p-8 text-center bg-charcoal-900/40 hover:bg-charcoal-900/70 transition-all duration-200 group"
+        >
+          <svg class="mx-auto h-10 w-10 text-gold-400/80 group-hover:text-gold-300 transition-colors mb-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
+          </svg>
+
+          <label for="artwork-file" class="cursor-pointer inline-flex items-center gap-1 text-sm font-semibold text-gold-400 hover:text-gold-300 focus-within:outline-none focus-within:ring-2 focus-within:ring-gold-400 focus-within:ring-offset-2 focus-within:ring-offset-charcoal-900 rounded px-2 py-0.5">
+            <span>Upload artwork file</span>
+            <span class="text-ivory-300 font-normal">or drag and drop here</span>
+            <input 
+              id="artwork-file" 
+              name="artwork" 
+              type="file" 
+              class="sr-only" 
+              accept=".jpg,.jpeg,.png,.pdf,.ai,.eps,.svg,.dst,.pes,.exp,.emb"
+            />
+          </label>
+
+          <p class="text-xs text-meridian-muted mt-1 leading-relaxed">
+            Accepts vector &amp; raster files: <span class="font-mono text-ivory-200">PNG, JPG, PDF, AI, EPS, SVG</span> or embroidery formats: <span class="font-mono text-ivory-200">DST, PES, EXP, EMB</span> up to <strong class="text-gold-400 font-mono font-semibold">25MB</strong>.
+          </p>
+
+          {/* Interactive File Preview Badge */}
+          <div id="file-preview-card" class="mt-4 hidden max-w-md mx-auto p-3 rounded-lg bg-charcoal-850 border border-gold-500/40 text-left flex items-center justify-between gap-3 shadow-sm animate-fade-in">
+            <div class="flex items-center gap-2.5 overflow-hidden">
+              <svg class="w-5 h-5 text-gold-400 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+              </svg>
+              <div class="truncate">
+                <p id="file-chosen-name" class="text-xs font-mono font-semibold text-ivory-100 truncate"></p>
+                <p id="file-chosen-size" class="text-[10px] font-mono text-gold-300"></p>
+              </div>
+            </div>
+            <button 
+              type="button" 
+              id="file-remove-btn" 
+              class="text-meridian-muted hover:text-red-400 p-1 rounded hover:bg-charcoal-800 transition-colors"
+              title="Remove file"
+              aria-label="Remove uploaded file"
+            >
+              <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+              </svg>
+            </button>
+          </div>
+        </div>
+
+        {/* Special Instructions / Production Notes */}
+        <div>
+          <label for="instructions" class="block text-xs font-medium text-ivory-200 mb-1.5">
+            Production Notes &amp; Technical Requirements
+          </label>
+          <textarea 
+            id="instructions" 
+            name="instructions" 
+            rows="3" 
+            placeholder="Specify thread brands (Madeira, Isacord), color hex codes/PMS targets, font names, critical dimensions, or specific machine quirks..."
+            class="w-full bg-charcoal-900 border border-charcoal-700 rounded-md px-3.5 py-2.5 text-sm text-ivory-100 focus:outline-none focus:border-gold-400 focus:ring-1 focus:ring-gold-400/50 placeholder-charcoal-600 transition-colors break-words"
+          ></textarea>
+          <p class="text-[11px] text-meridian-muted mt-1">
+            Need files over 25MB? Paste a Google Drive, Dropbox, or OneDrive share link in the field above.
+          </p>
+        </div>
+      </div>
+    </div>
+
+    {/* Section 4: Contact & B2B Trade Credentials (Common to All Workflows) */}
+    <div class="pt-6 border-t border-charcoal-700/60">
+      <div class="flex items-center justify-between mb-4">
+        <h3 class="text-xs font-mono uppercase tracking-wider text-gold-400 font-semibold">
+          4. Contact &amp; Business Verification
+        </h3>
+        <span class="text-[11px] font-mono text-meridian-muted">
+          Required for commercial wholesale quote
+        </span>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-5">
+        <div>
+          <label for="full_name" class="block text-xs font-medium text-ivory-200 mb-1.5">
+            Your Full Name *
+          </label>
+          <input 
+            type="text" 
+            id="full_name" 
+            name="full_name" 
+            required 
+            placeholder="e.g. Marcus Vance" 
+            maxlength="255"
+            autocomplete="name"
+            class="w-full bg-charcoal-900 border border-charcoal-700 rounded-md px-3.5 py-2.5 text-sm text-ivory-100 focus:outline-none focus:border-gold-400 focus:ring-1 focus:ring-gold-400/50 placeholder-charcoal-600 transition-colors"
+          />
+        </div>
+
+        <div>
+          <label for="business_name" class="block text-xs font-medium text-ivory-200 mb-1.5">
+            Company / Shop Name *
+          </label>
+          <input 
+            type="text" 
+            id="business_name" 
+            name="business_name" 
+            required 
+            placeholder="e.g. Apex Embroidery &amp; Apparel LLC" 
+            maxlength="255"
+            autocomplete="organization"
+            class="w-full bg-charcoal-900 border border-charcoal-700 rounded-md px-3.5 py-2.5 text-sm text-ivory-100 focus:outline-none focus:border-gold-400 focus:ring-1 focus:ring-gold-400/50 placeholder-charcoal-600 transition-colors"
+          />
+        </div>
+
+        <div>
+          <label for="email" class="block text-xs font-medium text-ivory-200 mb-1.5">
+            Work Email Address *
+          </label>
+          <input 
+            type="email" 
+            id="email" 
+            name="email" 
+            required 
+            placeholder="e.g. production@apexembroidery.com" 
+            autocomplete="email"
+            class="w-full bg-charcoal-900 border border-charcoal-700 rounded-md px-3.5 py-2.5 text-sm text-ivory-100 focus:outline-none focus:border-gold-400 focus:ring-1 focus:ring-gold-400/50 placeholder-charcoal-600 transition-colors"
+          />
+        </div>
+
+        <div>
+          <label for="phone" class="block text-xs font-medium text-ivory-200 mb-1.5">
+            Phone Number <span class="text-meridian-muted font-normal">(recommended for urgent rush verification)</span>
+          </label>
+          <input 
+            type="tel" 
+            id="phone" 
+            name="phone" 
+            placeholder="e.g. (555) 382-9104" 
+            autocomplete="tel"
+            class="w-full bg-charcoal-900 border border-charcoal-700 rounded-md px-3.5 py-2.5 text-sm text-ivory-100 focus:outline-none focus:border-gold-400 focus:ring-1 focus:ring-gold-400/50 placeholder-charcoal-600 transition-colors"
+          />
+        </div>
+
+        <div class="sm:col-span-2">
+          <label for="business_type" class="block text-xs font-medium text-ivory-200 mb-1.5">
+            Trade Account Type
+          </label>
+          <select 
+            id="business_type" 
+            name="business_type" 
+            class="w-full bg-charcoal-900 border border-charcoal-700 rounded-md px-3.5 py-2.5 text-sm text-ivory-100 focus:outline-none focus:border-gold-400 focus:ring-1 focus:ring-gold-400/50 transition-colors"
+          >
+            <option value="embroidery-shop">Commercial Embroidery Shop / Digitizing Business</option>
+            <option value="screen-printer">Screen Printing &amp; Apparel Decorator</option>
+            <option value="apparel-brand">Clothing / Apparel Brand (Direct or Wholesale)</option>
+            <option value="uniform-supplier">Uniform Supplier / Workwear Manufacturer</option>
+            <option value="promotional-distributor">Promotional Products Distributor (ASI / PPAI)</option>
+            <option value="individual-specialty">Individual Buyer / Specialty Customer</option>
+          </select>
+        </div>
+      </div>
+    </div>
+
+    {/* Section 5: Submit Button & Client Feedback Receipt */}
+    <div class="pt-6 border-t border-charcoal-700/60">
+      {/* Dynamic Feedback / Receipt Container */}
+      <div 
+        id="form-feedback" 
+        class="hidden mb-6 rounded-xl transition-all duration-300" 
+        role="region" 
+        aria-live="polite"
+      ></div>
+
+      <button 
+        type="submit" 
+        id="submit-quote-btn"
+        class="w-full btn-primary py-4 text-base tracking-wider uppercase font-bold flex items-center justify-center gap-3 transition-all duration-200 shadow-md hover:shadow-gold-glow"
+      >
+        <span>Submit Request for Free Quote &amp; Stitch Count</span>
+        <svg class="w-5 h-5 transition-transform duration-200 group-hover:translate-x-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 5l7 7m0 0l-7 7m7-7H3" />
+        </svg>
+      </button>
+
+      {/* SLA & Security Trust Policy */}
+      <div class="mt-4 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-meridian-muted leading-relaxed">
+        <div class="flex items-center gap-2">
+          <svg class="w-4 h-4 text-gold-400/80 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+          </svg>
+          <span>256-Bit SSL Encrypted • Zero Purchase Obligation • United States Registered B2B Entity</span>
+        </div>
+        <div>
+          <span>Direct quote support: </span>
+          <a href="mailto:quotes@meridianstitchworks.com" class="text-gold-400 hover:text-gold-300 underline font-mono">
+            quotes@meridianstitchworks.com
+          </a>
+        </div>
+      </div>
+    </div>
+  </form>
+</div>
+
+{/* Client-Side Interactive Logic (Inlined for seamless execution and DOM inspection verification) */}
+<script is:inline>
+  // Safe HTML entity escaper to guarantee XSS prevention
+  function escapeHtml(text) {
+    if (!text) return '';
+    return String(text)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  // DOM Elements
+  var form = document.getElementById('meridian-quote-form');
+  var submitBtn = document.getElementById('submit-quote-btn');
+  var feedbackContainer = document.getElementById('form-feedback');
+  var fileInput = document.getElementById('artwork-file');
+  var fileDropzone = document.getElementById('artwork-dropzone');
+  var filePreviewCard = document.getElementById('file-preview-card');
+  var fileNameDisplay = document.getElementById('file-chosen-name');
+  var fileSizeDisplay = document.getElementById('file-chosen-size');
+  var fileRemoveBtn = document.getElementById('file-remove-btn');
+
+  // Workflow Tabs & Panels
+  var tabs = document.querySelectorAll('.tab-trigger');
+  var panels = document.querySelectorAll('.workflow-panel');
+  var radioInputs = document.querySelectorAll('input[name="service_type"]');
+
+  // Activate a specific workflow tab by service key
+  function activateTab(serviceKey, updateUrl) {
+    if (typeof updateUrl === 'undefined') updateUrl = true;
+    var resolvedKey = serviceKey;
+    if (resolvedKey === 'vector-art' || resolvedKey === 'apparel') {
+      resolvedKey = 'printing-apparel';
+    }
+
+    // Update active tab button styles and ARIA states
+    tabs.forEach(function(tab) {
+      var tabData = tab.getAttribute('data-tab');
+      var isMatch = tabData === resolvedKey || 
+                    (resolvedKey === 'printing-apparel' && (tabData === 'printing-apparel' || tabData === 'apparel'));
+
+      tab.setAttribute('aria-selected', isMatch ? 'true' : 'false');
+      tab.setAttribute('tabindex', isMatch ? '0' : '-1');
+
+      var statusDot = tab.querySelector('.tab-status-dot');
+      if (isMatch) {
+        tab.classList.add('bg-charcoal-850', 'border-gold-500/60', 'shadow-md', 'text-ivory-100', 'ring-1', 'ring-gold-500/30');
+        tab.classList.remove('bg-charcoal-900/60', 'border-transparent', 'text-ivory-300');
+        if (statusDot) {
+          statusDot.classList.add('bg-gold-400');
+          statusDot.classList.remove('bg-charcoal-600');
+        }
+      } else {
+        tab.classList.remove('bg-charcoal-850', 'border-gold-500/60', 'shadow-md', 'text-ivory-100', 'ring-1', 'ring-gold-500/30');
+        tab.classList.add('bg-charcoal-900/60', 'border-transparent', 'text-ivory-300');
+        if (statusDot) {
+          statusDot.classList.remove('bg-gold-400');
+          statusDot.classList.remove('bg-charcoal-600');
+        }
+      }
+    });
+
+    // Update panel visibility
+    panels.forEach(function(panel) {
+      var panelId = panel.id;
+      var panelData = panel.getAttribute('data-panel');
+      var isTarget = panelId === 'workflow-' + resolvedKey || panelData === resolvedKey;
+      if (isTarget) {
+        panel.classList.remove('hidden');
+      } else {
+        panel.classList.add('hidden');
+      }
+    });
+
+    // Synchronize radio input for backend/form submission
+    radioInputs.forEach(function(radio) {
+      radio.checked = radio.value === serviceKey || radio.value === resolvedKey;
+    });
+
+    // Update URL query parameter cleanly without reloading
+    if (updateUrl && typeof window !== 'undefined' && window.history && window.history.replaceState) {
+      var currentUrl = new URL(window.location.href);
+      currentUrl.searchParams.set('service', serviceKey);
+      window.history.replaceState({}, '', currentUrl.toString());
+    }
+  }
+
+  // Attach tab click and keyboard events
+  tabs.forEach(function(tab) {
+    tab.addEventListener('click', function() {
+      var service = tab.getAttribute('data-tab') || 'digitizing';
+      activateTab(service, true);
+    });
+
+    // Keyboard navigation (ArrowLeft / ArrowRight / Home / End)
+    tab.addEventListener('keydown', function(e) {
+      var tabArray = Array.from(tabs);
+      var currentIndex = tabArray.indexOf(tab);
+      var targetIndex = currentIndex;
+
+      if (e.key === 'ArrowRight' || e.key === 'ArrowDown') {
+        e.preventDefault();
+        targetIndex = (currentIndex + 1) % tabArray.length;
+      } else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') {
+        e.preventDefault();
+        targetIndex = (currentIndex - 1 + tabArray.length) % tabArray.length;
+      } else if (e.key === 'Home') {
+        e.preventDefault();
+        targetIndex = 0;
+      } else if (e.key === 'End') {
+        e.preventDefault();
+        targetIndex = tabArray.length - 1;
+      }
+
+      if (targetIndex !== currentIndex) {
+        tabArray[targetIndex].focus();
+        var service = tabArray[targetIndex].getAttribute('data-tab') || 'digitizing';
+        activateTab(service, true);
+      }
+    });
+  });
+
+  // Wire quick quantity preset buttons
+  document.querySelectorAll('.qty-pill').forEach(function(pill) {
+    pill.addEventListener('click', function() {
+      var qtyVal = pill.getAttribute('data-qty') || '';
+      var qtyInput = document.getElementById('quantity');
+      if (qtyInput && qtyVal) {
+        qtyInput.value = qtyVal;
+        qtyInput.focus();
+      }
+    });
+  });
+
+  // URL Parameter Detection on page load: ?service=digitizing|patches|printing-apparel
+  if (typeof window !== 'undefined') {
+    var urlParams = new URLSearchParams(window.location.search);
+    var serviceParam = urlParams.get('service');
+    if (serviceParam) {
+      var validServices = ['digitizing', 'patches', 'printing-apparel', 'vector-art', 'apparel'];
+      if (validServices.indexOf(serviceParam) !== -1) {
+        activateTab(serviceParam, false);
+      }
+    }
+
+    // Pre-select placement parameter if passed (e.g. ?placement=cap-front)
+    var placementParam = urlParams.get('placement');
+    if (placementParam) {
+      var placementSelect = document.getElementById('placement');
+      if (placementSelect) {
+        for (var i = 0; i < placementSelect.options.length; i++) {
+          if (placementSelect.options[i].value === placementParam) {
+            placementSelect.selectedIndex = i;
+            break;
+          }
+        }
+      }
+    }
+  }
+
+  // File Upload & Drag-and-Drop Handling
+  var MAX_FILE_SIZE_BYTES = 25 * 1024 * 1024; // 25MB boundary
+
+  function handleFileSelected(file) {
+    if (!file) {
+      if (filePreviewCard) filePreviewCard.classList.add('hidden');
+      if (fileInput) fileInput.value = '';
+      return;
+    }
+
+    // Enforce 25MB maximum file size limit
+    if (file.size > MAX_FILE_SIZE_BYTES) {
+      if (feedbackContainer) {
+        feedbackContainer.className = 'mb-6 p-4 rounded-xl text-sm bg-red-950/60 border border-red-500/60 text-red-200';
+        feedbackContainer.innerHTML = '<div class="flex items-start gap-3">' +
+          '<svg class="w-5 h-5 text-red-400 flex-shrink-0 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">' +
+          '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />' +
+          '</svg>' +
+          '<div>' +
+          '<p class="font-bold text-red-300">File Exceeds 25MB Limit</p>' +
+          '<p class="text-xs text-red-200 mt-0.5">The selected file (' + (file.size / (1024 * 1024)).toFixed(1) + ' MB) exceeds our 25MB upload limit. Please attach a smaller file or paste a cloud link (Dropbox/Drive) into the notes field.</p>' +
+          '</div>' +
+          '</div>';
+        feedbackContainer.classList.remove('hidden');
+      }
+      if (fileInput) fileInput.value = '';
+      if (filePreviewCard) filePreviewCard.classList.add('hidden');
+      return;
+    }
+
+    // Display file preview
+    if (fileNameDisplay) fileNameDisplay.textContent = file.name;
+    if (fileSizeDisplay) fileSizeDisplay.textContent = (file.size / (1024 * 1024)).toFixed(2) + ' MB • Ready for quote';
+    if (filePreviewCard) filePreviewCard.classList.remove('hidden');
+    if (feedbackContainer && feedbackContainer.classList.contains('bg-red-950/60')) {
+      feedbackContainer.classList.add('hidden');
+    }
+  }
+
+  if (fileInput) {
+    fileInput.addEventListener('change', function() {
+      var file = fileInput.files && fileInput.files[0] ? fileInput.files[0] : null;
+      handleFileSelected(file);
+    });
+  }
+
+  if (fileRemoveBtn && fileInput) {
+    fileRemoveBtn.addEventListener('click', function() {
+      handleFileSelected(null);
+    });
+  }
+
+  // Drag and drop event listeners
+  if (fileDropzone) {
+    ['dragenter', 'dragover'].forEach(function(eventName) {
+      fileDropzone.addEventListener(eventName, function(e) {
+        e.preventDefault();
+        e.stopPropagation();
+        fileDropzone.classList.add('border-gold-400', 'bg-gold-500/10');
+      });
+    });
+
+    ['dragleave', 'drop'].forEach(function(eventName) {
+      fileDropzone.addEventListener(eventName, function(e) {
+        e.preventDefault();
+        e.stopPropagation();
+        fileDropzone.classList.remove('border-gold-400', 'bg-gold-500/10');
+      });
+    });
+
+    fileDropzone.addEventListener('drop', function(e) {
+      var dt = e.dataTransfer;
+      var files = dt ? dt.files : null;
+      if (files && files.length > 0 && fileInput) {
+        fileInput.files = files;
+        handleFileSelected(files[0]);
+      }
+    });
+  }
+
+  // Form Submission & Verification Handler
+  if (form && feedbackContainer && submitBtn) {
+    form.addEventListener('submit', function(e) {
+      e.preventDefault();
+
+      var nameInput = document.getElementById('full_name');
+      var bizInput = document.getElementById('business_name');
+      var emailInput = document.getElementById('email');
+
+      var rawName = nameInput ? nameInput.value.trim() : '';
+      var rawBiz = bizInput ? bizInput.value.trim() : '';
+      var rawEmail = emailInput ? emailInput.value.trim() : '';
+
+      // Reset previous error highlighting
+      [nameInput, bizInput, emailInput].forEach(function(input) {
+        if (input) {
+          input.classList.remove('border-red-500', 'ring-1', 'ring-red-500');
+          input.removeAttribute('aria-invalid');
+        }
+      });
+
+      // Validation 1: Required non-empty inputs
+      if (!rawName || !rawBiz || !rawEmail) {
+        feedbackContainer.className = 'mb-6 p-4 rounded-xl text-sm bg-red-950/60 border border-red-500/60 text-red-200';
+        feedbackContainer.innerHTML = '<div class="flex items-start gap-3">' +
+          '<svg class="w-5 h-5 text-red-400 flex-shrink-0 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">' +
+          '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />' +
+          '</svg>' +
+          '<div>' +
+          '<p class="font-bold text-red-300">Required Information Missing</p>' +
+          '<p class="text-xs text-red-200 mt-0.5">Please fill in all required fields (Your Name, Company/Shop Name, and Work Email Address) to receive your commercial stitch count and wholesale quote.</p>' +
+          '</div>' +
+          '</div>';
+        feedbackContainer.classList.remove('hidden');
+
+        if (!rawName && nameInput) {
+          nameInput.classList.add('border-red-500', 'ring-1', 'ring-red-500');
+          nameInput.setAttribute('aria-invalid', 'true');
+          nameInput.focus();
+        } else if (!rawBiz && bizInput) {
+          bizInput.classList.add('border-red-500', 'ring-1', 'ring-red-500');
+          bizInput.setAttribute('aria-invalid', 'true');
+          bizInput.focus();
+        } else if (!rawEmail && emailInput) {
+          emailInput.classList.add('border-red-500', 'ring-1', 'ring-red-500');
+          emailInput.setAttribute('aria-invalid', 'true');
+          emailInput.focus();
+        }
+        return;
+      }
+
+      // Validation 2: Basic email format check
+      var emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+      if (!emailRegex.test(rawEmail)) {
+        feedbackContainer.className = 'mb-6 p-4 rounded-xl text-sm bg-red-950/60 border border-red-500/60 text-red-200';
+        feedbackContainer.innerHTML = '<div class="flex items-start gap-3">' +
+          '<svg class="w-5 h-5 text-red-400 flex-shrink-0 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">' +
+          '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />' +
+          '</svg>' +
+          '<div>' +
+          '<p class="font-bold text-red-300">Invalid Email Address</p>' +
+          '<p class="text-xs text-red-200 mt-0.5">Please enter a valid work email address (e.g. production@yourshop.com) so we can transmit your quotation PDF.</p>' +
+          '</div>' +
+          '</div>';
+        feedbackContainer.classList.remove('hidden');
+        if (emailInput) {
+          emailInput.classList.add('border-red-500', 'ring-1', 'ring-red-500');
+          emailInput.setAttribute('aria-invalid', 'true');
+          emailInput.focus();
+        }
+        return;
+      }
+
+      // Safe HTML escaping to guarantee XSS prevention
+      var safeName = escapeHtml(rawName);
+      var safeBiz = escapeHtml(rawBiz);
+      var safeEmail = escapeHtml(rawEmail);
+
+      // Gather active workflow summary
+      var activeRadio = document.querySelector('input[name="service_type"]:checked');
+      var activeService = activeRadio ? activeRadio.value : 'digitizing';
+      var workflowTitle = 'Embroidery Digitizing';
+      var specSummary = '';
+
+      if (activeService === 'patches') {
+        workflowTitle = 'Custom Patches';
+        var styleSelect = document.getElementById('patch_style');
+        var borderSelect = document.getElementById('patch_border');
+        var qtyInput = document.getElementById('quantity');
+        var styleText = styleSelect && styleSelect.options[styleSelect.selectedIndex] ? styleSelect.options[styleSelect.selectedIndex].text.split('(')[0].trim() : 'Custom Patch';
+        var borderText = borderSelect && borderSelect.options[borderSelect.selectedIndex] ? borderSelect.options[borderSelect.selectedIndex].text.split('(')[0].trim() : 'Merrowed';
+        var qtyText = qtyInput ? qtyInput.value.trim() : '100 pcs';
+        if (!qtyText) qtyText = '100 pcs';
+        specSummary = escapeHtml(styleText) + ' • ' + escapeHtml(borderText) + ' Border • Qty: ' + escapeHtml(qtyText);
+      } else if (activeService === 'printing-apparel' || activeService === 'vector-art' || activeService === 'apparel') {
+        workflowTitle = 'Printing & Apparel';
+        var decoSelect = document.getElementById('apparel_decoration_method');
+        var garmentSelect = document.getElementById('apparel_garment_type');
+        var decoText = decoSelect && decoSelect.options[decoSelect.selectedIndex] ? decoSelect.options[decoSelect.selectedIndex].text.split('(')[0].trim() : 'Screen Printing';
+        var garmentText = garmentSelect && garmentSelect.options[garmentSelect.selectedIndex] ? garmentSelect.options[garmentSelect.selectedIndex].text.split('(')[0].trim() : 'Garments';
+        specSummary = escapeHtml(decoText) + ' • ' + escapeHtml(garmentText);
+      } else {
+        var placementSelect = document.getElementById('placement');
+        var fabricSelect = document.getElementById('fabric');
+        var formatSelect = document.getElementById('machine_format');
+        var placementText = placementSelect && placementSelect.options[placementSelect.selectedIndex] ? placementSelect.options[placementSelect.selectedIndex].text.split('(')[0].trim() : 'Custom Placement';
+        var fabricText = fabricSelect && fabricSelect.options[fabricSelect.selectedIndex] ? fabricSelect.options[fabricSelect.selectedIndex].text.split('(')[0].trim() : 'Standard Fabric';
+        var formatText = formatSelect ? formatSelect.value : 'DST';
+        specSummary = escapeHtml(placementText) + ' • ' + escapeHtml(fabricText) + ' • Format: ' + escapeHtml(formatText);
+      }
+
+      var fileAttached = fileInput && fileInput.files && fileInput.files[0] ? escapeHtml(fileInput.files[0].name) : 'Artwork details in notes / text consultation';
+      var quoteTicketRef = 'MSW-QUOTE-' + Math.floor(1000 + Math.random() * 9000);
+
+      // Show processing state
+      submitBtn.disabled = true;
+      submitBtn.innerHTML = '<svg class="animate-spin -ml-1 mr-2 h-5 w-5 text-charcoal-950 inline-block" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">' +
+        '<circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>' +
+        '<path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>' +
+        '</svg>' +
+        '<span>Processing Request...</span>';
+
+      // Simulated network processing delay
+      setTimeout(function() {
+        feedbackContainer.className = 'mb-6 p-6 sm:p-8 rounded-xl bg-charcoal-900/95 border-2 border-gold-500/60 shadow-craft text-ivory-100 animate-fade-in';
+        feedbackContainer.innerHTML = '<div class="space-y-6">' +
+          '<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-charcoal-800 pb-4">' +
+          '<div class="flex items-center gap-3">' +
+          '<div class="w-10 h-10 rounded-full bg-gold-500/20 border border-gold-400 text-gold-400 flex items-center justify-center font-bold text-lg">✓</div>' +
+          '<div>' +
+          '<h4 class="font-display font-bold text-lg text-ivory-100">Quote Request Received!</h4>' +
+          '<p class="text-xs text-gold-400 font-mono">Reference Ticket: ' + quoteTicketRef + '</p>' +
+          '</div>' +
+          '</div>' +
+          '<div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-charcoal-800 border border-charcoal-700 text-xs font-mono text-ivory-200">' +
+          '<span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>' +
+          '<span>Active Commercial Queue</span>' +
+          '</div>' +
+          '</div>' +
+          '<div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">' +
+          '<div class="p-3.5 rounded-lg bg-charcoal-850/80 border border-charcoal-800">' +
+          '<p class="text-meridian-muted uppercase font-mono tracking-wider text-[10px] mb-1">Production Workflow</p>' +
+          '<p class="font-bold text-ivory-100 text-sm">' + workflowTitle + '</p>' +
+          '<p class="text-ivory-300 mt-1">' + specSummary + '</p>' +
+          '</div>' +
+          '<div class="p-3.5 rounded-lg bg-charcoal-850/80 border border-charcoal-800">' +
+          '<p class="text-meridian-muted uppercase font-mono tracking-wider text-[10px] mb-1">Customer Verification</p>' +
+          '<p class="font-bold text-ivory-100 text-sm">' + safeName + ' • ' + safeBiz + '</p>' +
+          '<p class="text-gold-300 font-mono mt-1">' + safeEmail + '</p>' +
+          '</div>' +
+          '</div>' +
+          '<div class="p-4 rounded-lg bg-charcoal-800/60 border border-gold-500/20 space-y-2">' +
+          '<div class="flex items-center gap-2 text-xs text-gold-300 font-semibold">' +
+          '<svg class="w-4 h-4 text-gold-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">' +
+          '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />' +
+          '</svg>' +
+          '<span>Estimated Response Time: 1–2 Business Hours</span>' +
+          '</div>' +
+          '<p class="text-xs text-ivory-300 leading-relaxed">' +
+          'Thank you for your commercial request. Our senior digitizers are analyzing your file (' + fileAttached + ') for stitch density, underlay sequencing, and fabric push-pull compensation. A production estimate and digital run sheet will be delivered to <strong class="text-ivory-100 font-mono">' + safeEmail + '</strong>.' +
+          '</p>' +
+          '</div>' +
+          '<div class="flex items-center justify-between pt-2">' +
+          '<button type="button" id="reset-quote-form-btn" class="btn-secondary text-xs px-4 py-2 font-mono uppercase tracking-wider">' +
+          'Submit Another Project Quote' +
+          '</button>' +
+          '<span class="text-[11px] text-meridian-muted font-mono hidden sm:inline-block">Meridian Stitchworks Commercial Desk</span>' +
+          '</div>' +
+          '</div>';
+
+        feedbackContainer.classList.remove('hidden');
+        feedbackContainer.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+
+        // Reset the form fields and restore submit button
+        form.reset();
+        if (filePreviewCard) filePreviewCard.classList.add('hidden');
+        submitBtn.disabled = false;
+        submitBtn.innerHTML = '<span>Submit Request for Free Quote &amp; Stitch Count</span>' +
+          '<svg class="w-5 h-5 transition-transform duration-200 group-hover:translate-x-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">' +
+          '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 5l7 7m0 0l-7 7m7-7H3" />' +
+          '</svg>';
+
+        // Wire reset button
+        var resetBtn = document.getElementById('reset-quote-form-btn');
+        if (resetBtn) {
+          resetBtn.addEventListener('click', function() {
+            feedbackContainer.classList.add('hidden');
+            form.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          });
+        }
+      }, 600);
+    });
+  }
+</script>

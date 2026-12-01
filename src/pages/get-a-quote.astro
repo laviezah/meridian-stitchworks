@@ -1,0 +1,141 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import QuoteForm from '../components/QuoteForm.astro';
+import TrustBadges from '../components/TrustBadges.astro';
+import FaqAccordion from '../components/FaqAccordion.astro';
+import { PAGES_CONFIG } from '../lib/site-data';
+import { getCanonicalUrl } from '../lib/seo';
+
+const page = PAGES_CONFIG.getAQuote;
+
+const quoteSchema = {
+  '@context': 'https://schema.org',
+  '@type': 'ContactPage',
+  name: page.h1,
+  description: page.metaDescription,
+  url: 'https://meridianstitchworks.com/get-a-quote/',
+  mainEntity: {
+    '@type': 'Service',
+    name: 'Meridian Stitchworks Commercial Quoting',
+    provider: {
+      '@id': 'https://meridianstitchworks.com/#organization',
+    },
+    areaServed: {
+      '@type': 'Country',
+      name: 'United States',
+    },
+  },
+};
+---
+
+<BaseLayout
+  title={page.title}
+  description={page.metaDescription}
+  canonicalUrl={getCanonicalUrl(page.url)}
+  schema={quoteSchema}
+>
+  {/* Page Header / Conversion Hero */}
+  <section class="relative border-b border-charcoal-700/60 bg-gradient-to-b from-charcoal-950 via-charcoal-900 to-charcoal-950 pt-10 pb-12 sm:pb-16 text-center overflow-hidden">
+    {/* Subtle architectural gold grid accent */}
+    <div class="absolute inset-0 bg-[radial-gradient(ellipse_80%_80%_at_50%_-20%,rgba(197,168,105,0.08),rgba(255,255,255,0))] pointer-events-none" aria-hidden="true"></div>
+
+    <div class="relative max-w-4xl mx-auto px-4 sm:px-6">
+      <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-gold-500/10 border border-gold-500/25 text-gold-300 text-xs font-mono font-medium tracking-wide uppercase mb-4 shadow-sm">
+        <span class="w-1.5 h-1.5 rounded-full bg-gold-400 animate-pulse"></span>
+        Direct Commercial B2B Quoting
+      </div>
+      <h1 class="text-3xl sm:text-4xl md:text-5xl font-display font-extrabold text-ivory-100 tracking-tight leading-tight">
+        {page.h1}
+      </h1>
+      <p class="mt-4 text-base sm:text-lg text-ivory-300 leading-relaxed max-w-2xl mx-auto">
+        Upload your artwork and production specifications. Our senior digitizers calculate exact stitch counts, assess pull compensation, and return a firm quote within 1–2 business hours.
+      </p>
+
+      {/* American Heritage & Industrial Craft Ethos Banner */}
+      <div class="mt-6 inline-flex flex-wrap items-center justify-center gap-2 px-4 py-2 rounded-lg bg-charcoal-900/80 border border-charcoal-800 text-xs text-ivory-200">
+        <span class="text-gold-400 font-semibold tracking-wider uppercase font-mono text-[11px]">Industrial Standard:</span>
+        <span>Engineered for American Trade Pride, Shop Workwear &amp; High-Speed Factory Sew-Outs</span>
+      </div>
+
+      {/* SLA & Confidence Metric Pills */}
+      <div class="mt-6 flex flex-wrap justify-center gap-3 text-xs font-mono">
+        <span class="px-3.5 py-1.5 rounded-md bg-charcoal-800/90 border border-charcoal-700/80 text-gold-300 shadow-sm">
+          ✓ 1–2 Hour Quote Response
+        </span>
+        <span class="px-3.5 py-1.5 rounded-md bg-charcoal-800/90 border border-charcoal-700/80 text-gold-300 shadow-sm">
+          ✓ 100% Free Stitch Estimations
+        </span>
+        <span class="px-3.5 py-1.5 rounded-md bg-charcoal-800/90 border border-charcoal-700/80 text-gold-300 shadow-sm">
+          ✓ Zero Purchase Obligation
+        </span>
+        <span class="px-3.5 py-1.5 rounded-md bg-charcoal-800/90 border border-charcoal-700/80 text-gold-300 shadow-sm">
+          ✓ Free Minor Adjustments
+        </span>
+      </div>
+    </div>
+  </section>
+
+  {/* Compact Machine Compatibility Bar */}
+  <TrustBadges variant="compact" class="border-b border-charcoal-800" />
+
+  {/* Main Form Section */}
+  <section class="py-12 sm:py-16 bg-charcoal-950">
+    <div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
+      <QuoteForm 
+        title="Configure Your Project Details"
+        subtitle="Provide your target dimensions, fabric type, and preferred machine format for an exact quote."
+      />
+    </div>
+  </section>
+
+  {/* Quoting Assurance Strip */}
+  <section class="py-12 bg-charcoal-900 border-t border-b border-charcoal-800">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-6 text-center sm:text-left">
+        <div class="card-surface p-6 border-charcoal-800 hover:border-gold-500/30 transition-colors">
+          <div class="w-8 h-8 rounded bg-gold-500/10 border border-gold-500/20 text-gold-400 flex items-center justify-center font-mono text-sm font-bold mb-3 mx-auto sm:mx-0">
+            01
+          </div>
+          <h3 class="text-sm font-display font-bold text-ivory-100 mb-1">
+            Free Stitch Count &amp; Analysis
+          </h3>
+          <p class="text-xs text-meridian-muted leading-relaxed">
+            We evaluate your artwork for minimum letter heights, thin columns, and fabric density to advise on the best approach before you commit.
+          </p>
+        </div>
+
+        <div class="card-surface p-6 border-charcoal-800 hover:border-gold-500/30 transition-colors">
+          <div class="w-8 h-8 rounded bg-gold-500/10 border border-gold-500/20 text-gold-400 flex items-center justify-center font-mono text-sm font-bold mb-3 mx-auto sm:mx-0">
+            02
+          </div>
+          <h3 class="text-sm font-display font-bold text-ivory-100 mb-1">
+            All Machine Formats Included
+          </h3>
+          <p class="text-xs text-meridian-muted leading-relaxed">
+            Need DST for Tajima and PES for Brother? We output your requested machine formats and provide high-resolution sew-out PDF run sheets at no extra cost.
+          </p>
+        </div>
+
+        <div class="card-surface p-6 border-charcoal-800 hover:border-gold-500/30 transition-colors">
+          <div class="w-8 h-8 rounded bg-gold-500/10 border border-gold-500/20 text-gold-400 flex items-center justify-center font-mono text-sm font-bold mb-3 mx-auto sm:mx-0">
+            03
+          </div>
+          <h3 class="text-sm font-display font-bold text-ivory-100 mb-1">
+            Direct Email Alternative
+          </h3>
+          <p class="text-xs text-meridian-muted leading-relaxed">
+            Prefer email? Send files directly to <a href="mailto:quotes@meridianstitchworks.com" class="text-gold-400 hover:underline">quotes@meridianstitchworks.com</a>. We monitor our queue continuously during US business hours.
+          </p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  {/* Quoting FAQs */}
+  <FaqAccordion
+    faqs={page.faqs || []}
+    title="Quoting &amp; Ordering Questions"
+    subtitle="Common questions regarding file uploads, payment terms, and delivery schedules."
+    tag="Quote FAQ"
+  />
+</BaseLayout>

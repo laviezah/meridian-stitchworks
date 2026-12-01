@@ -1,0 +1,142 @@
+---
+import ServiceLayout from '../layouts/ServiceLayout.astro';
+import SpecTable from '../components/SpecTable.astro';
+import FaqAccordion from '../components/FaqAccordion.astro';
+import { PAGES_CONFIG } from '../lib/site-data';
+
+const page = PAGES_CONFIG.chenilleDigitizing;
+
+const chenilleSpecs = {
+  title: 'Chenille Moss & Chain Stitch Specifications',
+  subtitle: 'Calibrated parameters for specialized commercial chenille and loop-pile machinery.',
+  headers: ['Stitch Type', 'Standard Application', 'Yarn Compatibility', 'Key Pathing Rule'],
+  rows: [
+    ['Moss Stitch (Looped Pile)', 'Interior body fill of letters & mascots', '100% Acrylic or Wool Chenille Yarn', 'Directional looping pathing; never cross over fresh loops'],
+    ['Chain Stitch (Perimeter)', 'Sharp borders, script letters, details', 'Standard heavy chain-stitch yarn', 'Single or double row chain contouring to lock felt edges'],
+    ['Lockstitch Detail Layer', 'Mascot eyes, teeth, fine lettering', '40wt or 60wt standard poly thread', 'Sequenced on combo heads after chenille elements finish'],
+    ['Base Substrate Backing', 'Varsity jacket patches & felt banners', 'Double-layer wool felt or heavy twill', 'Provides firm foundation to prevent yarn loft sinkage'],
+    ['Recommended Sizing', 'Varsity initials, sports numbers', 'Min 4.0 in (102 mm) / Max 14 in', 'Chenille loops require broad column widths to bloom properly'],
+  ],
+};
+---
+
+<ServiceLayout
+  title={page.title}
+  description={page.metaDescription}
+  serviceName={page.name}
+  h1={page.h1}
+  lead="Chenille embroidery delivers the unmistakable plush, textured hand of collegiate letterman jackets and vintage varsity streetwear. Our specialist chenille digitizing files feature calibrated moss-loop pathing and crisp perimeter chain stitches for combo and dedicated chenille equipment."
+  pillar="digitizing"
+  breadcrumbs={[
+    { name: 'Services', url: '/embroidery-digitizing/' },
+    { name: page.name, url: page.url },
+  ]}
+  turnaround="24–48h Standard • 12h Rush Available"
+  supportedFormats={[
+    'Tajima (.DST / .TCM)',
+    'Barudan (.FDR / .DAT)',
+    'Melco (.EXP)',
+    'Wilcom (.EMB)',
+    'ZSK (.ZSK)',
+  ]}
+  features={[
+    'Dual-stitch programming: Plush moss fill & sharp chain border',
+    'Loop-direction pathing that prevents crushed yarn tufts',
+    'Combo head compatibility (Chenille + standard lockstitch)',
+    'Calibrated for double-layer wool felt substrates',
+  ]}
+  relatedServices={[
+    {
+      title: 'Appliqué Digitizing',
+      href: '/applique-digitizing/',
+      description: 'Combine tackle twill backgrounds with raised chenille letters.',
+    },
+    {
+      title: 'Chenille Patches',
+      href: '/chenille-patches/',
+      description: 'Order fully manufactured custom chenille patches delivered to your door.',
+    },
+    {
+      title: 'Jacket Back Digitizing',
+      href: '/jacket-back-digitizing/',
+      description: 'Standard embroidery files for jackets and club outerwear.',
+    },
+  ]}
+>
+  {/* The Craft of Chenille Digitizing */}
+  <section class="space-y-4">
+    <span class="section-tag">Varsity Craftsmanship</span>
+    <h2 class="text-2xl sm:text-3xl font-display font-bold text-ivory-100 tracking-tight">
+      Plush Moss Loops and Crisp Chain Stitch Contours
+    </h2>
+    <p class="text-sm sm:text-base text-meridian-muted leading-relaxed">
+      Unlike standard lockstitch embroidery that uses two threads (needle thread and bobbin thread) to lock into fabric, chenille is produced from a single continuous yarn fed through an oscillating hollow needle. A rotating loop hook beneath the needle plate catches the yarn, forming plush, raised loops known as the 'moss stitch'.
+    </p>
+    <p class="text-sm sm:text-base text-meridian-muted leading-relaxed">
+      Digitizing for chenille requires specialized engineering: stitch counts must be significantly lower than flat embroidery to give the yarn room to loft and bloom. If paths are digitized carelessly, the heavy needle will punch through and crush previously formed loops, ruining the plush texture. Our digitizers meticulously plan needle entry angles and concentric fill paths to ensure consistent, velvet-smooth pile.
+    </p>
+  </section>
+
+  {/* Technical Features */}
+  <section class="space-y-4 pt-4">
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+      <div class="card-surface p-6 border-charcoal-800">
+        <h3 class="text-base font-display font-bold text-ivory-100 mb-2 flex items-center gap-2">
+          <span class="text-gold-400 font-mono text-sm">01.</span> Concentric Moss Pathing
+        </h3>
+        <p class="text-xs text-meridian-muted leading-relaxed">
+          Moss loops are laid down from the outer perimeter spiraling inward, preventing the needle plate from snagging previously formed loops.
+        </p>
+      </div>
+
+      <div class="card-surface p-6 border-charcoal-800">
+        <h3 class="text-base font-display font-bold text-ivory-100 mb-2 flex items-center gap-2">
+          <span class="text-gold-400 font-mono text-sm">02.</span> Multi-Row Chain Borders
+        </h3>
+        <p class="text-xs text-meridian-muted leading-relaxed">
+          We program single or double-needle chain stitch borders around the moss interior, locking down the felt edge and framing the letter with razor-sharp definition.
+        </p>
+      </div>
+
+      <div class="card-surface p-6 border-charcoal-800">
+        <h3 class="text-base font-display font-bold text-ivory-100 mb-2 flex items-center gap-2">
+          <span class="text-gold-400 font-mono text-sm">03.</span> Combo Head Integration
+        </h3>
+        <p class="text-xs text-meridian-muted leading-relaxed">
+          If your machine has both chenille and standard embroidery heads, we program automatic head-switch commands so lockstitch details (such as facial features or micro text) sew immediately.
+        </p>
+      </div>
+
+      <div class="card-surface p-6 border-charcoal-800">
+        <h3 class="text-base font-display font-bold text-ivory-100 mb-2 flex items-center gap-2">
+          <span class="text-gold-400 font-mono text-sm">04.</span> Double Felt Layering
+        </h3>
+        <p class="text-xs text-meridian-muted leading-relaxed">
+          Calibrated specifically for standard 20oz or 24oz double wool felt substrates, ensuring the needle penetrates without tearing or distorting the felt backing.
+        </p>
+      </div>
+    </div>
+  </section>
+
+  {/* Specifications Table */}
+  <section id="specifications" class="space-y-4 pt-4">
+    <SpecTable
+      title={chenilleSpecs.title}
+      subtitle={chenilleSpecs.subtitle}
+      tag="Machinery Specs"
+      headers={chenilleSpecs.headers}
+      rows={chenilleSpecs.rows}
+      caption="Please specify your machine brand (e.g. Tajima TCMX or Barudan BEXY) when requesting a chenille quote."
+    />
+  </section>
+
+  {/* Chenille FAQs */}
+  <section class="pt-6">
+    <FaqAccordion
+      faqs={page.faqs || []}
+      title="Chenille Digitizing FAQ"
+      subtitle="Frequently asked questions about moss stitches, chain stitching, and chenille equipment."
+      tag="Chenille FAQ"
+    />
+  </section>
+</ServiceLayout>

@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" fill="none">
+  <rect width="48" height="48" rx="10" fill="#171C23" stroke="#2E3846" stroke-width="2"/>
+  <!-- Gold Stitched Border Accent -->
+  <rect x="5" y="5" width="38" height="38" rx="6" fill="none" stroke="#C6A66A" stroke-width="1.5" stroke-dasharray="3 3"/>
+  <!-- Stylized M with Needle and Thread -->
+  <path d="M14 34V16L24 26L34 16V34" stroke="#F5F2EA" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- Golden Thread Needle in Center -->
+  <path d="M24 12V32" stroke="#C6A66A" stroke-width="1.5" stroke-linecap="round"/>
+  <circle cx="24" cy="14" r="1.5" fill="#C6A66A"/>
+</svg>

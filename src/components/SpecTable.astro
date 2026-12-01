@@ -1,0 +1,87 @@
+---
+export interface Props {
+  title?: string;
+  subtitle?: string;
+  tag?: string;
+  headers: string[];
+  rows: Array<Array<string> | Record<string, string>>;
+  caption?: string;
+  highlightCol?: number;
+  class?: string;
+}
+
+const {
+  title,
+  subtitle,
+  tag = 'Technical Standards',
+  headers = [],
+  rows = [],
+  caption,
+  highlightCol,
+  class: className = '',
+} = Astro.props;
+
+// Helper to convert row data to simple string array
+const normalizedRows: string[][] = rows.map((row) => {
+  if (Array.isArray(row)) {
+    return row.map(String);
+  }
+  return headers.map((h) => String(row[h] || ''));
+});
+---
+
+<div class:list={['w-full my-8', className]}>
+  {(title || subtitle) && (
+    <div class="mb-6">
+      {tag && <span class="section-tag">{tag}</span>}
+      {title && (
+        <h3 class="text-xl sm:text-2xl font-display font-bold text-ivory-100 tracking-tight">
+          {title}
+        </h3>
+      )}
+      {subtitle && (
+        <p class="mt-2 text-sm text-meridian-muted leading-relaxed max-w-3xl">
+          {subtitle}
+        </p>
+      )}
+    </div>
+  )}
+
+  <div class="overflow-x-auto rounded-lg border border-charcoal-700/80 bg-charcoal-900 shadow-craft">
+    <table class="w-full text-left text-sm border-collapse">
+      {caption && <caption class="sr-only">{caption}</caption>}
+      <thead>
+        <tr class="border-b border-charcoal-700 bg-charcoal-850/90">
+          {headers.map((header, idx) => (
+            <th 
+              scope="col" 
+              class:list={[
+                'py-3.5 px-4 font-mono text-xs font-semibold uppercase tracking-wider',
+                idx === highlightCol ? 'text-gold-400 bg-gold-500/5' : 'text-ivory-200'
+              ]}
+            >
+              {header}
+            </th>
+          ))}
+        </tr>
+      </thead>
+      <tbody class="divide-y divide-charcoal-800 text-ivory-300">
+        {normalizedRows.map((row) => (
+          <tr class="hover:bg-charcoal-800/50 transition-colors duration-100">
+            {row.map((cell, colIdx) => (
+              <td 
+                class:list={[
+                  'py-3.5 px-4 text-xs sm:text-sm font-sans',
+                  colIdx === 0 ? 'font-semibold text-ivory-100' : 'text-ivory-300',
+                  colIdx === highlightCol ? 'text-gold-300 bg-gold-500/5 font-medium' : ''
+                ]}
+              >
+                {cell}
+              </td>
+            ))}
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  </div>
+</div>

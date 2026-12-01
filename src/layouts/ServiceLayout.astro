@@ -1,0 +1,249 @@
+---
+import BaseLayout from './BaseLayout.astro';
+import Breadcrumbs from '../components/Breadcrumbs.astro';
+import TrustBadges from '../components/TrustBadges.astro';
+import { getCanonicalUrl } from '../lib/seo';
+
+export interface RelatedService {
+  title: string;
+  href: string;
+  description: string;
+}
+
+export interface Props {
+  title: string;
+  description: string;
+  serviceName: string;
+  h1?: string;
+  lead?: string;
+  pillar?: 'digitizing' | 'patches' | 'vector-art' | 'company' | 'resources';
+  breadcrumbs?: Array<{ name: string; url: string }>;
+  turnaround?: string;
+  supportedFormats?: string[];
+  features?: string[];
+  relatedServices?: RelatedService[];
+  schema?: Record<string, any> | Array<Record<string, any>>;
+  activeUrl?: string;
+}
+
+const {
+  title,
+  description,
+  serviceName,
+  h1,
+  lead,
+  pillar = 'digitizing',
+  breadcrumbs = [{ name: 'Services', url: '/embroidery-digitizing/' }, { name: serviceName, url: Astro.url.pathname }],
+  turnaround = '12–24h Standard • 2–4h Rush Available',
+  supportedFormats = ['DST (Tajima)', 'PES (Brother)', 'EXP (Melco)', 'EMB (Wilcom)', 'JEF (Janome)', 'VP3 (Husqvarna)'],
+  features = [
+    'Fabric-specific underlay & pull compensation',
+    '3D high-resolution sew-out proof included',
+    'Free minor edits & stitch density adjustments',
+    'Pre-calibrated for Tajima, Barudan & Melco heads',
+  ],
+  relatedServices = [],
+  schema,
+  activeUrl,
+} = Astro.props;
+
+const canonical = getCanonicalUrl(Astro.url.pathname);
+
+// Construct Service schema
+const serviceSchema = {
+  '@context': 'https://schema.org',
+  '@type': 'Service',
+  name: h1 || serviceName,
+  description: description,
+  url: canonical,
+  provider: {
+    '@id': 'https://meridianstitchworks.com/#organization',
+  },
+  areaServed: {
+    '@type': 'Country',
+    name: 'United States',
+  },
+  category: pillar === 'digitizing' ? 'Embroidery Digitizing' : pillar === 'patches' ? 'Custom Patches' : 'Vector Artwork',
+};
+
+const combinedSchemas = schema 
+  ? (Array.isArray(schema) ? [serviceSchema, ...schema] : [serviceSchema, schema])
+  : [serviceSchema];
+---
+
+<BaseLayout
+  title={title}
+  description={description}
+  canonicalUrl={canonical}
+  schema={combinedSchemas}
+  activeUrl={activeUrl || Astro.url.pathname}
+>
+  {/* Page Header / Hero Area */}
+  <section class="border-b border-charcoal-700/60 bg-gradient-to-b from-charcoal-950 to-charcoal-900 pt-8 pb-12 sm:pb-16">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      {/* Breadcrumb Navigation */}
+      <div class="mb-6">
+        <Breadcrumbs items={breadcrumbs} />
+      </div>
+
+      <div class="max-w-4xl">
+        <div class="flex flex-wrap items-center gap-2.5 mb-3">
+          <span class="section-tag mb-0">
+            {pillar === 'digitizing' ? 'Machine Embroidery Digitizing' : pillar === 'patches' ? 'Commercial Custom Patches' : 'Production Artwork Prep'}
+          </span>
+          <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-charcoal-800 border border-charcoal-700 text-gold-300 text-[11px] font-mono">
+            ★ American Heritage &amp; Industrial Craft Standards
+          </span>
+        </div>
+        <h1 class="text-3xl sm:text-4xl md:text-5xl font-display font-extrabold text-ivory-100 tracking-tight leading-tight">
+          {h1 || serviceName}
+        </h1>
+        {lead && (
+          <p class="mt-5 text-base sm:text-lg text-ivory-300 leading-relaxed max-w-3xl">
+            {lead}
+          </p>
+        )}
+
+        <div class="mt-8 flex flex-wrap items-center gap-4">
+          <a href="/get-a-quote/" class="btn-primary text-xs py-3.5 px-7 font-bold">
+            Request a Quote for {serviceName}
+          </a>
+          <a href="#specifications" class="btn-secondary text-xs py-3.5 px-6 font-semibold">
+            View Technical Specs
+          </a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  {/* Trust Strip */}
+  <TrustBadges variant="compact" class="border-b border-charcoal-800" />
+
+  {/* Main Content + B2B Sidebar Layout */}
+  <section class="py-12 sm:py-16">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-start">
+        {/* Main Service Content Body (8 cols) */}
+        <div class="lg:col-span-8 space-y-12">
+          <slot />
+        </div>
+
+        {/* Sticky B2B Production Sidebar (4 cols) */}
+        <aside class="lg:col-span-4 lg:sticky lg:top-24 space-y-6">
+          {/* Quick Quote / CTA Card */}
+          <div class="card-surface p-6 sm:p-7 border-gold-500/30 shadow-craft">
+            <div class="flex items-center justify-between mb-4">
+              <span class="text-xs font-mono uppercase tracking-wider text-gold-400 font-bold">
+                Trade Quoting
+              </span>
+              <span class="text-[10px] font-mono uppercase px-2 py-0.5 rounded bg-gold-500/10 text-gold-400 border border-gold-500/30">
+                Fast Turnaround
+              </span>
+            </div>
+
+            <h3 class="text-lg font-display font-bold text-ivory-100 mb-2">
+              Ready to stitch your design?
+            </h3>
+            <p class="text-xs text-meridian-muted leading-relaxed mb-5">
+              Send your artwork file for a free stitch-count estimate and machine recommendations from our senior digitizing team.
+            </p>
+
+            <a href="/get-a-quote/" class="w-full btn-primary py-3.5 text-xs text-center justify-center font-bold block mb-4">
+              Get an Instant Quote &rarr;
+            </a>
+
+            {/* Quick Specs Checklist */}
+            <div class="border-t border-charcoal-700/60 pt-4 space-y-2.5 text-xs text-ivory-300">
+              <div class="flex items-start gap-2">
+                <svg class="w-4 h-4 text-gold-500 flex-shrink-0 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+                </svg>
+                <span><strong>SLA:</strong> {turnaround}</span>
+              </div>
+              {features.map((feat) => (
+                <div class="flex items-start gap-2">
+                  <svg class="w-4 h-4 text-gold-500 flex-shrink-0 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
+                  </svg>
+                  <span>{feat}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* American Craftsmanship Guarantee Card */}
+          <div class="card-surface p-5 border-charcoal-700/80 bg-gradient-to-br from-charcoal-900 to-charcoal-850">
+            <div class="flex items-center gap-2 mb-2 text-gold-400">
+              <span class="font-bold text-sm">★</span>
+              <h4 class="text-xs font-mono uppercase tracking-wider font-bold">
+                American Trade Standards
+              </h4>
+            </div>
+            <p class="text-xs text-meridian-muted leading-relaxed">
+              Calibrated for US shop machinery, heavy-duty workwear, and zero-pucker sewing. Every file includes free sew-out proofing and 30-day adjustments.
+            </p>
+          </div>
+
+          {/* Formats Supported Card */}
+          <div class="card-surface p-6 border-charcoal-700/80">
+            <h4 class="text-xs font-mono uppercase tracking-wider text-ivory-200 font-semibold mb-3">
+              Machine Formats Supported
+            </h4>
+            <ul class="space-y-1.5 text-xs text-meridian-muted font-mono list-none p-0 m-0">
+              {supportedFormats.map((fmt) => (
+                <li class="flex items-center gap-2">
+                  <span class="w-1.5 h-1.5 rounded-full bg-gold-400"></span>
+                  <span>{fmt}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          {/* Direct Shop Support */}
+          <div class="card-surface p-5 border-charcoal-700/80 text-xs text-meridian-muted">
+            <p class="font-semibold text-ivory-200 mb-1">Direct Master Digitizer Line:</p>
+            <p class="mb-2">Questions about difficult art, cap crowns or tiny lettering?</p>
+            <a href="mailto:quotes@meridianstitchworks.com" class="text-gold-400 font-mono hover:underline font-semibold">
+              quotes@meridianstitchworks.com
+            </a>
+          </div>
+        </aside>
+      </div>
+    </div>
+  </section>
+
+  {/* Related Services Grid */}
+  {relatedServices && relatedServices.length > 0 && (
+    <section class="border-t border-charcoal-800 bg-charcoal-950/60 py-14">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div class="text-center max-w-2xl mx-auto mb-10">
+          <span class="section-tag">Complementary Capabilities</span>
+          <h2 class="text-2xl font-display font-bold text-ivory-100">
+            Related Production Services
+          </h2>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+          {relatedServices.map((rel) => (
+            <div class="card-surface p-6 flex flex-col justify-between hover:border-gold-500/40">
+              <div>
+                <h3 class="text-lg font-bold text-ivory-100 mb-2">
+                  <a href={rel.href} class="hover:text-gold-300 transition-colors">
+                    {rel.title}
+                  </a>
+                </h3>
+                <p class="text-xs text-meridian-muted leading-relaxed mb-4">
+                  {rel.description}
+                </p>
+              </div>
+              <a href={rel.href} class="text-xs font-semibold text-gold-400 hover:text-gold-300 inline-flex items-center gap-1 uppercase tracking-wider">
+                <span>View Details</span>
+                <span>&rarr;</span>
+              </a>
+            </div>
+          ))}
+        </div>
+      </div>
+    </section>
+  )}
+</BaseLayout>

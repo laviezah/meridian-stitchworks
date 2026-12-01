@@ -1,0 +1,550 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import TrustBadges from '../../components/TrustBadges.astro';
+import { PAGES_CONFIG } from '../../lib/site-data';
+import { getCanonicalUrl, SITE_URL } from '../../lib/seo';
+import articlesData from '../../lib/articles-data.json';
+
+const page = PAGES_CONFIG.resources;
+const canonicalUrl = getCanonicalUrl(page.url);
+
+// Category breakdown counts
+const digitizingArticles = articlesData.filter((a) => a.category === 'embroidery-digitizing');
+const patchArticles = articlesData.filter((a) => a.category === 'custom-patches');
+const apparelArticles = articlesData.filter((a) => a.category === 'apparel-decoration');
+
+// Canonical fallback mapping for planned future articles
+const CANONICAL_SERVICE_MAP: Record<string, string> = {
+  '/small-lettering-digitizing/': '/embroidery-digitizing/',
+  '/specialty-embroidery-digitizing/': '/embroidery-digitizing/',
+  '/patch-backing-options/': '/custom-patches/',
+  '/leather-patches/': '/custom-patches/',
+  '/printed-patches/': '/custom-patches/',
+  '/for-embroidery-shops/': '/embroidery-digitizing/',
+  '/for-screen-printers/': '/vector-art-services/',
+};
+
+const resolveServiceUrl = (url: string) => CANONICAL_SERVICE_MAP[url] || url;
+
+// CollectionPage Schema
+const collectionSchema = {
+  '@context': 'https://schema.org',
+  '@type': 'CollectionPage',
+  '@id': `${canonicalUrl}#collection`,
+  name: page.h1,
+  headline: page.title,
+  description: page.metaDescription,
+  url: canonicalUrl,
+  isPartOf: {
+    '@id': `${SITE_URL}/#website`,
+  },
+  publisher: {
+    '@id': `${SITE_URL}/#organization`,
+  },
+  mainEntity: {
+    '@type': 'ItemList',
+    numberOfItems: articlesData.length,
+    itemListElement: articlesData.map((article, index) => ({
+      '@type': 'ListItem',
+      position: index + 1,
+      name: article.title,
+      description: article.summary,
+      url: `${canonicalUrl}#guide-${article.id}`,
+    })),
+  },
+};
+
+const breadcrumbSchema = {
+  '@context': 'https://schema.org',
+  '@type': 'BreadcrumbList',
+  itemListElement: [
+    {
+      '@type': 'ListItem',
+      position: 1,
+      name: 'Home',
+      item: `${SITE_URL}/`,
+    },
+    {
+      '@type': 'ListItem',
+      position: 2,
+      name: 'Resources',
+      item: canonicalUrl,
+    },
+  ],
+};
+
+const subHubs = [
+  {
+    title: 'Embroidery Digitizing Masterclass',
+    badge: '16 In-Depth Guides',
+    count: digitizingArticles.length,
+    description: 'Technical push-pull compensation, underlay structural mechanics, 270° cap crown framing, 3D puff foam, and multi-head file pathing.',
+    href: '/resources/embroidery-digitizing/',
+    iconSvg: `<path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M12 4v1m6 11h2m-6 0h-2v4m0-11v3m0 0h.01M12 12h4.01M16 20h4M4 12h4m12 0h.01M5 8h2a1 1 0 001-1V5a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1zm12 0h2a1 1 0 001-1V5a1 1 0 00-1-1h-2a1 1 0 00-1 1v2a1 1 0 001 1zM5 20h2a1 1 0 001-1v-2a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1z" />`,
+    featuredTopics: ['Pull Compensation', 'DST / PES / EMB Formats', '270° Cap Sequencing', '3D Puff Density', 'Small Lettering'],
+  },
+  {
+    title: 'Custom Patch Engineering',
+    badge: '10 Production Guides',
+    count: patchArticles.length,
+    description: 'Substrate comparisons across embroidered, woven, chenille, and molded 3D PVC rubber emblems with industrial backing specifications.',
+    href: '/resources/custom-patches/',
+    iconSvg: `<path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M9 12l2 2 4-4M7.835 4.697a3.42 3.42 0 001.946-.806 3.42 3.42 0 014.438 0 3.42 3.42 0 001.946.806 3.42 3.42 0 013.138 3.138 3.42 3.42 0 00.806 1.946 3.42 3.42 0 010 4.438 3.42 3.42 0 00-.806 1.946 3.42 3.42 0 01-3.138 3.138 3.42 3.42 0 00-1.946.806 3.42 3.42 0 01-4.438 0 3.42 3.42 0 00-1.946-.806 3.42 3.42 0 01-3.138-3.138 3.42 3.42 0 00-.806-1.946 3.42 3.42 0 010-4.438 3.42 3.42 0 00.806-1.946 3.42 3.42 0 013.138-3.138z" />`,
+    featuredTopics: ['Embroidered vs Woven', '3D PVC Rubber Molds', 'Varsity Chenille Loops', 'Heat-Seal vs Hook & Loop', 'Merrowed Borders'],
+  },
+  {
+    title: 'Apparel Decoration Standards',
+    badge: '4 Commercial Guides',
+    count: apparelArticles.length,
+    description: 'B2B decorator workflows, outsourcing digitizing without quality compromises, screen print spot separations, and supplier evaluation.',
+    href: '/resources/apparel-decoration/',
+    iconSvg: `<path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" />`,
+    featuredTopics: ['Digitizing Outsourcing Strategy', 'Screen Printer Patch Programs', 'Quote Spec Intake', 'Patch Supplier Audits'],
+  },
+];
+---
+
+<BaseLayout
+  title={page.title}
+  description={page.metaDescription}
+  canonicalUrl={canonicalUrl}
+  schema={[collectionSchema, breadcrumbSchema]}
+  activeUrl="/resources/"
+>
+  {/* Hero Header Section */}
+  <section class="relative border-b border-charcoal-700/60 bg-gradient-to-b from-charcoal-950 via-charcoal-900 to-charcoal-950 pt-12 pb-16 sm:pb-24 text-center overflow-hidden">
+    <div class="absolute inset-0 bg-[radial-gradient(ellipse_80%_80%_at_50%_-20%,rgba(197,168,105,0.12),rgba(255,255,255,0))] pointer-events-none" aria-hidden="true"></div>
+
+    <div class="relative max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
+      {/* Category Pill Tag */}
+      <div class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-gold-500/10 border border-gold-500/30 text-gold-300 text-xs font-mono font-medium tracking-wide uppercase mb-6 shadow-sm">
+        <span class="w-1.5 h-1.5 rounded-full bg-gold-400 animate-pulse"></span>
+        Technical Knowledge Base &amp; Shop Floor Playbooks
+      </div>
+
+      <h1 class="text-3xl sm:text-4xl md:text-5xl lg:text-6xl font-display font-extrabold text-ivory-100 tracking-tight leading-tight max-w-4xl mx-auto">
+        {page.h1}
+      </h1>
+
+      <p class="mt-5 text-base sm:text-lg md:text-xl text-ivory-300 leading-relaxed max-w-3xl mx-auto">
+        {page.metaDescription}
+      </p>
+
+      {/* Production Metrics Bar */}
+      <div class="mt-10 grid grid-cols-1 sm:grid-cols-3 gap-4 max-w-3xl mx-auto">
+        <div class="p-4 rounded-xl bg-charcoal-900/80 border border-charcoal-800 backdrop-blur-sm text-center">
+          <div class="text-2xl sm:text-3xl font-display font-bold text-gold-400 font-mono">30 Guides</div>
+          <div class="text-xs text-meridian-muted mt-1 uppercase tracking-wider font-medium">In-Depth Production Manuals</div>
+        </div>
+        <div class="p-4 rounded-xl bg-charcoal-900/80 border border-charcoal-800 backdrop-blur-sm text-center">
+          <div class="text-2xl sm:text-3xl font-display font-bold text-ivory-100 font-mono">3 Sub-Hubs</div>
+          <div class="text-xs text-meridian-muted mt-1 uppercase tracking-wider font-medium">Specialized Category Hubs</div>
+        </div>
+        <div class="p-4 rounded-xl bg-charcoal-900/80 border border-charcoal-800 backdrop-blur-sm text-center">
+          <div class="text-2xl sm:text-3xl font-display font-bold text-gold-400 font-mono">100% Verified</div>
+          <div class="text-xs text-meridian-muted mt-1 uppercase tracking-wider font-medium">Master Artisan Shop-Floor Tested</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  {/* Compact Machine Compatibility Trust Bar */}
+  <TrustBadges variant="compact" class="border-b border-charcoal-800 bg-charcoal-950/60" />
+
+  {/* Category Sub-Hub Spotlight Section */}
+  <section class="py-12 sm:py-16 bg-charcoal-900/50 border-b border-charcoal-800/80">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="flex flex-col md:flex-row md:items-end justify-between mb-8 pb-4 border-b border-charcoal-800">
+        <div>
+          <span class="text-xs font-mono font-semibold uppercase tracking-widest text-gold-400">Specialized Knowledge Domains</span>
+          <h2 class="text-2xl sm:text-3xl font-display font-bold text-ivory-100 tracking-tight mt-1">
+            Explore Dedicated Category Hubs
+          </h2>
+        </div>
+        <p class="text-sm text-meridian-muted mt-2 md:mt-0 max-w-md">
+          Deep-dive into specific commercial manufacturing sectors with curated sub-hubs, equipment matrices, and trade guides.
+        </p>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+        {subHubs.map((hub) => (
+          <a
+            href={hub.href}
+            class="group relative flex flex-col justify-between p-6 sm:p-7 rounded-2xl bg-charcoal-900/90 border border-charcoal-800 hover:border-gold-500/50 hover:bg-charcoal-850/90 transition-all duration-300 shadow-craft"
+          >
+            <div>
+              <div class="flex items-center justify-between mb-4">
+                <div class="w-12 h-12 rounded-xl bg-gold-500/10 border border-gold-500/20 text-gold-400 flex items-center justify-center group-hover:scale-110 group-hover:bg-gold-500/20 transition-all duration-300">
+                  <svg class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" set:html={hub.iconSvg} />
+                </div>
+                <span class="px-2.5 py-1 rounded-md text-[11px] font-mono font-semibold uppercase tracking-wider bg-charcoal-800 text-gold-400 border border-charcoal-700">
+                  {hub.badge}
+                </span>
+              </div>
+
+              <h3 class="text-xl font-display font-bold text-ivory-100 group-hover:text-gold-300 transition-colors">
+                {hub.title}
+              </h3>
+              <p class="mt-2.5 text-sm text-ivory-300 leading-relaxed">
+                {hub.description}
+              </p>
+
+              <div class="mt-4 pt-4 border-t border-charcoal-800/80">
+                <div class="text-[11px] font-mono uppercase tracking-wider text-meridian-muted mb-2">Key Topics:</div>
+                <div class="flex flex-wrap gap-1.5">
+                  {hub.featuredTopics.map((topic) => (
+                    <span class="text-[11px] px-2 py-0.5 rounded bg-charcoal-950/80 text-ivory-200 border border-charcoal-800">
+                      {topic}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            <div class="mt-6 pt-4 border-t border-charcoal-800 flex items-center justify-between text-xs font-semibold text-gold-400 group-hover:text-gold-300">
+              <span>View Hub Directory</span>
+              <span class="transform group-hover:translate-x-1 transition-transform">→</span>
+            </div>
+          </a>
+        ))}
+      </div>
+    </div>
+  </section>
+
+  {/* Directory Main Section: Filter Tabs, Live Search, Article Cards */}
+  <section class="py-14 sm:py-20 bg-charcoal-950" id="guides-directory">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      {/* Section Header */}
+      <div class="flex flex-col lg:flex-row lg:items-end justify-between gap-6 mb-10 pb-6 border-b border-charcoal-800">
+        <div>
+          <span class="text-xs font-mono font-semibold uppercase tracking-widest text-gold-400">Complete Master Directory</span>
+          <h2 class="text-2xl sm:text-3xl md:text-4xl font-display font-bold text-ivory-100 tracking-tight mt-1">
+            All 30 Technical Production Guides
+          </h2>
+          <p class="mt-2 text-sm sm:text-base text-meridian-muted max-w-2xl">
+            Filter by production discipline or search for specific machine settings, file extensions, and garment substrates.
+          </p>
+        </div>
+
+        {/* Live Search Input */}
+        <div class="w-full lg:w-96">
+          <div class="relative">
+            <input
+              type="text"
+              id="resource-search"
+              placeholder="Search guides, keywords, formats..."
+              class="w-full pl-10 pr-10 py-3 rounded-xl bg-charcoal-900 border border-charcoal-700 text-ivory-100 placeholder-meridian-muted text-sm focus:outline-none focus:border-gold-500 focus:ring-1 focus:ring-gold-500 transition-all"
+              aria-label="Search technical guides"
+            />
+            <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-meridian-muted">
+              <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+              </svg>
+            </div>
+            <button
+              id="clear-search"
+              type="button"
+              class="absolute inset-y-0 right-0 pr-3.5 flex items-center text-meridian-muted hover:text-ivory-100 transition-colors hidden"
+              aria-label="Clear search query"
+            >
+              <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+              </svg>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {/* Filter Tabs & Results Count */}
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8">
+        <div class="flex flex-wrap items-center gap-2" role="tablist" aria-label="Category Filters">
+          <button
+            type="button"
+            class="category-tab active px-4 py-2 rounded-lg text-xs font-mono font-medium transition-all duration-200 bg-gold-500 text-charcoal-950 shadow-sm"
+            data-category="all"
+            role="tab"
+            aria-selected="true"
+          >
+            All Guides (30)
+          </button>
+          <button
+            type="button"
+            class="category-tab px-4 py-2 rounded-lg text-xs font-mono font-medium transition-all duration-200 bg-charcoal-900 border border-charcoal-700/80 text-ivory-300 hover:text-ivory-100 hover:border-gold-500/40"
+            data-category="embroidery-digitizing"
+            role="tab"
+            aria-selected="false"
+          >
+            Embroidery Digitizing (16)
+          </button>
+          <button
+            type="button"
+            class="category-tab px-4 py-2 rounded-lg text-xs font-mono font-medium transition-all duration-200 bg-charcoal-900 border border-charcoal-700/80 text-ivory-300 hover:text-ivory-100 hover:border-gold-500/40"
+            data-category="custom-patches"
+            role="tab"
+            aria-selected="false"
+          >
+            Custom Patches (10)
+          </button>
+          <button
+            type="button"
+            class="category-tab px-4 py-2 rounded-lg text-xs font-mono font-medium transition-all duration-200 bg-charcoal-900 border border-charcoal-700/80 text-ivory-300 hover:text-ivory-100 hover:border-gold-500/40"
+            data-category="apparel-decoration"
+            role="tab"
+            aria-selected="false"
+          >
+            Apparel Decoration (4)
+          </button>
+        </div>
+
+        <div id="results-count" class="text-xs font-mono text-meridian-muted sm:text-right" aria-live="polite">
+          Showing 30 of 30 guides
+        </div>
+      </div>
+
+      {/* Empty State Banner (Shown when 0 matches) */}
+      <div
+        id="empty-state"
+        class="hidden py-16 px-6 text-center rounded-2xl bg-charcoal-900/60 border border-charcoal-800 max-w-xl mx-auto my-8"
+      >
+        <div class="w-12 h-12 rounded-full bg-gold-500/10 text-gold-400 mx-auto flex items-center justify-center mb-4">
+          <svg class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M9.172 16.172a4 4 0 015.656 0M9 10h.01M15 10h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+          </svg>
+        </div>
+        <h3 class="text-lg font-display font-bold text-ivory-100">No Guides Found</h3>
+        <p class="mt-2 text-sm text-meridian-muted">
+          No technical playbooks matched your query. Try broadening your keywords or reset filters to view all 30 guides.
+        </p>
+        <button
+          id="reset-search"
+          type="button"
+          class="mt-5 px-4 py-2 rounded-lg bg-gold-500 hover:bg-gold-400 text-charcoal-950 font-mono text-xs font-bold transition-colors"
+        >
+          Reset All Filters
+        </button>
+      </div>
+
+      {/* Articles Grid (30 Cards) */}
+      <div id="articles-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+        {articlesData.map((article) => (
+          <article
+            id={`guide-${article.id}`}
+            class="article-card group flex flex-col justify-between p-6 rounded-2xl bg-charcoal-900/90 border border-charcoal-800 hover:border-gold-500/50 hover:bg-charcoal-850/90 transition-all duration-300 shadow-craft"
+            data-category={article.category}
+            data-keywords={`${article.title} ${article.targetKeyword} ${article.summary} ${article.categoryTitle} ${article.id}`.toLowerCase()}
+          >
+            <div>
+              {/* Card Meta Header */}
+              <div class="flex items-center justify-between gap-2 mb-3">
+                <div class="flex items-center gap-2">
+                  <span class="font-mono text-xs font-bold text-gold-400 bg-gold-500/10 border border-gold-500/25 px-2 py-0.5 rounded">
+                    #{article.id}
+                  </span>
+                  <span class="text-[11px] font-mono font-medium text-ivory-300 uppercase tracking-wider bg-charcoal-800 px-2 py-0.5 rounded border border-charcoal-700/60">
+                    {article.categoryTitle}
+                  </span>
+                </div>
+                <div class="flex items-center gap-1.5 text-xs text-meridian-muted font-mono">
+                  <svg class="w-3.5 h-3.5 text-gold-500/80" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+                  </svg>
+                  <span>{article.readTime}</span>
+                </div>
+              </div>
+
+              {/* Title */}
+              <h3 class="text-base sm:text-lg font-display font-bold text-ivory-100 group-hover:text-gold-300 transition-colors leading-snug">
+                {article.title}
+              </h3>
+
+              {/* Technical Spec / Target Keyword Tag */}
+              <div class="mt-2.5 inline-flex items-center gap-1.5 px-2 py-0.5 rounded bg-charcoal-950/80 border border-charcoal-800 text-[11px] font-mono text-gold-400/90">
+                <span class="text-meridian-muted">Target:</span>
+                <span class="font-semibold">{article.targetKeyword}</span>
+              </div>
+
+              {/* Summary */}
+              <p class="mt-3 text-xs sm:text-sm text-ivory-300 leading-relaxed line-clamp-3">
+                {article.summary}
+              </p>
+            </div>
+
+            {/* Card Footer: Intent Badge & CTA Link */}
+            <div class="mt-6 pt-4 border-t border-charcoal-800/80 flex items-center justify-between gap-3 text-xs">
+              <span class="text-[11px] font-mono text-meridian-muted bg-charcoal-800/60 px-2 py-0.5 rounded">
+                {article.intent}
+              </span>
+
+              <a
+                href={resolveServiceUrl(article.relatedServiceUrl)}
+                class="inline-flex items-center gap-1 text-gold-400 group-hover:text-gold-300 font-semibold transition-colors"
+                aria-label={`${article.cta} for ${article.title}`}
+              >
+                <span>{article.cta}</span>
+                <span class="transform group-hover:translate-x-1 transition-transform">→</span>
+              </a>
+            </div>
+          </article>
+        ))}
+      </div>
+    </div>
+  </section>
+
+  {/* B2B Consultation & Quote CTA Section */}
+  <section class="py-16 sm:py-24 bg-gradient-to-b from-charcoal-950 via-charcoal-900 to-charcoal-950 border-t border-charcoal-800 relative overflow-hidden">
+    <div class="absolute inset-0 bg-[radial-gradient(circle_at_50%_50%,rgba(197,168,105,0.06),rgba(0,0,0,0))] pointer-events-none" aria-hidden="true"></div>
+
+    <div class="relative max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
+      <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-gold-500/10 border border-gold-500/30 text-gold-300 text-xs font-mono font-medium tracking-wide uppercase mb-4">
+        Need Custom Production or Technical Consultation?
+      </div>
+
+      <h2 class="text-2xl sm:text-3xl md:text-4xl font-display font-extrabold text-ivory-100 tracking-tight">
+        Put Our Shop-Floor Knowledge to Work on Your Orders
+      </h2>
+
+      <p class="mt-4 text-base sm:text-lg text-ivory-300 leading-relaxed max-w-2xl mx-auto">
+        Whether you run multi-head Barudan or Tajima machines, source custom emblems for public safety uniforms, or print streetwear garments, Meridian Stitchworks provides calibrated files and wholesale patches with 12–24h standard turnaround.
+      </p>
+
+      <div class="mt-8 flex flex-col sm:flex-row items-center justify-center gap-4">
+        <a
+          href="/get-a-quote/"
+          class="w-full sm:w-auto px-8 py-3.5 rounded-xl bg-gold-500 hover:bg-gold-400 text-charcoal-950 font-display font-bold text-sm tracking-wide transition-all shadow-craft text-center"
+        >
+          Request a Production Quote
+        </a>
+        <a
+          href="/how-it-works/"
+          class="w-full sm:w-auto px-8 py-3.5 rounded-xl bg-charcoal-800 hover:bg-charcoal-700 text-ivory-100 border border-charcoal-700 font-display font-semibold text-sm tracking-wide transition-all text-center"
+        >
+          See Our 4-Stage Quality Protocol
+        </a>
+      </div>
+
+      <div class="mt-8 text-xs font-mono text-meridian-muted">
+        Quotes returned within 1–2 hours during commercial hours (Mon–Fri 8am–7pm EST).
+      </div>
+    </div>
+  </section>
+
+  {/* Client-side Live Filtering and Search Script */}
+  <script is:inline>
+    document.addEventListener('DOMContentLoaded', () => {
+      const searchInput = document.getElementById('resource-search');
+      const clearSearchBtn = document.getElementById('clear-search');
+      const categoryTabs = document.querySelectorAll('.category-tab');
+      const articleCards = document.querySelectorAll('.article-card');
+      const resultsCount = document.getElementById('results-count');
+      const emptyState = document.getElementById('empty-state');
+      const resetSearchBtn = document.getElementById('reset-search');
+
+      let currentCategory = 'all';
+      let currentQuery = '';
+
+      function filterArticles() {
+        let matchCount = 0;
+        const total = articleCards.length;
+
+        articleCards.forEach((card) => {
+          const cardCategory = card.getAttribute('data-category') || '';
+          const cardKeywords = card.getAttribute('data-keywords') || '';
+
+          const matchesCategory = currentCategory === 'all' || cardCategory === currentCategory;
+          const matchesQuery = !currentQuery || cardKeywords.includes(currentQuery);
+
+          if (matchesCategory && matchesQuery) {
+            card.classList.remove('hidden');
+            matchCount++;
+          } else {
+            card.classList.add('hidden');
+          }
+        });
+
+        // Update results counter
+        if (resultsCount) {
+          resultsCount.textContent = `Showing ${matchCount} of ${total} guides`;
+        }
+
+        // Toggle empty state
+        if (emptyState) {
+          if (matchCount === 0) {
+            emptyState.classList.remove('hidden');
+          } else {
+            emptyState.classList.add('hidden');
+          }
+        }
+
+        // Toggle clear search button visibility
+        if (clearSearchBtn) {
+          if (currentQuery.length > 0) {
+            clearSearchBtn.classList.remove('hidden');
+          } else {
+            clearSearchBtn.classList.add('hidden');
+          }
+        }
+      }
+
+      // Category tab click
+      categoryTabs.forEach((tab) => {
+        tab.addEventListener('click', () => {
+          categoryTabs.forEach((t) => {
+            t.classList.remove('active', 'bg-gold-500', 'text-charcoal-950', 'shadow-sm');
+            t.classList.add('bg-charcoal-900', 'border', 'border-charcoal-700/80', 'text-ivory-300');
+            t.setAttribute('aria-selected', 'false');
+          });
+
+          tab.classList.add('active', 'bg-gold-500', 'text-charcoal-950', 'shadow-sm');
+          tab.classList.remove('bg-charcoal-900', 'border', 'border-charcoal-700/80', 'text-ivory-300');
+          tab.setAttribute('aria-selected', 'true');
+
+          currentCategory = tab.getAttribute('data-category') || 'all';
+          filterArticles();
+        });
+      });
+
+      // Search input change
+      if (searchInput) {
+        searchInput.addEventListener('input', (e) => {
+          currentQuery = (e.target.value || '').trim().toLowerCase();
+          filterArticles();
+        });
+      }
+
+      // Clear search button
+      if (clearSearchBtn) {
+        clearSearchBtn.addEventListener('click', () => {
+          if (searchInput) {
+            searchInput.value = '';
+            currentQuery = '';
+            filterArticles();
+            searchInput.focus();
+          }
+        });
+      }
+
+      // Reset search button inside empty state
+      if (resetSearchBtn) {
+        resetSearchBtn.addEventListener('click', () => {
+          if (searchInput) searchInput.value = '';
+          currentQuery = '';
+          currentCategory = 'all';
+
+          categoryTabs.forEach((t, index) => {
+            if (index === 0) {
+              t.classList.add('active', 'bg-gold-500', 'text-charcoal-950', 'shadow-sm');
+              t.classList.remove('bg-charcoal-900', 'border', 'border-charcoal-700/80', 'text-ivory-300');
+              t.setAttribute('aria-selected', 'true');
+            } else {
+              t.classList.remove('active', 'bg-gold-500', 'text-charcoal-950', 'shadow-sm');
+              t.classList.add('bg-charcoal-900', 'border', 'border-charcoal-700/80', 'text-ivory-300');
+              t.setAttribute('aria-selected', 'false');
+            }
+          });
+
+          filterArticles();
+        });
+      }
+    });
+  </script>
+</BaseLayout>

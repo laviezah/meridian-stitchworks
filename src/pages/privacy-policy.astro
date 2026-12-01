@@ -1,0 +1,78 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { getCanonicalUrl } from '../lib/seo';
+
+const pageTitle = 'Privacy Policy | Meridian Stitchworks';
+const pageDescription = 'Meridian Stitchworks privacy policy. Learn how we handle customer artwork, personal contact data, and B2B confidentiality.';
+---
+
+<BaseLayout
+  title={pageTitle}
+  description={pageDescription}
+  canonicalUrl={getCanonicalUrl('/privacy-policy/')}
+>
+  <section class="border-b border-charcoal-700/60 bg-gradient-to-b from-charcoal-950 to-charcoal-900 pt-10 pb-12 sm:pb-16 text-center">
+    <div class="max-w-4xl mx-auto px-4 sm:px-6">
+      <span class="section-tag">Legal &amp; Data Protection</span>
+      <h1 class="text-3xl sm:text-4xl md:text-5xl font-display font-extrabold text-ivory-100 tracking-tight">
+        Privacy Policy
+      </h1>
+      <p class="mt-3 text-sm text-meridian-muted font-mono">
+        Last Updated: December 2026 &bull; Meridian Stitchworks
+      </p>
+    </div>
+  </section>
+
+  <section class="py-14 sm:py-16 bg-charcoal-950">
+    <div class="max-w-3xl mx-auto px-4 sm:px-6 space-y-10 text-sm text-meridian-muted leading-relaxed">
+      <div class="card-surface p-6 sm:p-8 border-charcoal-800 space-y-4">
+        <h2 class="text-lg font-display font-bold text-ivory-100">
+          1. Intellectual Property &amp; Artwork Confidentiality
+        </h2>
+        <p>
+          At Meridian Stitchworks, we understand that your designs, corporate logos, and client artwork represent proprietary intellectual property. We maintain strict trade confidentiality:
+        </p>
+        <ul class="list-disc pl-5 space-y-2 text-ivory-300">
+          <li><strong>You retain 100% ownership</strong> of all artwork, logos, graphics, and digitizing files submitted to our platform.</li>
+          <li>We will <strong>never sell, redistribute, license, or transfer</strong> your artwork or embroidery files to any third party.</li>
+          <li>We will <strong>never publicly display or publish</strong> your designs in our portfolio or marketing materials without your prior written authorization.</li>
+        </ul>
+      </div>
+
+      <div class="card-surface p-6 sm:p-8 border-charcoal-800 space-y-4">
+        <h2 class="text-lg font-display font-bold text-ivory-100">
+          2. Information We Collect
+        </h2>
+        <p>
+          We collect only information necessary to process your quotes, fulfill orders, and maintain your B2B account:
+        </p>
+        <ul class="list-disc pl-5 space-y-2 text-ivory-300">
+          <li><strong>Contact Details:</strong> Name, business name, email address, phone number, and physical shipping address for physical patch deliveries.</li>
+          <li><strong>Project Files:</strong> Artwork files (AI, EPS, PDF, SVG, PNG, JPG, DST) and technical specifications (garment type, dimensions, machine format).</li>
+          <li><strong>Transaction Information:</strong> Invoicing and payment confirmation data. We do not store full credit card numbers on our servers; payments are processed securely through certified PCI-compliant payment gateways.</li>
+        </ul>
+      </div>
+
+      <div class="card-surface p-6 sm:p-8 border-charcoal-800 space-y-4">
+        <h2 class="text-lg font-display font-bold text-ivory-100">
+          3. White-Label &amp; Blind Drop-Shipping Privacy
+        </h2>
+        <p>
+          For commercial decorators, promotional product distributors, and uniform suppliers who utilize our blind shipping services, we guarantee complete confidentiality. We will never contact your end-clients, market to your recipients, or include Meridian Stitchworks marketing materials inside drop-shipped packages.
+        </p>
+      </div>
+
+      <div class="card-surface p-6 sm:p-8 border-charcoal-800 space-y-4">
+        <h2 class="text-lg font-display font-bold text-ivory-100">
+          4. Contact Our Privacy Officer
+        </h2>
+        <p>
+          If you have questions regarding this Privacy Policy or wish to request data deletion from our archive, please contact:
+        </p>
+        <p class="font-mono text-gold-400">
+          privacy@meridianstitchworks.com
+        </p>
+      </div>
+    </div>
+  </section>
+</BaseLayout>

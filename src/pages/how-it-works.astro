@@ -1,0 +1,447 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import TrustBadges from '../components/TrustBadges.astro';
+import FaqAccordion from '../components/FaqAccordion.astro';
+import { PAGES_CONFIG } from '../lib/site-data';
+import { getCanonicalUrl } from '../lib/seo';
+
+const page = PAGES_CONFIG.howItWorks;
+
+const workflowStages = [
+  {
+    stageNumber: '01',
+    badge: 'Stage 01: Intake & Triage',
+    title: 'Artwork Intake & Technical Triage',
+    turnaround: 'Under 1 Hour Triage',
+    deliverable: 'Substrate & Stitch Feasibility Assessment',
+    summary: 'Comprehensive analysis of incoming artwork, garment substrate characteristics, and machine file format requirements before digitizing begins.',
+    details: [
+      'Artwork Ingestion: We review incoming raster files (.PNG, .JPG, .BMP) and vector files (.AI, .EPS, .PDF, .SVG) to evaluate resolution, line weights, and fine typography.',
+      'Substrate Evaluation: Analysis of fabric stretch, knit structure, or weave density—calibrating settings for pique polos, twill caps, fleece hoodies, or Carhartt duck canvas.',
+      'Dimension & Format Triage: Target sizing validation against needle constraints and equipment rotary boundaries, confirming output formats (.DST, .PES, .EXP, .EMB).',
+    ],
+    highlight: 'Multi-Format File Intake & Substrate Planning',
+  },
+  {
+    stageNumber: '02',
+    badge: 'Stage 02: Master Digitizing',
+    title: 'Precision Pathing & Master Digitizing',
+    turnaround: '12–24h Standard (2–4h Rush)',
+    deliverable: 'Fully Path-Optimized Stitch File',
+    summary: 'Manual artisan digitizing utilizing industry-leading Wilcom systems to plan every stitch angle, underlay skeleton, and continuous travel path.',
+    details: [
+      'Calibrated Pull-Push Compensation: Applied at 0.30mm to 0.55mm depending on fabric stretch and hooping torque to prevent gaps and contour misregistration.',
+      'Engineered Underlay Structures: Lattice tatami grids for heavy fills, edge-walk runs for clean satin columns, and center-walk stabilizing lines for small lettering.',
+      'Trim & Travel Optimization: Sequential bottom-up and center-out pathing that minimizes jump trims, avoids thread breaks, and reduces machine run time.',
+    ],
+    highlight: 'Zero-Auto-Trace Manual Pathing Architecture',
+  },
+  {
+    stageNumber: '03',
+    badge: 'Stage 03: Virtual Sew-Out Proofing',
+    title: 'Digital Sew-Out & Multi-Point Quality Audit',
+    turnaround: 'Pre-Release Inspection',
+    deliverable: '3D True-to-Thread Simulation & Run Sheet',
+    summary: 'Rigorous multi-point quality control with high-resolution 3D virtual sew-out simulations inspecting density, needle penetrations, and color stops.',
+    details: [
+      '3D True-to-Thread Simulation: High-resolution virtual sew-out proof rendering real thread loft, light reflection, stitch direction, and material texture.',
+      'Shop Run Sheet Generation: Comprehensive PDF production spec sheet detailing exact stitch counts, color sequence, needle assignments, and dimensions.',
+      'Multi-Point Quality Checklist: Verification of small lettering readability down to 4.5mm, center seam crossing stability, and proper tie-in/tie-off locks.',
+    ],
+    highlight: 'Pre-Production 3D Simulation & Full Run Sheet',
+  },
+  {
+    stageNumber: '04',
+    badge: 'Stage 04: Delivery & Support',
+    title: 'Machine-Ready Delivery & Shop-Floor Support',
+    turnaround: 'Instant File Delivery & 2h Edits',
+    deliverable: 'Production Package + 30-Day Free Revisions',
+    summary: 'Immediate delivery of machine-native files directly to your inbox, backed by rapid shop-floor support and 30 days of free adjustments.',
+    details: [
+      'Universal Machine Compatibility: Complete delivery in your preferred native format (.DST, .DSB, .PES, .EXP, .TAP, .ZSK) ready for immediate multi-head loading.',
+      'Free 30-Day Shop-Floor Adjustments: Minor sizing shifts up to 15%, density recalibration for heavier fleece, or format conversions handled within 2 hours.',
+      'Permanent Archive Storage: Every design, run sheet, and custom patch mold specification is permanently archived for instant one-click reordering.',
+    ],
+    highlight: '100% Run Guarantee with Free 2-Hour Edits',
+  },
+];
+
+const machineCalibrationData = [
+  {
+    brand: 'Tajima',
+    formats: ['.DST', '.DSB'],
+    hoops: 'Tubular, 270° Cap Frames, Border Table, Pocket Clamps',
+    notes: 'Calibrated jump trims, auto tie-in/tie-off locks, center-out bottom-up pathing for cap frames, frame rotation compensation.',
+  },
+  {
+    brand: 'Barudan',
+    formats: ['.DST', '.FDR', '.DSB'],
+    hoops: 'Advantage Cap Hoops, QS Tubing, Heavy Flat Bed',
+    notes: 'Customized pull compensation tailored for high-tension Barudan arms; clean positive needle drive calibration eliminates thread breaks at 1,000+ RPM.',
+  },
+  {
+    brand: 'Melco',
+    formats: ['.EXP', '.OFS'],
+    hoops: 'Wide Cap Frames, Fast Clamp Pro, Conventional Tubular',
+    notes: 'Acti-Feed automated thread tension calibration values embedded into stitch data; optimized density curves for modular multi-head systems.',
+  },
+  {
+    brand: 'Brother / Baby Lock',
+    formats: ['.PES', '.PEC'],
+    hoops: 'PR Series Cap Hoops, Flat Frames, Border Frames, Tubular',
+    notes: 'Exact color palette index matching, programmed stop codes for thread changes, minimal jump stitches, strict frame limit checking.',
+  },
+  {
+    brand: 'ZSK',
+    formats: ['.DST', '.ZSK', '.SST'],
+    hoops: 'Tubular & Heavy Industrial Flat Head, Border Frames',
+    notes: 'Heavy underlay stabilization engineered for thick canvas, leather patches, and industrial outerwear; multi-head head synchronization.',
+  },
+  {
+    brand: 'Happy / SWF',
+    formats: ['.DST', '.TAP'],
+    hoops: 'Quick-Change Cap Systems, Standard Tubular, Wide Border',
+    notes: 'Balanced tension pathing preventing loop formation and needle deflection on high-speed runs; cap crown seam crossing stabilization.',
+  },
+];
+
+const webPageSchema = {
+  '@context': 'https://schema.org',
+  '@type': 'WebPage',
+  name: page.h1,
+  description: page.metaDescription,
+  url: 'https://meridianstitchworks.com/how-it-works/',
+  publisher: {
+    '@id': 'https://meridianstitchworks.com/#organization',
+  },
+};
+
+const howToSchema = {
+  '@context': 'https://schema.org',
+  '@type': 'HowTo',
+  name: page.h1,
+  description: page.metaDescription,
+  step: workflowStages.map((stage, idx) => ({
+    '@type': 'HowToStep',
+    position: idx + 1,
+    name: stage.title,
+    text: stage.summary,
+    url: `https://meridianstitchworks.com/how-it-works/#stage-${stage.stageNumber}`,
+  })),
+};
+
+const faqSchema = page.faqs && page.faqs.length > 0 ? {
+  '@context': 'https://schema.org',
+  '@type': 'FAQPage',
+  mainEntity: page.faqs.map((faq) => ({
+    '@type': 'Question',
+    name: faq.question,
+    acceptedAnswer: {
+      '@type': 'Answer',
+      text: faq.answer,
+    },
+  })),
+} : null;
+
+const schemas = [webPageSchema, howToSchema, ...(faqSchema ? [faqSchema] : [])];
+---
+
+<BaseLayout
+  title={page.title}
+  description={page.metaDescription}
+  canonicalUrl={getCanonicalUrl(page.url)}
+  schema={schemas}
+>
+  {/* Hero Header */}
+  <section class="relative border-b border-charcoal-700/60 bg-gradient-to-b from-charcoal-950 via-charcoal-900 to-charcoal-950 pt-12 pb-16 sm:pb-24 text-center overflow-hidden">
+    <div class="absolute inset-0 bg-[radial-gradient(ellipse_80%_80%_at_50%_-20%,rgba(197,168,105,0.12),rgba(255,255,255,0))] pointer-events-none" aria-hidden="true"></div>
+
+    <div class="relative max-w-4xl mx-auto px-4 sm:px-6">
+      <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-gold-500/10 border border-gold-500/25 text-gold-300 text-xs font-mono font-medium tracking-wide uppercase mb-4 shadow-sm">
+        <span class="w-1.5 h-1.5 rounded-full bg-gold-400 animate-pulse"></span>
+        Production Process &amp; Quality Workflow
+      </div>
+      
+      <h1 class="text-3xl sm:text-4xl md:text-5xl font-display font-extrabold text-ivory-100 tracking-tight leading-tight">
+        {page.h1}
+      </h1>
+
+      <p class="mt-4 text-base sm:text-lg text-ivory-300 leading-relaxed max-w-2xl mx-auto">
+        {page.metaDescription}
+      </p>
+
+      {/* Ethos Callout */}
+      <div class="mt-6 inline-flex flex-wrap items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-charcoal-900/80 border border-charcoal-800 text-xs text-ivory-200">
+        <span class="text-gold-400 font-semibold tracking-wider uppercase font-mono text-[11px]">Industrial Standard:</span>
+        <span>Every stitch file is engineered to eliminate thread breaks and machine downtime on American shop floors.</span>
+      </div>
+
+      <div class="mt-8 flex flex-wrap justify-center gap-4">
+        <a href="/get-a-quote/" class="btn-primary text-xs py-3.5 px-8 font-bold tracking-wider">
+          Request a Free Quote
+        </a>
+        <a href="/pricing/" class="btn-secondary text-xs py-3.5 px-7 font-semibold">
+          View Pricing Tiers
+        </a>
+      </div>
+    </div>
+  </section>
+
+  {/* Compact Machine Trust Strip */}
+  <TrustBadges variant="compact" class="border-b border-charcoal-800" />
+
+  {/* 4-Stage B2B Production Workflow */}
+  <section class="py-16 sm:py-24 bg-charcoal-950 relative" aria-labelledby="workflow-heading">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="text-center max-w-3xl mx-auto mb-16">
+        <span class="section-tag">Quality Assurance</span>
+        <h2 id="workflow-heading" class="text-2xl sm:text-3xl md:text-4xl font-display font-bold text-ivory-100 tracking-tight">
+          The 4-Stage Precision Digitizing Workflow
+        </h2>
+        <p class="mt-4 text-sm sm:text-base text-meridian-muted leading-relaxed">
+          From artwork intake to precision manual pathing, 3D digital sew-out simulation, and native machine format delivery. Built to eliminate thread breaks, birdnesting, and fabric puckering.
+        </p>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-8 lg:gap-10">
+        {workflowStages.map((stage) => (
+          <div 
+            id={`stage-${stage.stageNumber}`} 
+            class="card-surface p-7 sm:p-9 flex flex-col justify-between border-charcoal-800 hover:border-gold-500/40 transition-all duration-300 relative group"
+          >
+            <div>
+              {/* Header Badges */}
+              <div class="flex flex-wrap items-center justify-between gap-3 mb-5">
+                <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded font-mono text-xs font-bold uppercase tracking-wider text-gold-400 bg-gold-500/10 border border-gold-500/25">
+                  <span class="w-1.5 h-1.5 rounded-full bg-gold-400"></span>
+                  {stage.badge}
+                </span>
+                <span class="text-[11px] font-mono text-ivory-300 bg-charcoal-800 px-2.5 py-1 rounded border border-charcoal-700">
+                  SLA: {stage.turnaround}
+                </span>
+              </div>
+
+              {/* Stage Title */}
+              <h3 class="text-xl sm:text-2xl font-display font-bold text-ivory-100 group-hover:text-gold-300 transition-colors mb-3">
+                {stage.title}
+              </h3>
+
+              <p class="text-sm text-ivory-200 leading-relaxed mb-6">
+                {stage.summary}
+              </p>
+
+              {/* Details List */}
+              <div class="space-y-3 border-t border-charcoal-800 pt-5 mb-6">
+                <span class="text-xs font-mono uppercase tracking-wider text-gold-400/90 font-semibold block mb-2">
+                  Key Production Actions:
+                </span>
+                {stage.details.map((detail) => (
+                  <div class="flex items-start gap-2.5 text-xs text-meridian-muted leading-relaxed">
+                    <svg class="w-4 h-4 text-gold-400 flex-shrink-0 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
+                    </svg>
+                    <span>{detail}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* Bottom Deliverable Bar */}
+            <div class="pt-5 border-t border-charcoal-800/80 flex flex-wrap items-center justify-between gap-3 text-xs font-mono">
+              <span class="text-gold-400 font-semibold">{stage.highlight}</span>
+              <span class="text-meridian-muted text-[11px]">Deliverable: {stage.deliverable}</span>
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  </section>
+
+  {/* Commercial Machine Calibration Matrix */}
+  <section class="py-16 sm:py-20 bg-charcoal-900 border-t border-b border-charcoal-800" aria-labelledby="calibration-heading">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="text-center max-w-3xl mx-auto mb-12">
+        <span class="section-tag">Equipment Calibration</span>
+        <h2 id="calibration-heading" class="text-2xl sm:text-3xl md:text-4xl font-display font-bold text-ivory-100 tracking-tight">
+          Commercial Multi-Head Machine Calibration Matrix
+        </h2>
+        <p class="mt-3 text-sm sm:text-base text-meridian-muted">
+          We tune every stitch file to the mechanical idiosyncrasies of your specific multi-head embroidery machines, frame rotations, and needle tensions.
+        </p>
+
+        {/* Formats Chip Pill List */}
+        <div class="mt-6 flex flex-wrap justify-center items-center gap-2 font-mono text-xs">
+          <span class="text-ivory-300 font-semibold text-[11px] uppercase tracking-wider mr-1">Supported Native Formats:</span>
+          {['.DST', '.DSB', '.EXP', '.PES', '.PEC', '.TAP', '.SST', '.EMB', '.FDR', '.ZSK'].map((fmt) => (
+            <span class="px-2.5 py-1 rounded bg-charcoal-800 border border-charcoal-700 text-gold-300 text-[11px] font-bold">
+              {fmt}
+            </span>
+          ))}
+        </div>
+      </div>
+
+      {/* Responsive Calibration Table */}
+      <div class="overflow-x-auto rounded-lg border border-charcoal-800 shadow-craft">
+        <table class="w-full text-left text-xs sm:text-sm text-ivory-200">
+          <thead class="bg-charcoal-850 text-[11px] font-mono uppercase tracking-wider text-gold-400 border-b border-charcoal-800">
+            <tr>
+              <th scope="col" class="py-4 px-5">Machine Brand</th>
+              <th scope="col" class="py-4 px-5">Native Formats</th>
+              <th scope="col" class="py-4 px-5">Supported Hoops &amp; Rotaries</th>
+              <th scope="col" class="py-4 px-5">Calibrated Settings &amp; Engineering Notes</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-charcoal-800/80 bg-charcoal-950 font-sans">
+            {machineCalibrationData.map((row) => (
+              <tr class="hover:bg-charcoal-900/60 transition-colors">
+                <td class="py-4 px-5 font-bold text-ivory-100 font-display whitespace-nowrap">
+                  {row.brand}
+                </td>
+                <td class="py-4 px-5 font-mono text-gold-300 font-semibold whitespace-nowrap">
+                  {row.formats.join(', ')}
+                </td>
+                <td class="py-4 px-5 text-ivory-200 text-xs">
+                  {row.hoops}
+                </td>
+                <td class="py-4 px-5 text-meridian-muted text-xs leading-relaxed">
+                  {row.notes}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
+      <div class="mt-6 flex flex-wrap items-center justify-between gap-4 text-xs text-meridian-muted px-2">
+        <span>* Need a legacy machine format like Barudan FMC, Melco CND, or Pfaff? We export to all industrial formats upon request.</span>
+        <a href="/file-conversion-editing/" class="text-gold-400 hover:text-gold-300 font-bold inline-flex items-center gap-1">
+          Explore File Conversion &amp; Editing &rarr;
+        </a>
+      </div>
+    </div>
+  </section>
+
+  {/* Digital Sew-Out Proofing & Quality Benchmark Section */}
+  <section class="py-16 sm:py-24 bg-charcoal-950">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
+        <div class="lg:col-span-7">
+          <span class="section-tag">Quality Benchmark</span>
+          <h2 class="text-2xl sm:text-3xl md:text-4xl font-display font-bold text-ivory-100 tracking-tight">
+            Digital Sew-Out Proofing Before Every Run
+          </h2>
+          <p class="mt-4 text-sm sm:text-base text-meridian-muted leading-relaxed">
+            Unlike budget digitizing brokers that generate automatic stitch fills without human review, our master digitizers visually verify push-pull compensation, underlay structural density, travel sequencing, and trim commands in a high-resolution 3D simulation.
+          </p>
+
+          <div class="mt-8 space-y-4">
+            <div class="flex items-start gap-3.5 p-4 rounded-lg bg-charcoal-900/70 border border-charcoal-800">
+              <span class="w-2 h-2 rounded-full bg-gold-400 mt-2 flex-shrink-0"></span>
+              <div>
+                <strong class="text-ivory-100 font-semibold text-sm block">Fabric-Specific Pull Compensation (0.30mm – 0.55mm)</strong>
+                <p class="text-xs text-meridian-muted mt-1 leading-relaxed">
+                  Calibrated specifically for pique polo knits, fleece hoodies, performance polyester, or heavy Carhartt duck canvas to prevent outline gaps.
+                </p>
+              </div>
+            </div>
+
+            <div class="flex items-start gap-3.5 p-4 rounded-lg bg-charcoal-900/70 border border-charcoal-800">
+              <span class="w-2 h-2 rounded-full bg-gold-400 mt-2 flex-shrink-0"></span>
+              <div>
+                <strong class="text-ivory-100 font-semibold text-sm block">Trim Reduction &amp; Continuous Pathing</strong>
+                <p class="text-xs text-meridian-muted mt-1 leading-relaxed">
+                  Continuous sequencing eliminates unnecessary thread trims and jump stitches, cutting total run time by up to 25% on commercial multi-head machines.
+                </p>
+              </div>
+            </div>
+
+            <div class="flex items-start gap-3.5 p-4 rounded-lg bg-charcoal-900/70 border border-charcoal-800">
+              <span class="w-2 h-2 rounded-full bg-gold-400 mt-2 flex-shrink-0"></span>
+              <div>
+                <strong class="text-ivory-100 font-semibold text-sm block">Cap Seam Clearance (Richardson 112 Standard)</strong>
+                <p class="text-xs text-meridian-muted mt-1 leading-relaxed">
+                  Center-out bottom-up pathing with specialized stabilizing underlay bridges smoothly across thick buckram center seams without needle deflection.
+                </p>
+              </div>
+            </div>
+
+            <div class="flex items-start gap-3.5 p-4 rounded-lg bg-charcoal-900/70 border border-charcoal-800">
+              <span class="w-2 h-2 rounded-full bg-gold-400 mt-2 flex-shrink-0"></span>
+              <div>
+                <strong class="text-ivory-100 font-semibold text-sm block">Free Minor Adjustments for 30 Days</strong>
+                <p class="text-xs text-meridian-muted mt-1 leading-relaxed">
+                  Need a 10%–15% size scale adjustment, stitch density tweak for a heavier blank, or format re-export? Edits are completed within 2 hours at zero cost.
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="lg:col-span-5">
+          <div class="card-surface p-7 sm:p-9 border-gold-500/30 bg-charcoal-900 shadow-craft">
+            <div class="flex items-center gap-2 text-gold-400 font-mono text-xs uppercase tracking-wider font-bold mb-4">
+              <span>★</span>
+              <span>American Craftsmanship Guarantee</span>
+            </div>
+
+            <h3 class="text-lg sm:text-xl font-display font-bold text-ivory-100 mb-3">
+              Built for American Workwear, Pride &amp; Industry
+            </h3>
+
+            <p class="text-xs sm:text-sm text-meridian-muted leading-relaxed mb-6">
+              We calibrate our embroidery digitizing to the exacting standards of American shop owners. Whether running Carhartt duck jackets, Richardson 112 caps, or moisture-wicking golf polos, our files sew cleanly on the first run with zero shop-floor delays.
+            </p>
+
+            <div class="p-4 rounded bg-charcoal-950 border border-charcoal-800 mb-6 font-mono text-xs space-y-2">
+              <div class="flex justify-between text-ivory-200">
+                <span class="text-meridian-muted">Stitch Count Accuracy:</span>
+                <span class="text-gold-400 font-bold">&plusmn;2% of Target</span>
+              </div>
+              <div class="flex justify-between text-ivory-200">
+                <span class="text-meridian-muted">Small Lettering Minimum:</span>
+                <span class="text-gold-400 font-bold">4.5mm Crisp Legibility</span>
+              </div>
+              <div class="flex justify-between text-ivory-200">
+                <span class="text-meridian-muted">Revision Turnaround:</span>
+                <span class="text-gold-400 font-bold">Within 2 Hours</span>
+              </div>
+            </div>
+
+            <a href="/get-a-quote/" class="w-full btn-primary py-3.5 text-xs text-center justify-center font-bold block tracking-wider uppercase">
+              Send Artwork for Free Review &rarr;
+            </a>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  {/* FAQ Accordion */}
+  <FaqAccordion
+    faqs={page.faqs || []}
+    title="Workflow &amp; Production Questions"
+    subtitle="Learn about turnaround times, revisions, file exports, and our sew-out guarantee."
+    tag="Workflow FAQ"
+  />
+
+  {/* Final CTA Section */}
+  <section class="py-16 sm:py-20 bg-gradient-to-b from-charcoal-900 to-charcoal-950 border-t border-charcoal-800 text-center">
+    <div class="max-w-4xl mx-auto px-4 sm:px-6">
+      <span class="section-tag">Get Started</span>
+      <h2 class="text-2xl sm:text-3xl md:text-4xl font-display font-bold text-ivory-100 tracking-tight mt-2">
+        Ready to Streamline Your Embroidery &amp; Patch Production?
+      </h2>
+      <p class="mt-4 text-sm sm:text-base text-meridian-muted max-w-2xl mx-auto leading-relaxed">
+        Upload your artwork today. Our master digitizers evaluate your design, determine optimal stitch sequences, and return an accurate quote and digital sew-out estimate in 1–2 hours.
+      </p>
+      <div class="mt-8 flex flex-wrap justify-center gap-4">
+        <a href="/get-a-quote/" class="btn-primary text-xs py-3.5 px-8 font-bold tracking-wider">
+          Request a Production Quote
+        </a>
+        <a href="/pricing/" class="btn-secondary text-xs py-3.5 px-8 font-semibold">
+          Explore Pricing Tiers
+        </a>
+      </div>
+    </div>
+  </section>
+</BaseLayout>

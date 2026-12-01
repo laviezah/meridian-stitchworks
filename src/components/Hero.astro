@@ -1,0 +1,141 @@
+---
+import Breadcrumbs from './Breadcrumbs.astro';
+
+export interface TrustMetric {
+  value: string;
+  label: string;
+}
+
+export interface Props {
+  badge?: string;
+  ethosBadge?: string;
+  title: string;
+  highlightText?: string;
+  subtitle: string;
+  primaryCtaText?: string;
+  primaryCtaLink?: string;
+  secondaryCtaText?: string;
+  secondaryCtaLink?: string;
+  trustMetrics?: TrustMetric[];
+  showBadges?: boolean;
+  breadcrumbs?: Array<{ name: string; url: string }>;
+  class?: string;
+}
+
+const {
+  badge = 'Precision Digitizing & Patch Production',
+  ethosBadge = 'American Heritage & Industrial Craft Standards',
+  title,
+  highlightText,
+  subtitle,
+  primaryCtaText = 'Get a Fast Quote',
+  primaryCtaLink = '/get-a-quote/',
+  secondaryCtaText = 'Explore Digitizing Services',
+  secondaryCtaLink = '/embroidery-digitizing/',
+  trustMetrics = [
+    { value: '24h', label: 'Standard Digitizing Turnaround' },
+    { value: '100%', label: 'Machine-Tested Sew-Out Proofs' },
+    { value: '6+', label: 'Native File Formats (DST, PES, etc.)' },
+    { value: '0$', label: 'Free Minor Edits & Stitch Adjustments' },
+  ],
+  showBadges = true,
+  breadcrumbs,
+  class: className = '',
+} = Astro.props;
+
+const cleanPrimaryLink = primaryCtaLink.endsWith('/') || primaryCtaLink.includes('#') ? primaryCtaLink : `${primaryCtaLink}/`;
+const cleanSecondaryLink = secondaryCtaLink.endsWith('/') || secondaryCtaLink.includes('#') ? secondaryCtaLink : `${secondaryCtaLink}/`;
+---
+
+<section class:list={['relative overflow-hidden pt-8 pb-16 md:pt-14 md:pb-24 border-b border-charcoal-700/60 bg-gradient-to-b from-charcoal-950 via-charcoal-900 to-charcoal-900', className]}>
+  {/* Subtle stitch pattern background decoration */}
+  <div class="absolute inset-0 opacity-5 pointer-events-none" aria-hidden="true">
+    <div class="absolute inset-0 bg-[radial-gradient(#C6A66A_1px,transparent_1px)] [background-size:24px_24px]"></div>
+  </div>
+
+  <div class="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+    {/* Optional Breadcrumbs */}
+    {breadcrumbs && breadcrumbs.length > 0 && (
+      <div class="mb-6">
+        <Breadcrumbs items={breadcrumbs} />
+      </div>
+    )}
+
+    <div class="max-w-4xl">
+      {/* Badge Pills */}
+      <div class="flex flex-wrap items-center gap-2.5 mb-6">
+        {badge && (
+          <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs font-semibold tracking-wider uppercase text-gold-400 bg-gold-500/10 border border-gold-500/25">
+            <span class="w-1.5 h-1.5 rounded-full bg-gold-400 animate-pulse"></span>
+            <span>{badge}</span>
+          </div>
+        )}
+        {ethosBadge && (
+          <div class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11px] font-mono tracking-wider uppercase text-ivory-200 bg-charcoal-800/80 border border-charcoal-700">
+            <span class="text-gold-400 font-bold">★</span>
+            <span>{ethosBadge}</span>
+          </div>
+        )}
+      </div>
+
+      {/* Main H1 Title */}
+      <h1 class="text-3xl sm:text-4xl md:text-5xl lg:text-6xl font-display font-extrabold text-ivory-100 tracking-tight leading-[1.12]">
+        {title}
+        {highlightText && (
+          <span class="block mt-2 text-transparent bg-clip-text bg-gradient-to-r from-gold-300 via-gold-400 to-gold-500">
+            {highlightText}
+          </span>
+        )}
+      </h1>
+
+      {/* Subtitle / Lead Paragraph */}
+      <p class="mt-6 text-base sm:text-lg md:text-xl text-ivory-300 font-normal leading-relaxed max-w-3xl">
+        {subtitle}
+      </p>
+
+      {/* Dual CTA Actions */}
+      <div class="mt-8 sm:mt-10 flex flex-col sm:flex-row items-stretch sm:items-center gap-4">
+        <a href={cleanPrimaryLink} class="btn-primary text-sm py-3.5 px-8">
+          <span>{primaryCtaText}</span>
+          <svg class="ml-2 w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 5l7 7m0 0l-7 7m7-7H3" />
+          </svg>
+        </a>
+
+        {secondaryCtaText && (
+          <a href={cleanSecondaryLink} class="btn-secondary text-sm py-3.5 px-7">
+            {secondaryCtaText}
+          </a>
+        )}
+      </div>
+
+      {/* Micro trust note & Ethos */}
+      <div class="mt-4 flex flex-wrap items-center gap-y-2 gap-x-4 text-xs text-meridian-muted">
+        <div class="flex items-center gap-1.5">
+          <svg class="w-4 h-4 text-gold-500 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
+          </svg>
+          <span>Zero quote cost or obligation. Digital sew-out simulation included.</span>
+        </div>
+        <span class="hidden sm:inline text-charcoal-700">•</span>
+        <span class="text-gold-400/90 font-medium">Built for American Workwear, Pride &amp; Industry</span>
+      </div>
+    </div>
+
+    {/* Trust Metrics Bar */}
+    {showBadges && trustMetrics && trustMetrics.length > 0 && (
+      <div class="mt-14 pt-10 border-t border-charcoal-700/60 grid grid-cols-2 md:grid-cols-4 gap-6 sm:gap-8">
+        {trustMetrics.map((metric) => (
+          <div>
+            <div class="font-mono text-2xl sm:text-3xl font-extrabold text-gold-400">
+              {metric.value}
+            </div>
+            <div class="text-xs sm:text-sm text-meridian-muted mt-1 leading-snug">
+              {metric.label}
+            </div>
+          </div>
+        ))}
+      </div>
+    )}
+  </div>
+</section>

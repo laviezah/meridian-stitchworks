@@ -1,0 +1,155 @@
+---
+export interface PillarItem {
+  id: string;
+  title: string;
+  subtitle: string;
+  description: string;
+  href: string;
+  turnaround: string;
+  badge?: string;
+  items: string[];
+}
+
+export interface Props {
+  title?: string;
+  subtitle?: string;
+  tag?: string;
+  pillars?: PillarItem[];
+  class?: string;
+}
+
+const defaultPillars: PillarItem[] = [
+  {
+    id: 'digitizing',
+    title: 'Embroidery Digitizing',
+    subtitle: 'Machine-Ready Stitch Files',
+    description: 'Calibrated specifically for your machine, fabric density, and hoop limits. From curved cap crowns to high-density 3D puff and jacket backs.',
+    href: '/embroidery-digitizing/',
+    turnaround: 'Standard 24h / 2-4h Rush',
+    badge: 'Core Specialty',
+    items: [
+      'Cap & Hat Fronts, Sides & Arches',
+      '3D Foam Puff Lettering & Shapes',
+      'Left Chest & Performance Knits',
+      'Large Format Jacket Backs',
+      'DST, PES, EXP, EMB, JEF Formats',
+    ],
+  },
+  {
+    id: 'patches',
+    title: 'Custom Patches',
+    subtitle: 'Physical Patch Manufacturing',
+    description: 'Commercial-grade custom patches built for workwear, tactical gear, sports clubs, and apparel brands with precise borders and durable backings.',
+    href: '/custom-patches/',
+    turnaround: 'Physical Sampling & Production',
+    badge: 'Apparel Brands & Teams',
+    items: [
+      'Classic Embroidered (Merrowed / Heat-Cut)',
+      'High-Definition Woven Patches',
+      'Weatherproof 3D PVC Rubber',
+      'Vintage Letterman Chenille',
+      'Iron-On, Velcro & Sew-On Backings',
+    ],
+  },
+  {
+    id: 'vector-art',
+    title: 'Vector Art & Prep',
+    subtitle: 'Print & Production-Ready Artwork',
+    description: 'Precision redraws of low-resolution logos, spot-color separations for screen printing, and high-DPI preparation for direct-to-film (DTF) output.',
+    href: '/vector-art-services/',
+    turnaround: 'Same-Day / 24h Turnaround',
+    badge: 'Screen Printers & Promo',
+    items: [
+      'Low-Res to Vector Redraws (AI, EPS, PDF)',
+      'Screen Print Color Separations (Spot/Pantone)',
+      'DTF & DTG Clean Print File Prep',
+      'Embroidery-Ready Clean Line Art',
+      'Fast Turnaround for Print Deadlines',
+    ],
+  },
+];
+
+const {
+  title = 'Three Core Production Pillars',
+  subtitle = 'Engineered for commercial decorators, contract embroiderers, and uniform suppliers across the United States.',
+  tag = 'Capabilities & Services',
+  pillars = defaultPillars,
+  class: className = '',
+} = Astro.props;
+---
+
+<section class:list={['w-full py-14 md:py-20', className]} aria-labelledby="pillars-heading">
+  <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+    <div class="text-center max-w-3xl mx-auto mb-12 sm:mb-16">
+      {tag && <span class="section-tag">{tag}</span>}
+      <h2 id="pillars-heading" class="text-3xl sm:text-4xl font-display font-extrabold text-ivory-100 tracking-tight">
+        {title}
+      </h2>
+      <p class="mt-4 text-sm sm:text-base text-meridian-muted leading-relaxed">
+        {subtitle}
+      </p>
+    </div>
+
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+      {pillars.map((pillar) => (
+        <div class="card-surface p-7 sm:p-8 flex flex-col justify-between border-charcoal-700/80 hover:border-gold-500/50 hover:shadow-gold-glow/20 relative group">
+          <div>
+            {/* Pillar Badge */}
+            <div class="flex items-center justify-between gap-2 mb-4">
+              <span class="text-xs font-mono uppercase tracking-wider text-gold-400 font-bold">
+                {pillar.subtitle}
+              </span>
+              {pillar.badge && (
+                <span class="text-[10px] font-mono uppercase px-2.5 py-0.5 rounded-full bg-gold-500/10 text-gold-400 border border-gold-500/30">
+                  {pillar.badge}
+                </span>
+              )}
+            </div>
+
+            {/* Pillar Title */}
+            <h3 class="text-2xl font-display font-bold text-ivory-100 mb-3 group-hover:text-gold-300 transition-colors">
+              {pillar.title}
+            </h3>
+
+            {/* Description */}
+            <p class="text-sm text-meridian-muted leading-relaxed mb-6">
+              {pillar.description}
+            </p>
+
+            {/* Feature Bullets */}
+            <div class="border-t border-charcoal-700/60 pt-5 mb-8">
+              <p class="text-xs font-mono uppercase tracking-wider text-ivory-400 mb-3 font-semibold">
+                Core Deliverables:
+              </p>
+              <ul class="space-y-2.5 list-none p-0 m-0">
+                {pillar.items.map((item) => (
+                  <li class="flex items-start gap-2.5 text-xs sm:text-sm text-ivory-200">
+                    <svg class="w-4 h-4 text-gold-500 flex-shrink-0 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
+                    </svg>
+                    <span>{item}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </div>
+
+          {/* Footer Card Action */}
+          <div class="pt-5 border-t border-charcoal-700/60">
+            <div class="flex items-center justify-between mb-4 text-xs font-mono text-ivory-400">
+              <span>Turnaround:</span>
+              <span class="text-gold-400 font-semibold">{pillar.turnaround}</span>
+            </div>
+            
+            <a 
+              href={pillar.href} 
+              class="w-full btn-secondary text-xs py-3 justify-center text-center font-bold"
+            >
+              Explore {pillar.title}
+            </a>
+          </div>
+        </div>
+      ))}
+    </div>
+  </div>
+</section>

@@ -1,0 +1,57 @@
+---
+import { generateBreadcrumbSchema } from '../lib/seo';
+
+export interface BreadcrumbItem {
+  name: string;
+  url: string;
+}
+
+export interface Props {
+  items: BreadcrumbItem[];
+  class?: string;
+  includeSchema?: boolean;
+}
+
+const { items = [], class: className = '', includeSchema = true } = Astro.props;
+
+// Ensure Home is present as first element if not already
+const fullItems: BreadcrumbItem[] = 
+  items.length > 0 && items[0].url === '/' 
+    ? items 
+    : [{ name: 'Home', url: '/' }, ...items];
+
+const schema = includeSchema ? generateBreadcrumbSchema(fullItems) : null;
+---
+
+<nav aria-label="Breadcrumbs" class:list={['py-3 text-xs font-medium text-meridian-muted', className]}>
+  <ol class="flex items-center flex-wrap gap-1.5 list-none p-0 m-0">
+    {fullItems.map((item, index) => {
+      const isLast = index === fullItems.length - 1;
+      return (
+        <li class="inline-flex items-center gap-1.5">
+          {index > 0 && (
+            <svg class="w-3.5 h-3.5 text-charcoal-600 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7" />
+            </svg>
+          )}
+          {isLast ? (
+            <span class="text-gold-400 font-semibold truncate max-w-[200px] sm:max-w-xs" aria-current="page">
+              {item.name}
+            </span>
+          ) : (
+            <a 
+              href={item.url.endsWith('/') || item.url.includes('#') ? item.url : `${item.url}/`} 
+              class="text-ivory-300 hover:text-gold-400 transition-colors duration-150"
+            >
+              {item.name}
+            </a>
+          )}
+        </li>
+      );
+    })}
+  </ol>
+</nav>
+
+{schema && (
+  <script type="application/ld+json" set:html={JSON.stringify(schema)} />
+)}

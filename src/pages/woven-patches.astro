@@ -1,0 +1,142 @@
+---
+import ServiceLayout from '../layouts/ServiceLayout.astro';
+import SpecTable from '../components/SpecTable.astro';
+import FaqAccordion from '../components/FaqAccordion.astro';
+import { PAGES_CONFIG } from '../lib/site-data';
+
+const page = PAGES_CONFIG.wovenPatches;
+
+const wovenSpecs = {
+  title: 'Woven vs Embroidered Technical Comparison',
+  subtitle: 'Understand the engineering differences between loom-woven fabric and needle embroidery.',
+  headers: ['Attribute', 'Custom Woven Patches', 'Traditional Embroidered Patches', 'Recommended Application'],
+  rows: [
+    ['Manufacturing Method', 'High-speed jacquard shuttle loom', 'Multi-needle lockstitch embroidery machine', 'Woven for complex art; embroidery for classic texture'],
+    ['Minimum Text Height', '1.5 mm – 2.0 mm capital height', '4.5 mm – 5.0 mm capital height', 'Woven is mandatory for small URLs, phone numbers, fine disclaimers'],
+    ['Surface Texture & Profile', 'Ultra-smooth, flat, low-profile weave', 'Raised 3D thread texture over twill', 'Woven lies flush without snagging inside pockets or bags'],
+    ['Fine Line & Gradient Detail', 'Extremely sharp raster & vector resolution', 'Chunky stitch transitions', 'Woven handles complex multi-color shading effortlessly'],
+    ['Border Options', 'Laser-cut heat seal or merrowed edge', 'Merrowed edge or satin border', 'Laser-cut woven edges provide clean contemporary lines'],
+  ],
+};
+---
+
+<ServiceLayout
+  title={page.title}
+  description={page.metaDescription}
+  serviceName={page.name}
+  h1={page.h1}
+  lead="When your logo features intricate artwork, small typography down to 1.5mm, or complex gradients that standard embroidery threads cannot reproduce, custom woven patches are the definitive commercial solution. Produced on high-density jacquard looms with micro-thin damask yarns."
+  pillar="patches"
+  breadcrumbs={[
+    { name: 'Services', url: '/custom-patches/' },
+    { name: page.name, url: page.url },
+  ]}
+  turnaround="10–14 Business Days • Pre-Production Proof Included"
+  supportedFormats={[
+    'High-Density Jacquard Damask',
+    'Laser-Cut Heat-Sealed Edge',
+    'Merrowed Rolled Border',
+    'Iron-On / Heat-Seal Backing',
+    'Hook & Loop (Velcro) Backing',
+  ]}
+  features={[
+    'Micro-lettering legibility down to 1.5mm letter height',
+    'Flat, sleek low-profile surface that never snags',
+    'Zero background twill gap or coarse thread stepping',
+    'Digital pre-production sample photo proof included',
+  ]}
+  relatedServices={[
+    {
+      title: 'Embroidered Patches',
+      href: '/embroidered-patches/',
+      description: 'Choose embroidered for traditional 3D thread texture and uniform crests.',
+    },
+    {
+      title: 'PVC Patches',
+      href: '/pvc-patches/',
+      description: 'Choose PVC for outdoor, waterproof, and tactical rubber emblems.',
+    },
+    {
+      title: 'Wholesale Patches',
+      href: '/wholesale-patches/',
+      description: 'Wholesale production pricing for apparel brands and retail decorators.',
+    },
+  ]}
+>
+  {/* The Woven Advantage */}
+  <section class="space-y-4">
+    <span class="section-tag">High-Definition Precision</span>
+    <h2 class="text-2xl sm:text-3xl font-display font-bold text-ivory-100 tracking-tight">
+      Razor-Sharp Graphic Fidelity Without Thread Bulk
+    </h2>
+    <p class="text-sm sm:text-base text-meridian-muted leading-relaxed">
+      Traditional embroidery uses standard 40wt thread, which has a distinct physical thickness. When lettering drops below 4.5mm in height, embroidery stitches clump together, closing off the openings of letters like 'e', 'a', and 'o'. Fine details turn into indistinct blobs of thread.
+    </p>
+    <p class="text-sm sm:text-base text-meridian-muted leading-relaxed">
+      Custom woven patches solve this challenge completely. Woven patches are woven from scratch on advanced jacquard looms using microscopic 50-denier polyester yarns. Instead of sewing on top of a backing fabric, the design and the fabric are woven simultaneously. This allows razor-sharp rendering of tiny typography, thin line weights, and complex emblem geometry with total clarity.
+    </p>
+  </section>
+
+  {/* Key Attributes Grid */}
+  <section class="space-y-4 pt-4">
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+      <div class="card-surface p-6 border-charcoal-800">
+        <h3 class="text-base font-display font-bold text-ivory-100 mb-2 flex items-center gap-2">
+          <span class="text-gold-400 font-mono text-sm">01.</span> 1.5mm Micro-Lettering
+        </h3>
+        <p class="text-xs text-meridian-muted leading-relaxed">
+          Reproduce tiny company URLs, copyright symbols, serial numbers, and intricate crest mottoes that are completely unsewable with embroidery needles.
+        </p>
+      </div>
+
+      <div class="card-surface p-6 border-charcoal-800">
+        <h3 class="text-base font-display font-bold text-ivory-100 mb-2 flex items-center gap-2">
+          <span class="text-gold-400 font-mono text-sm">02.</span> Sleek Low-Profile Hand
+        </h3>
+        <p class="text-xs text-meridian-muted leading-relaxed">
+          Woven patches are thinner and more flexible than heavy embroidered patches. They lay flat against performance apparel, beanie cuffs, and shirt hems without creating uncomfortable bulk.
+        </p>
+      </div>
+
+      <div class="card-surface p-6 border-charcoal-800">
+        <h3 class="text-base font-display font-bold text-ivory-100 mb-2 flex items-center gap-2">
+          <span class="text-gold-400 font-mono text-sm">03.</span> Premium Damask Quality
+        </h3>
+        <p class="text-xs text-meridian-muted leading-relaxed">
+          We weave using high-density 100% damask polyester yarn, delivering a rich, soft luster that withstands heavy repeated industrial laundering and direct sunlight.
+        </p>
+      </div>
+
+      <div class="card-surface p-6 border-charcoal-800">
+        <h3 class="text-base font-display font-bold text-ivory-100 mb-2 flex items-center gap-2">
+          <span class="text-gold-400 font-mono text-sm">04.</span> Ultrasonic Laser Border
+        </h3>
+        <p class="text-xs text-meridian-muted leading-relaxed">
+          Cut with high-precision ultrasonic lasers that simultaneously trim and melt the outer fibers, guaranteeing a smooth, modern edge that will never fray.
+        </p>
+      </div>
+    </div>
+  </section>
+
+  {/* Specification Table */}
+  <section id="specifications" class="space-y-4 pt-4">
+    <SpecTable
+      title={wovenSpecs.title}
+      subtitle={wovenSpecs.subtitle}
+      tag="Loom Technology"
+      headers={wovenSpecs.headers}
+      rows={wovenSpecs.rows}
+      caption="Our pre-production proof includes high-magnification photography demonstrating the sharpness of your woven text."
+    />
+  </section>
+
+  {/* Woven Patch FAQs */}
+  <section class="pt-6">
+    <FaqAccordion
+      faqs={page.faqs || []}
+      title="Woven Patches FAQ"
+      subtitle="Frequently asked questions about woven detail limits, borders, and washability."
+      tag="Woven Patch FAQ"
+    />
+  </section>
+</ServiceLayout>

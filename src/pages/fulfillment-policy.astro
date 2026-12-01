@@ -1,0 +1,86 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { getCanonicalUrl } from '../lib/seo';
+
+const pageTitle = 'Fulfillment & Delivery Policy | Meridian Stitchworks';
+const pageDescription = 'Production timelines, turnaround commitments, digital file delivery, and custom patch shipping policies.';
+---
+
+<BaseLayout
+  title={pageTitle}
+  description={pageDescription}
+  canonicalUrl={getCanonicalUrl('/fulfillment-policy/')}
+>
+  <section class="border-b border-charcoal-700/60 bg-gradient-to-b from-charcoal-950 to-charcoal-900 pt-10 pb-12 sm:pb-16 text-center">
+    <div class="max-w-4xl mx-auto px-4 sm:px-6">
+      <span class="section-tag">Operations &amp; Delivery</span>
+      <h1 class="text-3xl sm:text-4xl md:text-5xl font-display font-extrabold text-ivory-100 tracking-tight">
+        Fulfillment &amp; Delivery Policy
+      </h1>
+      <p class="mt-3 text-sm text-meridian-muted font-mono">
+        Last Updated: December 2026 &bull; Meridian Stitchworks
+      </p>
+    </div>
+  </section>
+
+  <section class="py-14 sm:py-16 bg-charcoal-950">
+    <div class="max-w-3xl mx-auto px-4 sm:px-6 space-y-10 text-sm text-meridian-muted leading-relaxed">
+      {/* Production Model Transparency */}
+      <div class="card-surface p-6 sm:p-8 border-gold-500/30 space-y-4">
+        <h2 class="text-lg font-display font-bold text-ivory-100">
+          1. Operational Structure &amp; Fulfillment Transparency
+        </h2>
+        <p>
+          In accordance with our core brand values, Meridian Stitchworks operates a planned hybrid Pakistan–US fulfillment model:
+        </p>
+        <ul class="list-disc pl-5 space-y-2 text-ivory-300">
+          <li><strong>Digital Digitizing &amp; Vector Studio:</strong> Master artisan digital digitizing, vector artwork conversion, and stitch editing are performed in our specialized studio in Karachi, Pakistan.</li>
+          <li><strong>US Customer Support &amp; Quote Operations:</strong> Client communication, quote estimation, technical consultation, and account management operate on US Eastern Standard Time (EST).</li>
+          <li><strong>Physical Patch Production:</strong> Turnkey physical custom patches (embroidered, woven, chenille, and PVC rubber) are produced through vetted specialized manufacturing partners and shipped via expedited international air courier.</li>
+        </ul>
+      </div>
+
+      <div class="card-surface p-6 sm:p-8 border-charcoal-800 space-y-4">
+        <h2 class="text-lg font-display font-bold text-ivory-100">
+          2. Digital Deliverables &amp; Turnaround Times
+        </h2>
+        <p>
+          Embroidery digitizing files and vector artwork are delivered electronically via direct secure email or portal download:
+        </p>
+        <ul class="list-disc pl-5 space-y-2 text-ivory-300">
+          <li><strong>Standard Digitizing:</strong> 12 to 24 hours from confirmed order payment.</li>
+          <li><strong>Express Shop Rush:</strong> 2 to 4 hours (available upon request during business hours).</li>
+          <li><strong>Vector Art Conversions:</strong> 4 to 12 hours depending on complexity.</li>
+          <li><strong>Deliverable Package:</strong> Includes requested machine format(s) (.DST, .PES, .EXP, etc.), high-resolution 3D sew-out simulation PDF, and comprehensive thread color run sheet.</li>
+        </ul>
+      </div>
+
+      <div class="card-surface p-6 sm:p-8 border-charcoal-800 space-y-4">
+        <h2 class="text-lg font-display font-bold text-ivory-100">
+          3. Physical Custom Patch Shipping &amp; Logistics
+        </h2>
+        <p>
+          Custom patch orders require physical production, sampling, and shipping:
+        </p>
+        <ul class="list-disc pl-5 space-y-2 text-ivory-300">
+          <li><strong>Pre-Production Sampling:</strong> Digital photo proofs are emailed within 3 to 5 business days after order entry.</li>
+          <li><strong>Mass Production:</strong> Full bulk manufacturing takes 7 to 10 business days following written proof approval.</li>
+          <li><strong>Transit Time:</strong> Shipped via premium air courier (FedEx, UPS, or DHL Express) with standard transit time of 3 to 5 business days to US continental addresses.</li>
+          <li><strong>Tracking:</strong> Door-to-door tracking numbers are provided immediately upon courier dispatch.</li>
+        </ul>
+      </div>
+
+      <div class="card-surface p-6 sm:p-8 border-charcoal-800 space-y-4">
+        <h2 class="text-lg font-display font-bold text-ivory-100">
+          4. Contact Our Logistics Desk
+        </h2>
+        <p>
+          For tracking updates or custom shipping arrangements, please reach out to:
+        </p>
+        <p class="font-mono text-gold-400">
+          orders@meridianstitchworks.com
+        </p>
+      </div>
+    </div>
+  </section>
+</BaseLayout>

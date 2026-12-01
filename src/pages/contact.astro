@@ -1,0 +1,234 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import FaqAccordion from '../components/FaqAccordion.astro';
+import { PAGES_CONFIG } from '../lib/site-data';
+import { getCanonicalUrl } from '../lib/seo';
+
+const page = PAGES_CONFIG.contact;
+
+const contactSchema = {
+  '@context': 'https://schema.org',
+  '@type': 'ContactPage',
+  name: page.h1,
+  description: page.metaDescription,
+  url: 'https://meridianstitchworks.com/contact/',
+  mainEntity: {
+    '@type': 'Organization',
+    name: 'Meridian Stitchworks',
+    email: 'quotes@meridianstitchworks.com',
+    contactPoint: {
+      '@type': 'ContactPoint',
+      contactType: 'customer service',
+      email: 'quotes@meridianstitchworks.com',
+      availableLanguage: 'English',
+      hoursAvailable: {
+        '@type': 'OpeningHoursSpecification',
+        dayOfWeek: ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'],
+        opens: '08:00',
+        closes: '19:00',
+      },
+    },
+  },
+};
+---
+
+<BaseLayout
+  title={page.title}
+  description={page.metaDescription}
+  canonicalUrl={getCanonicalUrl(page.url)}
+  schema={contactSchema}
+>
+  {/* Page Header */}
+  <section class="border-b border-charcoal-700/60 bg-gradient-to-b from-charcoal-950 to-charcoal-900 pt-10 pb-14 sm:pb-20 text-center">
+    <div class="max-w-4xl mx-auto px-4 sm:px-6">
+      <span class="section-tag">Direct Communication</span>
+      <h1 class="text-3xl sm:text-4xl md:text-5xl font-display font-extrabold text-ivory-100 tracking-tight leading-tight">
+        {page.h1}
+      </h1>
+      <p class="mt-4 text-base sm:text-lg text-ivory-300 leading-relaxed max-w-2xl mx-auto">
+        Have questions about file formats, stitch estimates, patch minimums, or recurring B2B terms? Reach out directly to our production desk.
+      </p>
+    </div>
+  </section>
+
+  {/* Contact Grid Section */}
+  <section class="py-16 sm:py-20 bg-charcoal-950 border-b border-charcoal-800">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+        {/* Left Column: Direct Inquiries Card */}
+        <div class="lg:col-span-5 space-y-6">
+          <div class="card-surface p-6 sm:p-8 border-gold-500/30 shadow-craft space-y-6">
+            <div>
+              <span class="text-xs font-mono uppercase tracking-wider text-gold-400 font-semibold mb-2 block">
+                Direct Production Desk
+              </span>
+              <h2 class="text-xl font-display font-bold text-ivory-100">
+                Get in Touch Directly
+              </h2>
+            </div>
+
+            <div class="space-y-4 text-xs font-mono">
+              <div class="p-4 rounded bg-charcoal-900 border border-charcoal-800">
+                <span class="text-gold-400 font-semibold block mb-1">Direct Quote Inquiries:</span>
+                <a href="mailto:quotes@meridianstitchworks.com" class="text-ivory-100 hover:text-gold-300 text-sm font-bold">
+                  quotes@meridianstitchworks.com
+                </a>
+                <p class="text-[11px] text-meridian-muted mt-1 font-sans">
+                  Send artwork files directly with dimensions, garment type, and desired machine format.
+                </p>
+              </div>
+
+              <div class="p-4 rounded bg-charcoal-900 border border-charcoal-800">
+                <span class="text-gold-400 font-semibold block mb-1">Customer Support Desk Hours:</span>
+                <p class="text-ivory-100 font-medium">Monday &ndash; Friday</p>
+                <p class="text-ivory-200">8:00 AM &ndash; 7:00 PM EST (Eastern Time)</p>
+                <p class="text-[11px] text-meridian-muted mt-1 font-sans">
+                  Digitizing studio operations run 24 hours to meet standard turnaround commitments.
+                </p>
+              </div>
+
+              <div class="p-4 rounded bg-charcoal-900 border border-charcoal-800">
+                <span class="text-gold-400 font-semibold block mb-1">Standard Turnaround Commitments:</span>
+                <p class="text-ivory-200">&bull; Standard Digitizing: 12&ndash;24 Hours</p>
+                <p class="text-ivory-200">&bull; Express Rush Option: 2&ndash;4 Hours</p>
+                <p class="text-ivory-200">&bull; Custom Patches: 10&ndash;14 Business Days</p>
+              </div>
+            </div>
+          </div>
+
+          {/* Quick Route to Quote Form */}
+          <div class="card-surface p-6 border-charcoal-800 text-center">
+            <h3 class="text-sm font-display font-bold text-ivory-100 mb-2">
+              Ready to Submit Files for a Quote?
+            </h3>
+            <p class="text-xs text-meridian-muted mb-4">
+              Our structured online quote configurator allows you to upload artwork, specify fabrics, and select machine formats in seconds.
+            </p>
+            <a href="/get-a-quote/" class="btn-primary text-xs py-3 px-6 font-bold w-full block">
+              Go to Quote Configurator &rarr;
+            </a>
+          </div>
+        </div>
+
+        {/* Right Column: Direct General Inquiry Form */}
+        <div class="lg:col-span-7">
+          <div class="card-surface p-6 sm:p-10 border-charcoal-700/80 shadow-craft">
+            <div class="mb-6">
+              <span class="section-tag">General Inquiries</span>
+              <h2 class="text-2xl font-display font-bold text-ivory-100 tracking-tight">
+                Send Us a Message
+              </h2>
+              <p class="mt-2 text-xs sm:text-sm text-meridian-muted">
+                For questions that do not require an immediate quote, please drop us a message below.
+              </p>
+            </div>
+
+            <form id="contact-inquiry-form" class="space-y-5" action="#" method="POST">
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label for="contact-name" class="block text-xs font-mono uppercase tracking-wider text-ivory-200 mb-1">
+                    Your Name *
+                  </label>
+                  <input
+                    type="text"
+                    id="contact-name"
+                    name="name"
+                    required
+                    placeholder="e.g. John Miller"
+                    class="w-full px-3.5 py-2.5 rounded bg-charcoal-900 border border-charcoal-700 text-sm text-ivory-100 placeholder-charcoal-500 focus:outline-none focus:border-gold-400"
+                  />
+                </div>
+                <div>
+                  <label for="contact-company" class="block text-xs font-mono uppercase tracking-wider text-ivory-200 mb-1">
+                    Company / Shop Name
+                  </label>
+                  <input
+                    type="text"
+                    id="contact-company"
+                    name="company"
+                    placeholder="e.g. Miller Custom Embroidery"
+                    class="w-full px-3.5 py-2.5 rounded bg-charcoal-900 border border-charcoal-700 text-sm text-ivory-100 placeholder-charcoal-500 focus:outline-none focus:border-gold-400"
+                  />
+                </div>
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label for="contact-email" class="block text-xs font-mono uppercase tracking-wider text-ivory-200 mb-1">
+                    Email Address *
+                  </label>
+                  <input
+                    type="email"
+                    id="contact-email"
+                    name="email"
+                    required
+                    placeholder="john@example.com"
+                    class="w-full px-3.5 py-2.5 rounded bg-charcoal-900 border border-charcoal-700 text-sm text-ivory-100 placeholder-charcoal-500 focus:outline-none focus:border-gold-400"
+                  />
+                </div>
+                <div>
+                  <label for="contact-phone" class="block text-xs font-mono uppercase tracking-wider text-ivory-200 mb-1">
+                    Phone Number
+                  </label>
+                  <input
+                    type="tel"
+                    id="contact-phone"
+                    name="phone"
+                    placeholder="(555) 000-0000"
+                    class="w-full px-3.5 py-2.5 rounded bg-charcoal-900 border border-charcoal-700 text-sm text-ivory-100 placeholder-charcoal-500 focus:outline-none focus:border-gold-400"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label for="contact-topic" class="block text-xs font-mono uppercase tracking-wider text-ivory-200 mb-1">
+                  Inquiry Topic
+                </label>
+                <select
+                  id="contact-topic"
+                  name="topic"
+                  class="w-full px-3.5 py-2.5 rounded bg-charcoal-900 border border-charcoal-700 text-sm text-ivory-100 focus:outline-none focus:border-gold-400"
+                >
+                  <option value="digitizing-question">Embroidery Digitizing Question</option>
+                  <option value="custom-patches">Custom Patch Specifications / MOQ</option>
+                  <option value="wholesale-b2b">Wholesale / Recurring B2B Account</option>
+                  <option value="machine-compatibility">Machine Format Compatibility</option>
+                  <option value="other">Other Inquiry</option>
+                </select>
+              </div>
+
+              <div>
+                <label for="contact-message" class="block text-xs font-mono uppercase tracking-wider text-ivory-200 mb-1">
+                  Your Message *
+                </label>
+                <textarea
+                  id="contact-message"
+                  name="message"
+                  rows="4"
+                  required
+                  placeholder="How can our team help your shop?"
+                  class="w-full px-3.5 py-2.5 rounded bg-charcoal-900 border border-charcoal-700 text-sm text-ivory-100 placeholder-charcoal-500 focus:outline-none focus:border-gold-400 resize-y"
+                ></textarea>
+              </div>
+
+              <button
+                type="submit"
+                class="btn-primary text-xs py-3.5 px-8 font-bold w-full sm:w-auto"
+              >
+                Send Message &rarr;
+              </button>
+            </form>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  {/* Contact FAQs */}
+  <FaqAccordion
+    faqs={page.faqs || []}
+    title="Customer Inquiries FAQ"
+    subtitle="Direct answers to our most common support, order routing, and response questions."
+    tag="Help & Support"
+  />
+</BaseLayout>

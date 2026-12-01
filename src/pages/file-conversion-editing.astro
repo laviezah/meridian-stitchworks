@@ -1,0 +1,143 @@
+---
+import ServiceLayout from '../layouts/ServiceLayout.astro';
+import SpecTable from '../components/SpecTable.astro';
+import FaqAccordion from '../components/FaqAccordion.astro';
+import { PAGES_CONFIG } from '../lib/site-data';
+
+const page = PAGES_CONFIG.fileConversionEditing;
+
+const conversionSpecs = {
+  title: 'Stitch File Modification & Format Compatibility',
+  subtitle: 'Capabilities for converting, resizing, and restructuring existing embroidery designs.',
+  headers: ['Modification Type', 'Safe Tolerance / Scope', 'Technical Procedure', 'Machine File Formats'],
+  rows: [
+    ['Format Cross-Conversion', '100% Geometry Retention', 'Color palette remapping and machine stop code translation', 'DST, PES, EXP, JEF, VP3, XXX, EMB'],
+    ['Proportional Resize (<15%)', '±10% to 15% scale', 'Density adjustment and pull compensation recalibration', 'Outputs in all requested formats with new sew-out'],
+    ['Major Rescaling (>15%)', 'Up to 200% scale up or down', 'Complete object outline extraction and total stitch regeneration', 'Preserves letter legibility and density integrity'],
+    ['Text & Element Replacement', 'Year updates, phone numbers, names', 'Surgical deletion of old stitches, precise re-digitizing of new text', 'Seamless integration into existing thread sequence'],
+    ['Hoop Splitting / Multi-Hooping', 'Oversized designs for small frames', 'Strategic split lines along natural contours with alignment marks', 'Enables large back designs to be sewn in standard hoops'],
+  ],
+};
+---
+
+<ServiceLayout
+  title={page.title}
+  description={page.metaDescription}
+  serviceName={page.name}
+  h1={page.h1}
+  lead="Have an existing stitch file that won't run on your machine, needs a year or phone number update, or needs to be resized for a new garment? We provide professional format conversions, object-level resizing, and surgical stitch editing with verified sew-outs."
+  pillar="digitizing"
+  breadcrumbs={[
+    { name: 'Services', url: '/embroidery-digitizing/' },
+    { name: page.name, url: page.url },
+  ]}
+  turnaround="4–12h Express • Same-Day Delivery"
+  supportedFormats={[
+    'Tajima (.DST)',
+    'Brother (.PES)',
+    'Melco (.EXP)',
+    'Wilcom (.EMB)',
+    'Janome (.JEF)',
+    'Husqvarna (.VP3)',
+  ]}
+  features={[
+    'Object-level stitch density recalculation (no gaping holes)',
+    'Flawless color translation across machine formats',
+    'Surgical text, phone number, and year updates',
+    'Hoop-split engineering with automatic alignment marks',
+  ]}
+  relatedServices={[
+    {
+      title: 'Embroidery Digitizing',
+      href: '/embroidery-digitizing/',
+      description: 'Brand-new custom digitizing from vector or raster artwork.',
+    },
+    {
+      title: 'Vector Art Services',
+      href: '/vector-art-services/',
+      description: 'Rebuild original artwork files before digitizing.',
+    },
+    {
+      title: 'Left Chest Digitizing',
+      href: '/left-chest-digitizing/',
+      description: 'Adapt existing cap files for left-chest polo embroidery.',
+    },
+  ]}
+>
+  {/* The Resizing Pitfall */}
+  <section class="space-y-4">
+    <span class="section-tag">Stitch Engineering</span>
+    <h2 class="text-2xl sm:text-3xl font-display font-bold text-ivory-100 tracking-tight">
+      Why Machine-Level Resizing Ruins Garments
+    </h2>
+    <p class="text-sm sm:text-base text-meridian-muted leading-relaxed">
+      Standard machine files like .DST or .EXP contain only raw Cartesian coordinates (e.g., 'needle move to X:100, Y:200 and penetrate'). They do not know what is a satin column, a tatami fill, or an underlay line. When an embroidery operator uses the machine's touchscreen to scale a design up by 25%, the machine simply spreads the existing stitches farther apart, resulting in weak, gaping density where fabric shows through.
+    </p>
+    <p class="text-sm sm:text-base text-meridian-muted leading-relaxed">
+      Conversely, scaling down by 25% packs the stitches together so tightly that the needle penetrates repeatedly in the same spot, cutting holes in the garment and snapping threads. Meridian Stitchworks opens your design in professional digitizing software, extracts wireframe outlines, and recalculates the exact stitch count and density for the new dimensions.
+    </p>
+  </section>
+
+  {/* Common Editing Workflows */}
+  <section class="space-y-4 pt-4">
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+      <div class="card-surface p-6 border-charcoal-800">
+        <h3 class="text-base font-display font-bold text-ivory-100 mb-2 flex items-center gap-2">
+          <span class="text-gold-400 font-mono text-sm">01.</span> Format Cross-Conversion
+        </h3>
+        <p class="text-xs text-meridian-muted leading-relaxed">
+          Bought a new machine brand? We convert your entire archive between Tajima DST, Brother PES, Melco EXP, Janome JEF, and Husqvarna VP3, ensuring stop codes and color palettes translate cleanly.
+        </p>
+      </div>
+
+      <div class="card-surface p-6 border-charcoal-800">
+        <h3 class="text-base font-display font-bold text-ivory-100 mb-2 flex items-center gap-2">
+          <span class="text-gold-400 font-mono text-sm">02.</span> Date &amp; Text Modification
+        </h3>
+        <p class="text-xs text-meridian-muted leading-relaxed">
+          Update annual tournament dates, replace departed sponsors, change telephone numbers, or add new division titles to existing legacy files without re-digitizing from scratch.
+        </p>
+      </div>
+
+      <div class="card-surface p-6 border-charcoal-800">
+        <h3 class="text-base font-display font-bold text-ivory-100 mb-2 flex items-center gap-2">
+          <span class="text-gold-400 font-mono text-sm">03.</span> Fabric-Specific Retuning
+        </h3>
+        <p class="text-xs text-meridian-muted leading-relaxed">
+          Need to take a design originally digitized for stiff canvas jackets and run it on stretchy performance polos? We strip out the heavy underlays and re-tune pull compensation.
+        </p>
+      </div>
+
+      <div class="card-surface p-6 border-charcoal-800">
+        <h3 class="text-base font-display font-bold text-ivory-100 mb-2 flex items-center gap-2">
+          <span class="text-gold-400 font-mono text-sm">04.</span> Cap-to-Flat Conversions
+        </h3>
+        <p class="text-xs text-meridian-muted leading-relaxed">
+          Re-sequence bottom-up curved cap files into logical left-to-right paths for flat apparel, eliminating awkward machine travels and jump stitches.
+        </p>
+      </div>
+    </div>
+  </section>
+
+  {/* Specifications Table */}
+  <section id="specifications" class="space-y-4 pt-4">
+    <SpecTable
+      title={conversionSpecs.title}
+      subtitle={conversionSpecs.subtitle}
+      tag="Editing Matrix"
+      headers={conversionSpecs.headers}
+      rows={conversionSpecs.rows}
+      caption="Upload your existing stitch file (.DST, .PES, .EXP, etc.) along with instructions on what changes you need."
+    />
+  </section>
+
+  {/* File Editing FAQs */}
+  <section class="pt-6">
+    <FaqAccordion
+      faqs={page.faqs || []}
+      title="File Conversion &amp; Editing FAQ"
+      subtitle="Frequently asked questions about file formats, stitch editing, and resizing limits."
+      tag="Conversion FAQ"
+    />
+  </section>
+</ServiceLayout>

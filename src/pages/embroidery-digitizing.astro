@@ -1,0 +1,194 @@
+---
+import ServiceLayout from '../layouts/ServiceLayout.astro';
+import SpecTable from '../components/SpecTable.astro';
+import FaqAccordion from '../components/FaqAccordion.astro';
+import { PAGES_CONFIG, MACHINE_COMPATIBILITY_SPECS } from '../lib/site-data';
+
+const page = PAGES_CONFIG.embroideryDigitizing;
+
+const subServices = [
+  {
+    title: 'Cap & Hat Digitizing',
+    href: '/cap-digitizing/',
+    description: 'Bottom-up, center-outward sequencing calibrated for curved 270° cap frames, buckram backing, and center seams.',
+    tag: 'Caps & Headwear',
+  },
+  {
+    title: '3D Puff Foam Digitizing',
+    href: '/3d-puff-digitizing/',
+    description: 'High-density satin stitching with sharp foam-cutting edge caps engineered for 2mm to 3mm EVA embroidery foam.',
+    tag: 'Dimensional 3D',
+  },
+  {
+    title: 'Left Chest & Knits',
+    href: '/left-chest-digitizing/',
+    description: 'Optimized pull compensation (+0.38mm) and open grid underlay to eliminate puckering on performance polos and knits.',
+    tag: 'Corporate & Polos',
+  },
+  {
+    title: 'Large Jacket Backs',
+    href: '/jacket-back-digitizing/',
+    description: 'Segmented fill patterns with varied stitch angles to reduce weight, needle deflections, and machine run times.',
+    tag: 'Outerwear & Biker',
+  },
+  {
+    title: 'Appliqué Digitizing',
+    href: '/applique-digitizing/',
+    description: 'Clean 3-step sequence (placement run, fabric tack-down, cover satin) with optional 1:1 vector laser cut paths.',
+    tag: 'Tackle Twill',
+  },
+  {
+    title: 'Chenille & Varsity',
+    href: '/chenille-digitizing/',
+    description: 'Specialized loop-loft moss stitching and perimeter chain stitches for collegiate letters and letterman jackets.',
+    tag: 'Collegiate & Mascot',
+  },
+];
+
+const fabricTolerances = {
+  title: 'Fabric-Specific Calibration Guidelines',
+  subtitle: 'How our digitizers adjust underlay and pull compensation per substrate.',
+  headers: ['Garment Substrate', 'Underlay Architecture', 'Pull Compensation', 'Density Offset'],
+  rows: [
+    ['Piqué Cotton / Poly Polos', 'Dual grid / light tatami', '+0.35mm to +0.40mm', '0.40mm standard'],
+    ['Structured Cap Buckram', 'Center-out walking stitch', '+0.25mm to +0.30mm', '0.38mm tight satin'],
+    ['Unstructured Dad Hats', 'Heavy tatami net stabilizer', '+0.40mm', '0.42mm relaxed'],
+    ['Fleece & Hoodies', 'Contour run + tatami mesh', '+0.30mm', '0.36mm with water-soluble topping'],
+    ['Nylon Outerwear / Windbreakers', 'Light edge-walk only', '+0.20mm (low friction)', '0.42mm low penetration'],
+    ['Heavy Denim / Canvas Jackets', 'Heavy zig-zag underlay', '+0.30mm', '0.38mm commercial'],
+  ],
+};
+---
+
+<ServiceLayout
+  title={page.title}
+  description={page.metaDescription}
+  serviceName={page.name}
+  h1={page.h1}
+  lead="Machine-ready commercial embroidery digitizing calibrated for your exact equipment, fabric density, and hoop limits. We eliminate thread breaks, needle deflections, and registration gaps on multi-head shop floors."
+  pillar="digitizing"
+  breadcrumbs={[
+    { name: 'Services', url: '/embroidery-digitizing/' },
+    { name: page.name, url: page.url },
+  ]}
+  turnaround="12–24h Standard • 2–4h Rush Available"
+  supportedFormats={[
+    'Tajima (.DST)',
+    'Brother (.PES)',
+    'Melco (.EXP)',
+    'Wilcom (.EMB)',
+    'Janome (.JEF)',
+    'Husqvarna (.VP3)',
+  ]}
+  features={[
+    'Fabric-specific underlay & pull compensation',
+    'High-resolution PDF sew-out proof included',
+    'Free minor edits & density adjustments',
+    'Calibrated for Tajima, Barudan & Melco multi-heads',
+  ]}
+  relatedServices={[
+    {
+      title: 'Cap & Hat Digitizing',
+      href: '/cap-digitizing/',
+      description: 'Specialized center-out sequencing for 270° cap frames.',
+    },
+    {
+      title: '3D Puff Digitizing',
+      href: '/3d-puff-digitizing/',
+      description: 'High-density foam-cutting satin for raised logos.',
+    },
+    {
+      title: 'Left Chest Digitizing',
+      href: '/left-chest-digitizing/',
+      description: 'Puckering prevention for pique polos and performance knits.',
+    },
+    {
+      title: 'Jacket Back Digitizing',
+      href: '/jacket-back-digitizing/',
+      description: 'Large-format designs with optimized stitch sequencing.',
+    },
+  ]}
+>
+  {/* Section: The Commercial Digitizing Standard */}
+  <section class="space-y-4">
+    <span class="section-tag">Engineering vs Auto-Trace</span>
+    <h2 class="text-2xl sm:text-3xl font-display font-bold text-ivory-100 tracking-tight">
+      Why Commercial Digitizing Requires Craftsmanship
+    </h2>
+    <p class="text-sm sm:text-base text-meridian-muted leading-relaxed">
+      In commercial embroidery, machine downtime is the single greatest expense. Cheap automated software converters blindly drop needle points without understanding the push-pull physics of flexible fabrics under needle tension. The result is puckered knits, broken needles on center seams, loose stitches, and costly garment ruin.
+    </p>
+    <p class="text-sm sm:text-base text-meridian-muted leading-relaxed">
+      At Meridian Stitchworks, every stitch file is manually created by master digitizers who understand machine mechanics. We program deliberate stitch directions, customized underlays, and balanced tension points so your multi-head machines can run at full rated speeds without operator intervention.
+    </p>
+  </section>
+
+  {/* Specialized Digitizing Disciplines */}
+  <section class="space-y-6 pt-4">
+    <div class="border-b border-charcoal-800 pb-3">
+      <span class="section-tag">Specialized Disciplines</span>
+      <h2 class="text-xl sm:text-2xl font-display font-bold text-ivory-100 tracking-tight">
+        Explore Our Core Digitizing Services
+      </h2>
+    </div>
+
+    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+      {subServices.map((sub) => (
+        <a 
+          href={sub.href} 
+          class="card-surface p-5 border-charcoal-800 hover:border-gold-500/40 transition-all group flex flex-col justify-between"
+        >
+          <div>
+            <span class="text-[11px] font-mono uppercase tracking-wider text-gold-400 font-semibold mb-2 block">
+              {sub.tag}
+            </span>
+            <h3 class="text-base font-display font-bold text-ivory-100 group-hover:text-gold-300 transition-colors">
+              {sub.title}
+            </h3>
+            <p class="mt-2 text-xs text-meridian-muted leading-relaxed">
+              {sub.description}
+            </p>
+          </div>
+          <div class="mt-4 pt-3 border-t border-charcoal-800/80 flex items-center justify-between text-xs text-gold-400 font-mono">
+            <span>Learn More</span>
+            <span class="group-hover:translate-x-1 transition-transform">&rarr;</span>
+          </div>
+        </a>
+      ))}
+    </div>
+  </section>
+
+  {/* Technical Fabric Tolerance Matrix */}
+  <section id="specifications" class="space-y-4 pt-4">
+    <SpecTable
+      title={fabricTolerances.title}
+      subtitle={fabricTolerances.subtitle}
+      tag="Fabric Science"
+      headers={fabricTolerances.headers}
+      rows={fabricTolerances.rows}
+      caption="Underlay structure and pull compensation settings are tailored to your stated garment type upon order entry."
+    />
+  </section>
+
+  {/* Machine Compatibility */}
+  <section class="space-y-4 pt-4">
+    <SpecTable
+      title={MACHINE_COMPATIBILITY_SPECS.title}
+      subtitle={MACHINE_COMPATIBILITY_SPECS.subtitle}
+      tag="Hardware Compatibility"
+      headers={MACHINE_COMPATIBILITY_SPECS.headers}
+      rows={MACHINE_COMPATIBILITY_SPECS.rows}
+      caption="Need a format not listed? We support over 20 proprietary commercial and legacy formats."
+    />
+  </section>
+
+  {/* FAQs */}
+  <section class="pt-6">
+    <FaqAccordion
+      faqs={page.faqs || []}
+      title="Embroidery Digitizing FAQ"
+      subtitle="Frequently asked questions about file formats, push-pull compensation, and stitch revisions."
+      tag="Service FAQ"
+    />
+  </section>
+</ServiceLayout>

@@ -1,0 +1,142 @@
+---
+import ServiceLayout from '../layouts/ServiceLayout.astro';
+import SpecTable from '../components/SpecTable.astro';
+import FaqAccordion from '../components/FaqAccordion.astro';
+import { PAGES_CONFIG } from '../lib/site-data';
+
+const page = PAGES_CONFIG.vectorArtServices;
+
+const vectorSpecs = {
+  title: 'Vector Art & Production Prep Specifications',
+  subtitle: 'Camera-ready graphic files engineered for screen printing, embroidery, vinyl, and DTF.',
+  headers: ['Art Service Category', 'Input Formats Accepted', 'Output Formats Delivered', 'Key Production Feature'],
+  rows: [
+    ['Raster-to-Vector Redraw', 'Low-res JPG, PNG, GIF, camera photos, sketches', 'Adobe Illustrator (.AI), EPS, SVG, PDF, transparent PNG', '100% manual redraw with precision Bezier curves (no auto-trace)'],
+    ['Screen Print Spot Color Seps', 'Multi-color vector or high-res raster art', 'Layered AI/PDF with PMS callouts & registration marks', 'Includes calibrated underbase white, chokes, and 0.5pt trapping'],
+    ['Simulated Process Separations', 'Complex photographic or gradient apparel art', 'Multi-channel PSD / TIFF film positives', 'Indexed 6–9 color halftones for dark textile screen printing'],
+    ['DTF / DTG Print Preparation', 'Artwork with jagged or semi-transparent halos', 'High-res 300 DPI PNG with clean alpha clipping', 'Sharp edge isolation and custom 100% white backing masks'],
+    ['Vinyl Cut & Laser Prep', 'Graphics for plotters, heat transfer vinyl, lasers', 'Single-stroke closed-path vector outlines (.EPS/.SVG)', 'Zero overlapping duplicate paths; welded vector geometries'],
+  ],
+};
+---
+
+<ServiceLayout
+  title={page.title}
+  description={page.metaDescription}
+  serviceName={page.name}
+  h1={page.h1}
+  lead="Camera-ready artwork is the prerequisite for flawless apparel decoration. We transform low-resolution bitmaps, phone snapshots, and napkin sketches into clean, infinitely scalable vector files and color separations ready for screen printing, vinyl cutters, DTF, and embroidery."
+  pillar="vector-art"
+  breadcrumbs={[
+    { name: 'Services', url: '/vector-art-services/' },
+    { name: page.name, url: page.url },
+  ]}
+  turnaround="4–12h Standard • Same-Day Delivery"
+  supportedFormats={[
+    'Adobe Illustrator (.AI Native)',
+    'Encapsulated PostScript (.EPS)',
+    'Scalable Vector Graphics (.SVG)',
+    'Print-Ready Press PDF (.PDF)',
+    'High-Res Transparent PNG',
+  ]}
+  features={[
+    '100% manual Bezier path redraws (never automated autotrace)',
+    'Screen printing spot color separations with PMS callouts',
+    'Chokes, spreads, and registration marks included for film output',
+    'DTF transparent background clipping and white mask generation',
+  ]}
+  relatedServices={[
+    {
+      title: 'Embroidery Digitizing',
+      href: '/embroidery-digitizing/',
+      description: 'Convert your newly redrawn vector files into machine-ready embroidery.',
+    },
+    {
+      title: 'Custom Patches',
+      href: '/custom-patches/',
+      description: 'Turn your camera-ready vector emblem into physical custom patches.',
+    },
+    {
+      title: 'File Conversion & Editing',
+      href: '/file-conversion-editing/',
+      description: 'Make edits to existing stitch files alongside vector updates.',
+    },
+  ]}
+>
+  {/* The Manual Redraw Difference */}
+  <section class="space-y-4">
+    <span class="section-tag">Manual Vector Craftsmanship</span>
+    <h2 class="text-2xl sm:text-3xl font-display font-bold text-ivory-100 tracking-tight">
+      Why Automated Auto-Trace Scripts Ruin Print Quality
+    </h2>
+    <p class="text-sm sm:text-base text-meridian-muted leading-relaxed">
+      Every print shop has experienced customer files submitted as tiny 72 DPI JPEG web graphics, fuzzy cell phone photos of business cards, or pixelated screenshots. Running these images through automated autotrace software (like Illustrator's Image Trace) produces thousands of jagged, wandering anchor points, wobbly circles, and warped letterforms that look amateurish and jam vinyl cutting plotters.
+    </p>
+    <p class="text-sm sm:text-base text-meridian-muted leading-relaxed">
+      Meridian Stitchworks takes an artisan approach to vector artwork. Our production artists redraw every path by hand using the pen tool. We identify and re-typeset original font typography, true-up geometric circles and perpendicular lines, and optimize anchor point counts. You receive clean, crisp vector files ready for large-format banners, screen printing film, or precise digitizing.
+    </p>
+  </section>
+
+  {/* Services Matrix Grid */}
+  <section class="space-y-4 pt-4">
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+      <div class="card-surface p-6 border-charcoal-800">
+        <h3 class="text-base font-display font-bold text-ivory-100 mb-2 flex items-center gap-2">
+          <span class="text-gold-400 font-mono text-sm">01.</span> Screen Print Spot Color Separations
+        </h3>
+        <p class="text-xs text-meridian-muted leading-relaxed">
+          We separate vector artwork into discrete spot color channels, assign accurate Pantone Solid Coated (PMS) ink numbers, create white underbase screens, and apply professional trapping (chokes & spreads).
+        </p>
+      </div>
+
+      <div class="card-surface p-6 border-charcoal-800">
+        <h3 class="text-base font-display font-bold text-ivory-100 mb-2 flex items-center gap-2">
+          <span class="text-gold-400 font-mono text-sm">02.</span> Direct-to-Film (DTF) Preparation
+        </h3>
+        <p class="text-xs text-meridian-muted leading-relaxed">
+          Remove muddy gray halos, clean up semi-transparent background pixels, and ensure transparent PNG files output with crisp 300 DPI edges that print vividly without white outline fringing.
+        </p>
+      </div>
+
+      <div class="card-surface p-6 border-charcoal-800">
+        <h3 class="text-base font-display font-bold text-ivory-100 mb-2 flex items-center gap-2">
+          <span class="text-gold-400 font-mono text-sm">03.</span> Plotter &amp; Laser Cut Contours
+        </h3>
+        <p class="text-xs text-meridian-muted leading-relaxed">
+          We eliminate double-cut lines and overlapping shapes, welding contours into continuous closed vector paths that run smoothly on Roland, Graphtec, or Mimaki vinyl cutters.
+        </p>
+      </div>
+
+      <div class="card-surface p-6 border-charcoal-800">
+        <h3 class="text-base font-display font-bold text-ivory-100 mb-2 flex items-center gap-2">
+          <span class="text-gold-400 font-mono text-sm">04.</span> Complete Vector Archive
+        </h3>
+        <p class="text-xs text-meridian-muted leading-relaxed">
+          Every order delivers standard .AI, .EPS, .SVG, and press-quality .PDF files along with a high-resolution transparent PNG preview, giving your customer a permanent brand asset library.
+        </p>
+      </div>
+    </div>
+  </section>
+
+  {/* Specification Table */}
+  <section id="specifications" class="space-y-4 pt-4">
+    <SpecTable
+      title={vectorSpecs.title}
+      subtitle={vectorSpecs.subtitle}
+      tag="Graphic Specs"
+      headers={vectorSpecs.headers}
+      rows={vectorSpecs.rows}
+      caption="Color separations include registration targets and printable film positive labels."
+    />
+  </section>
+
+  {/* Vector Art FAQs */}
+  <section class="pt-6">
+    <FaqAccordion
+      faqs={page.faqs || []}
+      title="Vector Art Services FAQ"
+      subtitle="Frequently asked questions about file formats, redraw turnaround, and color separations."
+      tag="Vector FAQ"
+    />
+  </section>
+</ServiceLayout>

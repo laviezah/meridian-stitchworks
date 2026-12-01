@@ -1,0 +1,241 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import Hero from '../components/Hero.astro';
+import FeatureGrid from '../components/FeatureGrid.astro';
+import ProcessSteps from '../components/ProcessSteps.astro';
+import SpecTable from '../components/SpecTable.astro';
+import TrustBadges from '../components/TrustBadges.astro';
+import FaqAccordion from '../components/FaqAccordion.astro';
+import { 
+  PAGES_CONFIG, 
+  CUSTOMER_AUDIENCES, 
+  MACHINE_COMPATIBILITY_SPECS 
+} from '../lib/site-data';
+import { getCanonicalUrl } from '../lib/seo';
+
+const page = PAGES_CONFIG.home;
+
+const workSamples = [
+  {
+    title: '3D Puff Cap Front Embroidery',
+    substrate: 'Richardson 112 Structured Trucker',
+    stitchCount: '11,400 Stitches',
+    format: 'Tajima (.DST) / Barudan (.DST)',
+    description: 'High-density satin stitching with precision 2.5mm EVA foam capping, sequenced center-outward across the thick vertical crown seam.',
+    tag: '3D Puff Digitizing',
+  },
+  {
+    title: 'Performance Piqué Left-Chest Logo',
+    substrate: 'Nike Dri-FIT / Under Armour Poly Piqué',
+    stitchCount: '6,850 Stitches',
+    format: 'Brother (.PES) / Melco (.EXP)',
+    description: 'Multi-directional grid underlay with calibrated +0.38mm pull compensation to eliminate puckering and hoop distortion on lightweight stretch knits.',
+    tag: 'Left Chest Digitizing',
+  },
+  {
+    title: 'Large-Format Motorcycle Jacket Back',
+    substrate: 'Heavy Heavyweight Leather & Denim Vest',
+    stitchCount: '48,200 Stitches',
+    format: 'Tajima (.DST) / Wilcom (.EMB)',
+    description: 'Segmented tatami fill patterns with varied stitch angles to prevent bulletproof stiffness while optimizing machine jump and trim cycles.',
+    tag: 'Jacket Back Digitizing',
+  },
+  {
+    title: 'High-Density Custom Woven Emblem',
+    substrate: 'Technical Outerwear Sleeve Label',
+    stitchCount: '100% Jacquard Woven Damask',
+    format: 'Ultrasonic Laser-Cut Edge + Velcro Backing',
+    description: 'Clean micro-text legibility down to 1.5mm letter height with high-contrast damask weave structure and sealed perimeter.',
+    tag: 'Custom Patches',
+  },
+];
+---
+
+<BaseLayout
+  title={page.title}
+  description={page.metaDescription}
+  canonicalUrl={getCanonicalUrl(page.url)}
+>
+  {/* Hero Section */}
+  <Hero
+    badge="Commercial Embroidery Digitizing & Patch Production"
+    title="Embroidery Digitizing & Custom Patches for"
+    highlightText="American Businesses"
+    subtitle="Engineered for commercial multi-head machines, high-speed shop floors, and apparel brands. Fast 24-hour delivery, verified sew-out proofs, and zero thread-break precision."
+    primaryCtaText="Request a Commercial Quote"
+    primaryCtaLink="/get-a-quote/"
+    secondaryCtaText="Explore Digitizing Services"
+    secondaryCtaLink="/embroidery-digitizing/"
+    trustMetrics={[
+      { value: '12–24h', label: 'Standard Digitizing Delivery' },
+      { value: '2–4h', label: 'Urgent Shop Rush Available' },
+      { value: '100%', label: 'Machine-Tested Sew-Out Proofs' },
+      { value: '6+ Formats', label: 'Tajima, Brother, Melco & More' },
+    ]}
+  />
+
+  {/* Trust Strip */}
+  <TrustBadges variant="compact" class="border-b border-charcoal-800" />
+
+  {/* Three Core Service Pillars */}
+  <FeatureGrid
+    title="Three Pillars of Commercial Production"
+    subtitle="From single-file digitizing to bulk physical patch manufacturing and camera-ready vector art redraws."
+    tag="Comprehensive Capabilities"
+  />
+
+  {/* Who We Serve / Target Customer Audiences */}
+  <section class="py-16 sm:py-20 bg-charcoal-900 border-b border-charcoal-800">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="text-center max-w-3xl mx-auto mb-14">
+        <span class="section-tag">Engineered for Your Shop</span>
+        <h2 class="text-2xl sm:text-3xl md:text-4xl font-display font-bold text-ivory-100 tracking-tight">
+          Built for Apparel Decorators &amp; Industry Leaders
+        </h2>
+        <p class="mt-4 text-sm sm:text-base text-meridian-muted leading-relaxed">
+          We understand commercial production deadlines, stitch count budgets, and the costly frustration of thread breaks on multi-head equipment.
+        </p>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+        {CUSTOMER_AUDIENCES.map((audience) => (
+          <div class="card-surface p-6 sm:p-7 flex flex-col justify-between border-charcoal-700/80 hover:border-gold-500/40 transition-all duration-300">
+            <div>
+              <div class="flex items-center justify-between mb-4">
+                <span class="text-xs font-mono uppercase tracking-wider text-gold-400 font-semibold px-2.5 py-1 rounded bg-gold-500/10 border border-gold-500/20">
+                  {audience.title}
+                </span>
+              </div>
+              <p class="text-xs text-meridian-muted leading-relaxed mb-4">
+                {audience.description}
+              </p>
+              <ul class="text-xs text-ivory-300 space-y-1 mb-4 list-disc pl-4">
+                {audience.keyBenefits.slice(0, 2).map((benefit) => (
+                  <li>{benefit}</li>
+                ))}
+              </ul>
+            </div>
+            <div class="pt-4 border-t border-charcoal-800 flex items-center justify-between text-xs">
+              <span class="text-gold-300 font-mono font-medium">B2B Trade Pricing</span>
+              <a href="/get-a-quote/" class="text-gold-400 hover:text-gold-300 font-semibold inline-flex items-center gap-1 group">
+                Quote Project
+                <span class="group-hover:translate-x-0.5 transition-transform">&rarr;</span>
+              </a>
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  </section>
+
+  {/* Production Sample Showcase */}
+  <section class="py-16 sm:py-20 bg-charcoal-950 border-b border-charcoal-800">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="flex flex-col md:flex-row md:items-end justify-between mb-12 gap-6">
+        <div>
+          <span class="section-tag">Shop Floor Verification</span>
+          <h2 class="text-2xl sm:text-3xl md:text-4xl font-display font-bold text-ivory-100 tracking-tight">
+            Production Quality in Every File
+          </h2>
+          <p class="mt-3 text-sm sm:text-base text-meridian-muted max-w-2xl">
+            Every stitch file is engineered with deliberate pathing, density modulation, and fabric-specific pull compensation before it reaches your machine.
+          </p>
+        </div>
+        <a href="/get-a-quote/" class="btn-primary text-xs py-3 px-6 whitespace-nowrap self-start md:self-auto font-bold">
+          Send Artwork for Review
+        </a>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+        {workSamples.map((sample) => (
+          <div class="card-surface p-6 sm:p-8 border-charcoal-700/80 hover:border-gold-500/30 transition-all">
+            <div class="flex items-center justify-between gap-2 mb-3">
+              <span class="text-xs font-mono uppercase tracking-wider text-gold-400 font-semibold px-2 py-0.5 rounded bg-gold-500/10 border border-gold-500/20">
+                {sample.tag}
+              </span>
+              <span class="text-xs font-mono text-ivory-300">
+                {sample.stitchCount}
+              </span>
+            </div>
+            <h3 class="text-lg font-display font-bold text-ivory-100 mb-1">
+              {sample.title}
+            </h3>
+            <p class="text-xs font-mono text-gold-300/80 mb-3">
+              Substrate: {sample.substrate} &bull; Output: {sample.format}
+            </p>
+            <p class="text-xs text-meridian-muted leading-relaxed">
+              {sample.description}
+            </p>
+          </div>
+        ))}
+      </div>
+    </div>
+  </section>
+
+  {/* 4-Step Production Process */}
+  <ProcessSteps
+    title="Seamless Commercial Workflow"
+    subtitle="From initial vector redraw to machine-ready dispatch in as little as 12 to 24 hours."
+    tag="Standardized Process"
+  />
+
+  {/* Machine Compatibility Technical Matrix */}
+  <SpecTable
+    title={MACHINE_COMPATIBILITY_SPECS.title}
+    subtitle={MACHINE_COMPATIBILITY_SPECS.subtitle}
+    tag="Equipment Interoperability"
+    headers={MACHINE_COMPATIBILITY_SPECS.headers}
+    rows={MACHINE_COMPATIBILITY_SPECS.rows}
+    caption="Native machine coordinate exports include calibrated jump trims, auto-lock stitches, and complete thread sequence run sheets."
+  />
+
+  {/* Transparent Hybrid Model Callout */}
+  <section class="py-12 bg-charcoal-900 border-b border-charcoal-800">
+    <div class="max-w-4xl mx-auto px-4 sm:px-6 text-center">
+      <span class="section-tag">Integrity &amp; Transparency</span>
+      <h2 class="text-xl sm:text-2xl font-display font-bold text-ivory-100 tracking-tight">
+        A Transparent Hybrid Pakistan–US Partnership Model
+      </h2>
+      <p class="mt-4 text-xs sm:text-sm text-meridian-muted leading-relaxed">
+        At Meridian Stitchworks, we believe commercial partners deserve absolute honesty. We do not fabricate domestic factory addresses. Our operations pair master artisan digital digitizers and vector artists in our specialized Karachi studio with US-based customer service, project managers, and vetted specialty manufacturing partners for physical patch runs. You receive world-class craft standards without domestic price premiums.
+      </p>
+      <div class="mt-6 flex justify-center gap-4 text-xs font-mono text-gold-400">
+        <span>&bull; Direct English B2B Support</span>
+        <span>&bull; US Business Hours Response</span>
+        <span>&bull; Guaranteed Machine File Integrity</span>
+      </div>
+    </div>
+  </section>
+
+  {/* FAQs */}
+  <FaqAccordion
+    faqs={page.faqs || []}
+    title="Commercial Digitizing &amp; Patches FAQ"
+    subtitle="Direct answers to technical, turnaround, and ordering questions from embroidery shops."
+    tag="Frequently Asked Questions"
+  />
+
+  {/* Final Call to Action */}
+  <section class="py-16 sm:py-20 bg-gradient-to-t from-charcoal-950 via-charcoal-900 to-charcoal-900 border-t border-charcoal-800 text-center">
+    <div class="max-w-4xl mx-auto px-4 sm:px-6">
+      <span class="section-tag">Ready to Eliminate Shop Floor Downtime?</span>
+      <h2 class="text-3xl sm:text-4xl font-display font-bold text-ivory-100 tracking-tight mt-2">
+        Get Machine-Ready Files on Your Multi-Head Tomorrow
+      </h2>
+      <p class="mt-4 text-sm sm:text-base text-meridian-muted max-w-2xl mx-auto leading-relaxed">
+        Upload your artwork today. Our master digitizers review your design, calculate exact stitch counts, and return a comprehensive quote within 1–2 hours.
+      </p>
+      <div class="mt-8 flex flex-col sm:flex-row items-center justify-center gap-4">
+        <a href="/get-a-quote/" class="btn-primary text-xs py-4 px-8 font-bold w-full sm:w-auto">
+          Request a Production Quote
+        </a>
+        <a href="mailto:quotes@meridianstitchworks.com" class="btn-secondary text-xs py-4 px-8 font-semibold w-full sm:w-auto">
+          Email Artwork Directly
+        </a>
+      </div>
+      <p class="mt-4 text-xs text-meridian-muted font-mono">
+        Accepting AI, EPS, PDF, SVG, PNG, JPG, and DST files &bull; Free stitch estimates
+      </p>
+    </div>
+  </section>
+</BaseLayout>

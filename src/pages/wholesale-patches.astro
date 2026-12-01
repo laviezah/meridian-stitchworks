@@ -1,0 +1,141 @@
+---
+import ServiceLayout from '../layouts/ServiceLayout.astro';
+import SpecTable from '../components/SpecTable.astro';
+import FaqAccordion from '../components/FaqAccordion.astro';
+import { PAGES_CONFIG } from '../lib/site-data';
+
+const page = PAGES_CONFIG.wholesalePatches;
+
+const wholesaleTiers = {
+  title: 'Wholesale Volume Pricing Tiers & Production Schedules',
+  subtitle: 'Aggressive volume discounting engineered for commercial distributors and apparel brands.',
+  headers: ['Quantity Tier', 'Embroidered Discount Level', 'Woven Discount Level', 'PVC Rubber Discount Level', 'Production SLA'],
+  rows: [
+    ['100 – 249 units', 'Base Wholesale Tier', 'Base Wholesale Tier', 'Base Wholesale Tier (Molded)', '10–12 business days'],
+    ['250 – 499 units', '15% Volume Discount', '18% Volume Discount', '15% Volume Discount', '11–13 business days'],
+    ['500 – 999 units', '28% Volume Discount', '30% Volume Discount', '25% Volume Discount', '12–14 business days'],
+    ['1,000 – 2,499 units', '40% Volume Discount', '42% Volume Discount', '38% Volume Discount', '14–16 business days'],
+    ['2,500 – 5,000+ units', 'Custom Contract Tier', 'Custom Contract Tier', 'Custom Contract Tier', 'Custom freight schedule'],
+  ],
+};
+---
+
+<ServiceLayout
+  title={page.title}
+  description={page.metaDescription}
+  serviceName={page.name}
+  h1={page.h1}
+  lead="Scale your custom emblem production with Meridian Stitchworks. We partner with promotional product distributors, apparel brands, uniform manufacturers, and embroidery shops, providing contract wholesale pricing, blind drop-shipping, and permanent mold archiving."
+  pillar="patches"
+  breadcrumbs={[
+    { name: 'Services', url: '/custom-patches/' },
+    { name: page.name, url: page.url },
+  ]}
+  turnaround="Volume Tiered • Contract SLAs Available"
+  supportedFormats={[
+    'Bulk Embroidered Patches (50–5000+ pcs)',
+    'Bulk Woven Patches & Labels (100–10000+ pcs)',
+    'Bulk 3D Molded PVC Patches (100–5000+ pcs)',
+    'Bulk Varsity Chenille Patches (50–2500+ pcs)',
+  ]}
+  features={[
+    'Aggressive wholesale volume discounts scaling from 100 to 5,000+ pcs',
+    'Confidential white-label blind drop-shipping to your end clients',
+    'Free digital pre-production photo proof on all bulk runs',
+    'Permanent archive of punch files & PVC molds for zero-fee reorders',
+  ]}
+  relatedServices={[
+    {
+      title: 'Embroidered Patches',
+      href: '/embroidered-patches/',
+      description: 'The standard choice for large uniform and corporate emblem programs.',
+    },
+    {
+      title: 'Woven Patches',
+      href: '/woven-patches/',
+      description: 'The ideal high-volume choice for retail hem tags and sleeve labels.',
+    },
+    {
+      title: 'PVC Patches',
+      href: '/pvc-patches/',
+      description: 'Weatherproof tactical rubber emblems for outdoor brands.',
+    },
+  ]}
+>
+  {/* The B2B Wholesale Partnership */}
+  <section class="space-y-4">
+    <span class="section-tag">B2B Trade Accounts</span>
+    <h2 class="text-2xl sm:text-3xl font-display font-bold text-ivory-100 tracking-tight">
+      A Reliable Contract Production Partner for Your Shop
+    </h2>
+    <p class="text-sm sm:text-base text-meridian-muted leading-relaxed">
+      For commercial embroidery shops, screen printers, and promotional product distributors, turning away large patch orders because of shop floor capacity is lost revenue. At the same time, dealing with unpredictable overseas manufacturers risks missed customer delivery dates, unexpected customs charges, and inconsistent quality.
+    </p>
+    <p class="text-sm sm:text-base text-meridian-muted leading-relaxed">
+      Meridian Stitchworks acts as your dedicated back-end production powerhouse. We operate under strict B2B service-level agreements: you receive clear trade pricing, consistent transit tracking, and professional digital pre-production proofs for every bulk order. Your clients remain 100% yours—we never solicit your customers and provide complete blind drop-shipping.
+    </p>
+  </section>
+
+  {/* Wholesale Advantages Grid */}
+  <section class="space-y-4 pt-4">
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+      <div class="card-surface p-6 border-charcoal-800">
+        <h3 class="text-base font-display font-bold text-ivory-100 mb-2 flex items-center gap-2">
+          <span class="text-gold-400 font-mono text-sm">01.</span> Blind White-Label Shipping
+        </h3>
+        <p class="text-xs text-meridian-muted leading-relaxed">
+          We ship orders directly to your end client in neutral packaging with your company name, logo, and return address on the shipping label and packing slip.
+        </p>
+      </div>
+
+      <div class="card-surface p-6 border-charcoal-800">
+        <h3 class="text-base font-display font-bold text-ivory-100 mb-2 flex items-center gap-2">
+          <span class="text-gold-400 font-mono text-sm">02.</span> Permanent Mold Archiving
+        </h3>
+        <p class="text-xs text-meridian-muted leading-relaxed">
+          When your client reorders an annual event patch or company emblem, all digital punch files and physical PVC steel molds are retrieved instantly—with zero setup charges.
+        </p>
+      </div>
+
+      <div class="card-surface p-6 border-charcoal-800">
+        <h3 class="text-base font-display font-bold text-ivory-100 mb-2 flex items-center gap-2">
+          <span class="text-gold-400 font-mono text-sm">03.</span> Pre-Production Quality Sign-Off
+        </h3>
+        <p class="text-xs text-meridian-muted leading-relaxed">
+          Before we sew or mold 1,000 units, we produce an actual physical pre-production sample and email you high-resolution macro photography for written customer approval.
+        </p>
+      </div>
+
+      <div class="card-surface p-6 border-charcoal-800">
+        <h3 class="text-base font-display font-bold text-ivory-100 mb-2 flex items-center gap-2">
+          <span class="text-gold-400 font-mono text-sm">04.</span> Net Terms &amp; Dedicated Rep
+        </h3>
+        <p class="text-xs text-meridian-muted leading-relaxed">
+          Established trade accounts with recurring monthly order volume can qualify for 30-day net payment terms and a dedicated project manager during US business hours.
+        </p>
+      </div>
+    </div>
+  </section>
+
+  {/* Specification Table */}
+  <section id="specifications" class="space-y-4 pt-4">
+    <SpecTable
+      title={wholesaleTiers.title}
+      subtitle={wholesaleTiers.subtitle}
+      tag="Volume Tiers"
+      headers={wholesaleTiers.headers}
+      rows={wholesaleTiers.rows}
+      caption="Volume discounts apply per design. For multiple variants or split backing orders, contact our quote desk for custom pricing."
+    />
+  </section>
+
+  {/* Wholesale FAQs */}
+  <section class="pt-6">
+    <FaqAccordion
+      faqs={page.faqs || []}
+      title="Wholesale Patches FAQ"
+      subtitle="Frequently asked questions about contract accounts, blind drop-shipping, and reorders."
+      tag="Wholesale FAQ"
+    />
+  </section>
+</ServiceLayout>

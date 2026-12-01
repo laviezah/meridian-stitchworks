@@ -1,0 +1,142 @@
+---
+import ServiceLayout from '../layouts/ServiceLayout.astro';
+import SpecTable from '../components/SpecTable.astro';
+import FaqAccordion from '../components/FaqAccordion.astro';
+import { PAGES_CONFIG } from '../lib/site-data';
+
+const page = PAGES_CONFIG.embroideredPatches;
+
+const coverageSpecs = {
+  title: 'Embroidery Coverage & Border Specifications',
+  subtitle: 'Understanding thread density percentages and perimeter edge constructions.',
+  headers: ['Coverage Level / Border', 'Visual Presentation', 'Weight & Hand Feel', 'Cost Factor'],
+  rows: [
+    ['50% Embroidery Coverage', 'Embroidered graphics over exposed twill background fabric', 'Lightweight, flexible, excellent for simple text logos', 'Most economical base tier'],
+    ['75% Embroidery Coverage', 'Dominant thread surface with small twill background areas', 'Medium weight, classic corporate uniform look', 'Mid-tier pricing'],
+    ['100% Embroidery Coverage', 'Complete thread coverage; zero exposed background twill', 'Heavy, rigid, premium retail badge feel', 'Standard for detailed crests'],
+    ['Merrowed Border (Overlock)', '1/8 inch rolled thread overlock edge on regular shapes', 'Traditional thick, protective border edge', 'Standard at no extra charge'],
+    ['Laser-Cut / Heat-Cut Border', 'Clean sealed perimeter following exact custom die-cut shapes', 'Flat, modern, flush silhouette edge', 'Required for complex shapes'],
+  ],
+};
+---
+
+<ServiceLayout
+  title={page.title}
+  description={page.metaDescription}
+  serviceName={page.name}
+  h1={page.h1}
+  lead="Custom embroidered patches deliver the rich tactile texture and timeless prestige of traditional thread craftsmanship. Manufactured with 100% colorfast polyester threads, heavy twill substrates, and authentic merrowed or laser-cut borders."
+  pillar="patches"
+  breadcrumbs={[
+    { name: 'Services', url: '/custom-patches/' },
+    { name: page.name, url: page.url },
+  ]}
+  turnaround="10–14 Business Days • Pre-Production Proof Included"
+  supportedFormats={[
+    '50%, 75%, or 100% Thread Coverage',
+    'Merrowed Rolled Edge or Laser Cut',
+    'Iron-On Heat Seal Backing',
+    'Hook & Loop (Velcro) Backing',
+    'Traditional Sew-On Backing',
+  ]}
+  features={[
+    'Heavy twill backing with zero thread fraying',
+    'Bleach-resistant, commercial laundry-grade poly thread',
+    'Up to 9 thread colors included at no extra charge',
+    'Digital pre-production sample photo proof before full run',
+  ]}
+  relatedServices={[
+    {
+      title: 'Woven Patches',
+      href: '/woven-patches/',
+      description: 'Choose woven when your artwork has micro-text smaller than 4mm.',
+    },
+    {
+      title: 'PVC Patches',
+      href: '/pvc-patches/',
+      description: 'Molded waterproof rubber emblems for outdoor and tactical duty.',
+    },
+    {
+      title: 'Wholesale Patches',
+      href: '/wholesale-patches/',
+      description: 'Volume discount pricing for recurring trade accounts and uniform orders.',
+    },
+  ]}
+>
+  {/* The Classic Embroidered Emblem */}
+  <section class="space-y-4">
+    <span class="section-tag">Timeless Craftsmanship</span>
+    <h2 class="text-2xl sm:text-3xl font-display font-bold text-ivory-100 tracking-tight">
+      The Industry Benchmark for Uniforms, Hats &amp; Outerwear
+    </h2>
+    <p class="text-sm sm:text-base text-meridian-muted leading-relaxed">
+      Custom embroidered patches remain the gold standard for police, fire, EMS, corporate workwear, military units, and motorcycle clubs. The three-dimensional raised thread texture gives your brand an unmistakable look of authority and permanence that flat printing or direct garment transfers cannot match.
+    </p>
+    <p class="text-sm sm:text-base text-meridian-muted leading-relaxed">
+      Our embroidered patches are manufactured using premium heavy polyester twill substrates and high-tensile polyester embroidery threads that resist fading, UV exposure, chlorine bleach, and industrial laundering. Every order includes a high-resolution pre-production digital photo proof of the actual physical stitched sample for your sign-off before mass production begins.
+    </p>
+  </section>
+
+  {/* Technical Details Grid */}
+  <section class="space-y-4 pt-4">
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+      <div class="card-surface p-6 border-charcoal-800">
+        <h3 class="text-base font-display font-bold text-ivory-100 mb-2 flex items-center gap-2">
+          <span class="text-gold-400 font-mono text-sm">01.</span> Authentic Merrowed Borders
+        </h3>
+        <p class="text-xs text-meridian-muted leading-relaxed">
+          For traditional geometric shapes (circles, shields, rectangles, ovals), our heavy merrowing machines roll a 1/8-inch continuous thread border around the edge to prevent fraying and provide a classic uniform finish.
+        </p>
+      </div>
+
+      <div class="card-surface p-6 border-charcoal-800">
+        <h3 class="text-base font-display font-bold text-ivory-100 mb-2 flex items-center gap-2">
+          <span class="text-gold-400 font-mono text-sm">02.</span> Ultrasonic Laser-Cut Shapes
+        </h3>
+        <p class="text-xs text-meridian-muted leading-relaxed">
+          For intricate custom die-cut shapes with sharp corners and cut-outs, computer-guided lasers cut the perimeter with precision, heat-sealing the synthetic twill edge to eliminate any possibility of thread unravelling.
+        </p>
+      </div>
+
+      <div class="card-surface p-6 border-charcoal-800">
+        <h3 class="text-base font-display font-bold text-ivory-100 mb-2 flex items-center gap-2">
+          <span class="text-gold-400 font-mono text-sm">03.</span> 4 Commercial Backing Systems
+        </h3>
+        <p class="text-xs text-meridian-muted leading-relaxed">
+          Select from industrial heat-seal backing (commercial iron-on), authentic Hook & Loop (Velcro with matching soft loop swatch), traditional sew-on backing, or peel-and-stick adhesive for temporary events.
+        </p>
+      </div>
+
+      <div class="card-surface p-6 border-charcoal-800">
+        <h3 class="text-base font-display font-bold text-ivory-100 mb-2 flex items-center gap-2">
+          <span class="text-gold-400 font-mono text-sm">04.</span> Metallic &amp; Specialty Threads
+        </h3>
+        <p class="text-xs text-meridian-muted leading-relaxed">
+          Enhance your emblems with genuine metallic gold or silver threads, glow-in-the-dark threading, or neon high-visibility accents to elevate your brand prestige.
+        </p>
+      </div>
+    </div>
+  </section>
+
+  {/* Specification Table */}
+  <section id="specifications" class="space-y-4 pt-4">
+    <SpecTable
+      title={coverageSpecs.title}
+      subtitle={coverageSpecs.subtitle}
+      tag="Emblem Anatomy"
+      headers={coverageSpecs.headers}
+      rows={coverageSpecs.rows}
+      caption="Our design team will advise whether 75% or 100% coverage best achieves your visual and budgetary goals."
+    />
+  </section>
+
+  {/* Embroidered Patch FAQs */}
+  <section class="pt-6">
+    <FaqAccordion
+      faqs={page.faqs || []}
+      title="Embroidered Patches FAQ"
+      subtitle="Frequently asked questions about patch sizing, thread colors, and border styles."
+      tag="Embroidered Patch FAQ"
+    />
+  </section>
+</ServiceLayout>

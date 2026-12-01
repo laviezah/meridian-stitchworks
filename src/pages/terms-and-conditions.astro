@@ -1,0 +1,107 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { PAGES_CONFIG } from '../lib/site-data';
+import { getCanonicalUrl } from '../lib/seo';
+
+const page = PAGES_CONFIG.termsAndConditions;
+
+const pageTitle = page.title;
+const pageDescription = page.metaDescription;
+
+const termsSchema = {
+  '@context': 'https://schema.org',
+  '@type': 'WebPage',
+  name: page.h1,
+  description: pageDescription,
+  url: 'https://meridianstitchworks.com/terms-and-conditions/',
+  publisher: {
+    '@id': 'https://meridianstitchworks.com/#organization',
+  },
+};
+---
+
+<BaseLayout
+  title={pageTitle}
+  description={pageDescription}
+  canonicalUrl={getCanonicalUrl(page.url)}
+  schema={termsSchema}
+>
+  <section class="border-b border-charcoal-700/60 bg-gradient-to-b from-charcoal-950 via-charcoal-900 to-charcoal-950 pt-10 pb-12 sm:pb-16 text-center">
+    <div class="max-w-4xl mx-auto px-4 sm:px-6">
+      <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-gold-500/10 border border-gold-500/25 text-gold-300 text-xs font-mono font-medium tracking-wide uppercase mb-4">
+        Commercial B2B Agreement
+      </div>
+      <h1 class="text-3xl sm:text-4xl md:text-5xl font-display font-extrabold text-ivory-100 tracking-tight">
+        {page.h1}
+      </h1>
+      <p class="mt-3 text-sm text-meridian-muted font-mono">
+        Last Updated: December 2026 &bull; Meridian Stitchworks
+      </p>
+      <div class="mt-4 inline-flex items-center gap-2 px-3 py-1 rounded bg-charcoal-800/80 border border-charcoal-700 text-xs text-ivory-200">
+        <span class="text-gold-400 font-mono font-bold">Standard:</span>
+        <span>Industrial Craft Accountability &amp; Transparent Commercial Policies</span>
+      </div>
+    </div>
+  </section>
+
+  <section class="py-14 sm:py-16 bg-charcoal-950">
+    <div class="max-w-3xl mx-auto px-4 sm:px-6 space-y-10 text-sm text-meridian-muted leading-relaxed">
+      <div class="card-surface p-6 sm:p-8 border-charcoal-800 space-y-4">
+        <h2 class="text-lg font-display font-bold text-ivory-100">
+          1. Commercial Digitizing Services &amp; Free Edits
+        </h2>
+        <p>
+          Meridian Stitchworks provides digital stitch files (.DST, .PES, .EXP, etc.) and sew-out run sheets. We stand behind our files with free minor adjustments:
+        </p>
+        <ul class="list-disc pl-5 space-y-2 text-ivory-300">
+          <li><strong>Free Minor Revisions:</strong> Size modifications up to ±15%, stitch density tweaks, pull compensation adjustments, and format re-exports are provided free of charge within 30 days of initial delivery.</li>
+          <li><strong>Major Design Alterations:</strong> Adding new graphic elements, major size changes exceeding 25%, or complete design re-digitizing will be quoted at a discounted revision rate.</li>
+        </ul>
+      </div>
+
+      <div class="card-surface p-6 sm:p-8 border-charcoal-800 space-y-4">
+        <h2 class="text-lg font-display font-bold text-ivory-100">
+          2. Mandatory Test Sew-Out Obligation
+        </h2>
+        <p>
+          While every digitizing file is calibrated to your stated garment substrate and machine model, variables such as specific machine tensions, needle wear, bobbin tension, thread weight, and backing stabilizer type vary across individual embroidery shops.
+        </p>
+        <p class="text-ivory-300 font-medium">
+          The client decorator agrees to ALWAYS run a complete test sew-out on scrap fabric identical to the target garment before running production on final customer apparel. Meridian Stitchworks is not responsible for damaged finished goods or garments ruined by sewing without a preliminary test run.
+        </p>
+      </div>
+
+      <div class="card-surface p-6 sm:p-8 border-charcoal-800 space-y-4">
+        <h2 class="text-lg font-display font-bold text-ivory-100">
+          3. Custom Patch Production &amp; Digital Proof Sign-Off
+        </h2>
+        <p>
+          For custom manufactured patches (embroidered, woven, chenille, or PVC rubber):
+        </p>
+        <ul class="list-disc pl-5 space-y-2 text-ivory-300">
+          <li><strong>Pre-Production Digital Proof:</strong> Mass production will only commence after the client approves the pre-production digital photo proof in writing via email or portal.</li>
+          <li><strong>Custom Molds &amp; Dies:</strong> Once a PVC injection mold or custom laser die has been manufactured following your proof approval, mold fees are non-refundable.</li>
+          <li><strong>Defects &amp; Claims:</strong> Any physical manufacturing defects must be reported within 10 business days of package delivery.</li>
+        </ul>
+      </div>
+
+      <div class="card-surface p-6 sm:p-8 border-charcoal-800 space-y-4">
+        <h2 class="text-lg font-display font-bold text-ivory-100">
+          4. Intellectual Property Representation
+        </h2>
+        <p>
+          By submitting artwork, logos, or trademarks to Meridian Stitchworks, you warrant that you are the copyright holder or an authorized licensee of the submitted property. You agree to indemnify and hold harmless Meridian Stitchworks from any third-party copyright or trademark infringement claims arising from production of your submitted artwork.
+        </p>
+      </div>
+
+      <div class="card-surface p-6 sm:p-8 border-charcoal-800 space-y-4">
+        <h2 class="text-lg font-display font-bold text-ivory-100">
+          5. Fulfillment Model &amp; Production Locations
+        </h2>
+        <p>
+          In accordance with our <a href="/fulfillment-policy/" class="text-gold-400 hover:underline">Fulfillment Policy</a>, digitizing and vector conversion services are produced in-house across our specialized digitizing studios, while physical custom patches and apparel production are manufactured through verified specialty production partners with door-to-door insured air courier delivery across the United States.
+        </p>
+      </div>
+    </div>
+  </section>
+</BaseLayout>

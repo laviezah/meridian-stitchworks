@@ -1,0 +1,163 @@
+---
+const digitizingLinks = [
+  { name: 'Embroidery Digitizing Hub', href: '/embroidery-digitizing/' },
+  { name: 'Cap & Hat Digitizing', href: '/cap-digitizing/' },
+  { name: '3D Puff Digitizing', href: '/3d-puff-digitizing/' },
+  { name: 'Left Chest Digitizing', href: '/left-chest-digitizing/' },
+  { name: 'Jacket Back Digitizing', href: '/jacket-back-digitizing/' },
+  { name: 'Appliqué Digitizing', href: '/applique-digitizing/' },
+  { name: 'Chenille Digitizing', href: '/chenille-digitizing/' },
+  { name: 'Patch Digitizing', href: '/patch-digitizing/' },
+  { name: 'File Conversion & Editing', href: '/file-conversion-editing/' },
+];
+
+const patchLinks = [
+  { name: 'Custom Patches Hub', href: '/custom-patches/' },
+  { name: 'Custom Embroidered Patches', href: '/embroidered-patches/' },
+  { name: 'Custom Woven Patches', href: '/woven-patches/' },
+  { name: 'Chenille Patches', href: '/chenille-patches/' },
+  { name: 'PVC Rubber Patches', href: '/pvc-patches/' },
+  { name: 'Wholesale & Bulk Patches', href: '/wholesale-patches/' },
+  { name: 'Vector Art Services', href: '/vector-art-services/' },
+];
+
+const resourceLinks = [
+  { name: 'Get a B2B Quote', href: '/get-a-quote/' },
+  { name: 'How It Works', href: '/how-it-works/' },
+  { name: 'Pricing & Turnaround', href: '/pricing/' },
+  { name: 'Portfolio & Gallery', href: '/portfolio/' },
+  { name: 'Resources & Guides', href: '/resources/' },
+  { name: 'About Meridian Stitchworks', href: '/about/' },
+  { name: 'Contact & Support', href: '/contact/' },
+  { name: 'Privacy Policy', href: '/privacy-policy/' },
+  { name: 'Terms of Service', href: '/terms-and-conditions/' },
+  { name: 'Fulfillment Policy', href: '/fulfillment-policy/' },
+];
+---
+
+<footer class="w-full bg-charcoal-950 border-t border-charcoal-800 text-ivory-300 pt-16 pb-12" aria-labelledby="footer-heading">
+  <h2 id="footer-heading" class="sr-only">Footer</h2>
+
+  <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+    {/* Main 4-Column Grid */}
+    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-10 pb-12 border-b border-charcoal-800">
+      {/* Col 1: Brand & Positioning (2 cols wide on desktop) */}
+      <div class="lg:col-span-2 space-y-4">
+        <a href="/" class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-lg bg-charcoal-900 border border-charcoal-700 p-1 flex items-center justify-center flex-shrink-0">
+            <img src="/favicon.svg" alt="" class="w-8 h-8" width="32" height="32" />
+          </div>
+          <div>
+            <span class="block font-display font-black text-lg tracking-wider text-ivory-100 uppercase">
+              MERIDIAN <span class="text-gold-400 font-normal">STITCHWORKS</span>
+            </span>
+            <span class="block text-[9px] font-mono tracking-widest text-meridian-muted uppercase">
+              PRECISION IN EVERY STITCH &bull; QUALITY IN EVERY PATCH
+            </span>
+          </div>
+        </a>
+
+        <p class="text-xs sm:text-sm text-meridian-muted leading-relaxed max-w-sm">
+          Your complete embroidery digitizing, custom patch production, and vector artwork partner. Dedicated to US embroidery shops, screen printers, uniform suppliers, and apparel brands.
+        </p>
+
+        {/* American Craft Ethos & Trade Pride */}
+        <div class="p-3.5 rounded-md bg-charcoal-900 border border-gold-500/20 text-[11px] text-ivory-200">
+          <div class="flex items-center gap-2 mb-1">
+            <span class="text-gold-400 font-semibold font-mono uppercase tracking-wider text-[10px]">
+              ★ Built for American Workwear, Pride &amp; Industry
+            </span>
+          </div>
+          <p class="text-meridian-muted leading-relaxed">
+            Honoring trade craftsmanship and heavy-duty shop standards. Engineered for clean sew-outs on union workwear, Carhartt jackets, performance fleeces, and commercial uniforms.
+          </p>
+        </div>
+
+        {/* Honest Hybrid Fulfillment Disclosure (per AGENTS.md rules 8 & 9) */}
+        <div class="p-3.5 rounded-md bg-charcoal-900/90 border border-charcoal-800 text-[11px] text-meridian-muted leading-relaxed">
+          <span class="text-gold-400 font-semibold block mb-1">Production &amp; Fulfillment Transparency:</span>
+          Operations follow a planned hybrid Pakistan–US model, pairing master artisan digital digitizing and vector studio expertise with domestic US customer service and vetted specialized manufacturing partners for physical patches.
+        </div>
+
+        <div class="pt-2 text-xs font-mono text-ivory-200 space-y-1">
+          <p>Direct Quotes: <a href="mailto:quotes@meridianstitchworks.com" class="text-gold-400 hover:underline">quotes@meridianstitchworks.com</a></p>
+          <p class="text-meridian-muted">Hours: Mon–Fri: 8:00 AM – 7:00 PM EST</p>
+        </div>
+      </div>
+
+      {/* Col 2: Digitizing Services */}
+      <div>
+        <p class="text-xs font-mono uppercase tracking-wider text-gold-400 font-semibold mb-4">
+          Embroidery Digitizing
+        </p>
+        <ul class="space-y-2 text-xs list-none p-0 m-0">
+          {digitizingLinks.map((item) => (
+            <li>
+              <a href={item.href} class="hover:text-gold-300 transition-colors">
+                {item.name}
+              </a>
+            </li>
+          ))}
+        </ul>
+      </div>
+
+      {/* Col 3: Custom Patches */}
+      <div>
+        <p class="text-xs font-mono uppercase tracking-wider text-gold-400 font-semibold mb-4">
+          Custom Patches &amp; Art
+        </p>
+        <ul class="space-y-2 text-xs list-none p-0 m-0">
+          {patchLinks.map((item) => (
+            <li>
+              <a href={item.href} class="hover:text-gold-300 transition-colors">
+                {item.name}
+              </a>
+            </li>
+          ))}
+        </ul>
+      </div>
+
+      {/* Col 4: Resources & Legal */}
+      <div>
+        <p class="text-xs font-mono uppercase tracking-wider text-gold-400 font-semibold mb-4">
+          Company &amp; Resources
+        </p>
+        <ul class="space-y-2 text-xs list-none p-0 m-0">
+          {resourceLinks.map((item) => (
+            <li>
+              <a href={item.href} class="hover:text-gold-300 transition-colors">
+                {item.name}
+              </a>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </div>
+
+    {/* Machine Formats Banner */}
+    <div class="py-6 border-b border-charcoal-800/80 flex flex-wrap items-center justify-between gap-4 text-xs text-meridian-muted">
+      <div class="flex items-center gap-2">
+        <span class="text-gold-400 font-semibold uppercase font-mono text-[11px]">Supported Machine Formats:</span>
+        <span class="text-ivory-200 font-mono">Tajima (.DST) &bull; Brother (.PES) &bull; Melco (.EXP) &bull; Wilcom (.EMB) &bull; Janome (.JEF) &bull; Husqvarna (.VP3/.VIP)</span>
+      </div>
+      <div>
+        <span class="text-gold-400 font-semibold uppercase font-mono text-[11px]">Artwork Inputs:</span>
+        <span class="text-ivory-200 font-mono ml-2">AI &bull; EPS &bull; PDF &bull; SVG &bull; PNG &bull; JPG</span>
+      </div>
+    </div>
+
+    {/* Bottom Copyright Row */}
+    <div class="pt-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-meridian-muted">
+      <p>
+        &copy; {new Date().getFullYear()} Meridian Stitchworks. All rights reserved. Precision in Every Stitch. Quality in Every Patch.
+      </p>
+      <div class="flex items-center gap-4 text-[11px]">
+        <a href="/privacy-policy/" class="hover:text-gold-400 transition-colors">Privacy Policy</a>
+        <span>&bull;</span>
+        <a href="/terms-and-conditions/" class="hover:text-gold-400 transition-colors">Terms of Service</a>
+        <span>&bull;</span>
+        <a href="/fulfillment-policy/" class="hover:text-gold-400 transition-colors">Fulfillment Policy</a>
+      </div>
+    </div>
+  </div>
+</footer>

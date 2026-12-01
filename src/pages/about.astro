@@ -1,0 +1,202 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import TrustBadges from '../components/TrustBadges.astro';
+import FaqAccordion from '../components/FaqAccordion.astro';
+import { PAGES_CONFIG } from '../lib/site-data';
+import { getCanonicalUrl } from '../lib/seo';
+
+const page = PAGES_CONFIG.about;
+
+const aboutSchema = {
+  '@context': 'https://schema.org',
+  '@type': 'AboutPage',
+  name: page.h1,
+  description: page.metaDescription,
+  url: 'https://meridianstitchworks.com/about/',
+  mainEntity: {
+    '@id': 'https://meridianstitchworks.com/#organization',
+  },
+};
+
+const craftStandards = [
+  {
+    title: 'Precision Machine Engineering',
+    description: 'We treat digitizing as an industrial mechanical discipline. Every path, underlay, and density value is calculated for needle velocity and fabric physics.',
+    badge: 'Craft Discipline',
+  },
+  {
+    title: 'Absolute Operational Transparency',
+    description: 'We never fabricate domestic factory addresses. We openly communicate our hybrid Pakistan–US structure, combining master digital artistry with domestic US support.',
+    badge: 'Integrity First',
+  },
+  {
+    title: 'Zero Downtime Commitment',
+    description: 'Shop floor machine hours are expensive. Our files are engineered to eliminate thread breaks, birdnesting, and registration gaps on high-speed multi-heads.',
+    badge: 'Production Focus',
+  },
+  {
+    title: 'Long-Term B2B Partnerships',
+    description: 'We prioritize recurring trade relationships with commercial embroiderers, uniform suppliers, and apparel decorators over one-time retail transactions.',
+    badge: 'Trade Relationship',
+  },
+];
+---
+
+<BaseLayout
+  title={page.title}
+  description={page.metaDescription}
+  canonicalUrl={getCanonicalUrl(page.url)}
+  schema={aboutSchema}
+>
+  {/* About Page Hero */}
+  <section class="border-b border-charcoal-700/60 bg-gradient-to-b from-charcoal-950 to-charcoal-900 pt-10 pb-14 sm:pb-20 text-center">
+    <div class="max-w-4xl mx-auto px-4 sm:px-6">
+      <span class="section-tag">Brand Story &amp; Craft Philosophy</span>
+      <h1 class="text-3xl sm:text-4xl md:text-5xl font-display font-extrabold text-ivory-100 tracking-tight leading-tight">
+        {page.h1}
+      </h1>
+      <p class="mt-4 text-base sm:text-lg text-ivory-300 leading-relaxed max-w-3xl mx-auto">
+        Built by craftspeople for commercial decorators. We bridge artisan embroidery digitizing, physical emblem manufacturing, and reliable American B2B service.
+      </p>
+    </div>
+  </section>
+
+  {/* Trust Strip */}
+  <TrustBadges variant="compact" class="border-b border-charcoal-800" />
+
+  {/* Brand Mission & Story */}
+  <section class="py-16 sm:py-20 bg-charcoal-950 border-b border-charcoal-800">
+    <div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
+        <div class="lg:col-span-7 space-y-5">
+          <span class="section-tag">Our Founding Purpose</span>
+          <h2 class="text-2xl sm:text-3xl font-display font-bold text-ivory-100 tracking-tight">
+            Elevating Embroidery Digitizing Beyond Generic Software
+          </h2>
+          <p class="text-sm sm:text-base text-meridian-muted leading-relaxed">
+            In recent years, the embroidery industry has been flooded by cheap automated autotrace websites and unvetted overseas middlemen. Embroidery shop owners in the United States routinely find themselves wrestling with broken needles, puckered garments, and lost production hours due to files that were never tested on real commercial machinery.
+          </p>
+          <p class="text-sm sm:text-base text-meridian-muted leading-relaxed">
+            Meridian Stitchworks was founded to restore respect and rigorous engineering to the craft. We believe a digital embroidery file is not merely a piece of artwork—it is a set of precise CNC machine instructions that dictating needle penetrations, thread tension, and mechanical pull against flexible textiles.
+          </p>
+          <p class="text-sm sm:text-base text-meridian-muted leading-relaxed">
+            When you load a Meridian Stitchworks file onto your Tajima, Barudan, Brother, or Melco multi-head machine, you can press start with total confidence.
+          </p>
+        </div>
+
+        <div class="lg:col-span-5">
+          <div class="card-surface p-6 sm:p-8 border-gold-500/30 shadow-craft text-center">
+            <span class="text-xs font-mono uppercase tracking-wider text-gold-400 font-semibold mb-2 block">
+              The Brand Motto
+            </span>
+            <blockquote class="text-xl sm:text-2xl font-display font-bold text-ivory-100 tracking-tight my-4">
+              &ldquo;Precision in Every Stitch. Quality in Every Patch.&rdquo;
+            </blockquote>
+            <div class="pt-4 border-t border-charcoal-800 text-xs text-meridian-muted font-mono space-y-1">
+              <p>Tailored for Commercial Multi-Heads</p>
+              <p>12–24h Standard &bull; 2–4h Rush Delivery</p>
+              <p>Direct English B2B Quoting</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  {/* Honest Hybrid Model Transparency */}
+  <section class="py-16 sm:py-20 bg-charcoal-900 border-b border-charcoal-800">
+    <div class="max-w-4xl mx-auto px-4 sm:px-6">
+      <div class="text-center max-w-3xl mx-auto mb-12">
+        <span class="section-tag">Operational Integrity</span>
+        <h2 class="text-2xl sm:text-3xl font-display font-bold text-ivory-100 tracking-tight">
+          Our Transparent Hybrid Pakistan–US Fulfillment Model
+        </h2>
+        <p class="mt-4 text-sm sm:text-base text-meridian-muted leading-relaxed">
+          In an industry where many providers hide their operations behind fake addresses, we operate with complete, uncompromised transparency.
+        </p>
+      </div>
+
+      <div class="card-surface p-8 border-charcoal-800 space-y-6">
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+          <div class="border-b sm:border-b-0 sm:border-r border-charcoal-800 pb-6 sm:pb-0 sm:pr-6">
+            <h3 class="text-base font-display font-bold text-gold-400 mb-2">
+              Master Digital Digitizing Studio (Karachi)
+            </h3>
+            <p class="text-xs sm:text-sm text-meridian-muted leading-relaxed">
+              Our digital embroidery digitizing, file editing, and vector redraw operations are led by senior digitizers in our specialized Karachi studio. Pakistan has one of the world's most historic and technically advanced textile and embroidery ecosystems, producing master punchers with decades of experience on industrial equipment.
+            </p>
+          </div>
+
+          <div class="sm:pl-6">
+            <h3 class="text-base font-display font-bold text-gold-400 mb-2">
+              US Customer Support &amp; Vetted Partners
+            </h3>
+            <p class="text-xs sm:text-sm text-meridian-muted leading-relaxed">
+              Our B2B customer support, account management, and quote desk operate aligned directly with US Eastern Standard Time (EST). Physical custom patches are fulfilled through vetted specialized manufacturing partners, backed by strict pre-production digital photo sign-offs.
+            </p>
+          </div>
+        </div>
+
+        <div class="p-4 rounded bg-charcoal-950 border border-charcoal-800 text-xs text-meridian-muted text-center font-mono">
+          Result: World-class craftsmanship &bull; 24h turnaround &bull; Competitive B2B trade pricing &bull; Zero fabrication
+        </div>
+      </div>
+    </div>
+  </section>
+
+  {/* Craft Standards Grid */}
+  <section class="py-16 sm:py-20 bg-charcoal-950 border-b border-charcoal-800">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="text-center max-w-2xl mx-auto mb-12">
+        <span class="section-tag">Core Commitments</span>
+        <h2 class="text-2xl sm:text-3xl font-display font-bold text-ivory-100 tracking-tight">
+          Four Principles of Meridian Production
+        </h2>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+        {craftStandards.map((std) => (
+          <div class="card-surface p-6 sm:p-7 border-charcoal-800 hover:border-gold-500/40 transition-colors">
+            <span class="text-xs font-mono uppercase tracking-wider text-gold-400 font-semibold mb-2 block">
+              {std.badge}
+            </span>
+            <h3 class="text-lg font-display font-bold text-ivory-100 mb-2">
+              {std.title}
+            </h3>
+            <p class="text-xs sm:text-sm text-meridian-muted leading-relaxed">
+              {std.description}
+            </p>
+          </div>
+        ))}
+      </div>
+    </div>
+  </section>
+
+  {/* About FAQs */}
+  <FaqAccordion
+    faqs={page.faqs || []}
+    title="About Meridian Stitchworks FAQ"
+    subtitle="Common questions about our production capabilities, trade accounts, and operational standards."
+    tag="Company FAQ"
+  />
+
+  {/* CTA Banner */}
+  <section class="py-14 bg-gradient-to-t from-charcoal-950 via-charcoal-900 to-charcoal-900 border-t border-charcoal-800 text-center">
+    <div class="max-w-3xl mx-auto px-4 sm:px-6">
+      <h2 class="text-2xl sm:text-3xl font-display font-bold text-ivory-100 tracking-tight">
+        Partner with Meridian Stitchworks Today
+      </h2>
+      <p class="mt-3 text-sm text-meridian-muted">
+        Join hundreds of commercial decorators who rely on our digitizing files to keep their machines running smoothly.
+      </p>
+      <div class="mt-6 flex flex-wrap justify-center gap-4">
+        <a href="/get-a-quote/" class="btn-primary text-xs py-3.5 px-8 font-bold">
+          Request a Free Production Quote
+        </a>
+        <a href="/contact/" class="btn-secondary text-xs py-3.5 px-8 font-semibold">
+          Contact Our Team
+        </a>
+      </div>
+    </div>
+  </section>
+</BaseLayout>

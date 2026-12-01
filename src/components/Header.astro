@@ -1,0 +1,275 @@
+---
+import MobileNav from './MobileNav.astro';
+
+export interface Props {
+  activeUrl?: string;
+}
+
+const { activeUrl = '' } = Astro.props;
+
+const digitizingDropdown = [
+  { name: 'Embroidery Digitizing Hub', href: '/embroidery-digitizing/', desc: 'Complete machine-ready digitizing services' },
+  { name: 'Cap & Hat Digitizing', href: '/cap-digitizing/', desc: 'Center-out sequencing for structured & curved headwear' },
+  { name: '3D Puff Digitizing', href: '/3d-puff-digitizing/', desc: 'Raised foam lettering & bold dimensional shapes' },
+  { name: 'Left Chest Digitizing', href: '/left-chest-digitizing/', desc: 'Tuned for pique, performance knits & corporate apparel' },
+  { name: 'Jacket Back Digitizing', href: '/jacket-back-digitizing/', desc: 'Large format outerwear designs with zero puckering' },
+  { name: 'Appliqué Digitizing', href: '/applique-digitizing/', desc: 'Placement, tack-down & satin borders for tackle twill' },
+  { name: 'Chenille Digitizing', href: '/chenille-digitizing/', desc: 'Varsity loop and chain-stitch digitized pathing' },
+  { name: 'Patch Digitizing', href: '/patch-digitizing/', desc: 'Pre-production files optimized for patch borders' },
+  { name: 'File Conversion & Editing', href: '/file-conversion-editing/', desc: 'Cross-format conversions (DST, PES, EXP, EMB)' },
+];
+
+const patchDropdown = [
+  { name: 'Custom Patches Hub', href: '/custom-patches/', desc: 'Commercial physical patch manufacturing' },
+  { name: 'Embroidered Patches', href: '/embroidered-patches/', desc: 'Classic twill texture with merrowed borders' },
+  { name: 'Woven Patches', href: '/woven-patches/', desc: 'Ultra-high detail & micro-text on flat surface' },
+  { name: 'Chenille Patches', href: '/chenille-patches/', desc: 'Fluffy letterman jackets & collegiate athletic patches' },
+  { name: 'PVC Rubber Patches', href: '/pvc-patches/', desc: 'Molded waterproof rubber for tactical gear & outerwear' },
+  { name: 'Wholesale Patches', href: '/wholesale-patches/', desc: 'Bulk volume pricing for brands, clubs & distributors' },
+];
+---
+
+<header class="sticky top-0 z-40 w-full border-b border-charcoal-700/80 bg-charcoal-950/95 backdrop-blur-md">
+  {/* Top Utility Bar */}
+  <div class="border-b border-charcoal-800 bg-charcoal-900/80 text-[11px] py-1.5 text-meridian-muted">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex items-center justify-between">
+      <div class="flex items-center gap-3">
+        <span class="inline-flex items-center gap-1.5 text-gold-400 font-medium">
+          <span class="w-1.5 h-1.5 rounded-full bg-gold-400"></span>
+          B2B Trade Digitizing &amp; Patches
+        </span>
+        <span class="hidden md:inline text-charcoal-600">|</span>
+        <span class="hidden md:inline text-ivory-300">
+          Standard 24h Delivery • Tajima, Barudan &amp; Melco Machine Formats
+        </span>
+      </div>
+
+      <div class="flex items-center gap-3 sm:gap-4">
+        <span class="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded border border-gold-500/30 bg-gold-500/10 text-gold-300 text-[10px] font-mono tracking-wider uppercase font-semibold">
+          ★ American Heritage &amp; Industrial Craft Standards
+        </span>
+        <a href="mailto:quotes@meridianstitchworks.com" class="hover:text-gold-400 transition-colors flex items-center gap-1.5">
+          <svg class="w-3.5 h-3.5 text-gold-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
+          </svg>
+          <span class="font-mono">quotes@meridianstitchworks.com</span>
+        </a>
+      </div>
+    </div>
+  </div>
+
+  {/* Main Navigation Bar */}
+  <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+    <div class="flex items-center justify-between h-20">
+      {/* Brand Logo */}
+      <a href="/" class="flex items-center gap-3 group focus:outline-none focus-visible:ring-2 focus-visible:ring-gold-400 rounded">
+        <div class="w-10 h-10 rounded-lg bg-charcoal-850 border border-charcoal-700 p-1 flex items-center justify-center flex-shrink-0 group-hover:border-gold-500/50 transition-colors">
+          <img src="/favicon.svg" alt="Meridian Stitchworks Logo" class="w-8 h-8" width="32" height="32" />
+        </div>
+        <div>
+          <span class="block font-display font-black text-lg tracking-wider text-ivory-100 uppercase group-hover:text-gold-300 transition-colors">
+            MERIDIAN <span class="text-gold-400 font-normal">STITCHWORKS</span>
+          </span>
+          <span class="block text-[9px] font-mono tracking-widest text-meridian-muted uppercase">
+            DIGITIZING &bull; PATCHES &bull; VECTOR
+          </span>
+        </div>
+      </a>
+
+      {/* Desktop Navigation Links */}
+      <nav class="hidden lg:flex items-center gap-1 text-sm font-medium" aria-label="Main Navigation">
+        {/* Dropdown 1: Digitizing */}
+        <div class="relative group/nav" id="nav-digitizing-menu">
+          <button 
+            type="button" 
+            class="flex items-center gap-1.5 px-3 py-2 text-ivory-200 hover:text-gold-300 rounded hover:bg-charcoal-900 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-gold-400"
+            aria-expanded="false" 
+            aria-haspopup="true"
+          >
+            <span>Digitizing</span>
+            <svg class="w-4 h-4 text-gold-400 transition-transform group-hover/nav:rotate-180" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
+            </svg>
+          </button>
+
+          {/* Megamenu Panel */}
+          <div class="absolute left-0 top-full pt-2 w-[540px] opacity-0 translate-y-1 invisible group-hover/nav:opacity-100 group-hover/nav:translate-y-0 group-hover/nav:visible transition-all duration-200 ease-out z-50">
+            <div class="card-surface p-5 border border-charcoal-700 bg-charcoal-900 shadow-2xl rounded-lg grid grid-cols-2 gap-2">
+              <div class="col-span-2 pb-2 mb-1 border-b border-charcoal-800 flex items-center justify-between">
+                <span class="text-[11px] font-mono uppercase tracking-wider text-gold-400 font-bold">
+                  Embroidery Digitizing Services
+                </span>
+                <a href="/embroidery-digitizing/" class="text-[11px] text-ivory-300 hover:text-gold-300 underline font-mono">
+                  View Overview &rarr;
+                </a>
+              </div>
+              {digitizingDropdown.map((item) => (
+                <a 
+                  href={item.href} 
+                  class="p-2.5 rounded-md hover:bg-charcoal-800 transition-colors group/item block"
+                >
+                  <p class="text-xs font-semibold text-ivory-100 group-hover/item:text-gold-300 flex items-center justify-between">
+                    <span>{item.name}</span>
+                  </p>
+                  <p class="text-[11px] text-meridian-muted line-clamp-1 mt-0.5">
+                    {item.desc}
+                  </p>
+                </a>
+              ))}
+            </div>
+          </div>
+        </div>
+
+        {/* Dropdown 2: Custom Patches */}
+        <div class="relative group/nav" id="nav-patches-menu">
+          <button 
+            type="button" 
+            class="flex items-center gap-1.5 px-3 py-2 text-ivory-200 hover:text-gold-300 rounded hover:bg-charcoal-900 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-gold-400"
+            aria-expanded="false" 
+            aria-haspopup="true"
+          >
+            <span>Custom Patches</span>
+            <svg class="w-4 h-4 text-gold-400 transition-transform group-hover/nav:rotate-180" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
+            </svg>
+          </button>
+
+          {/* Megamenu Panel */}
+          <div class="absolute left-0 top-full pt-2 w-[480px] opacity-0 translate-y-1 invisible group-hover/nav:opacity-100 group-hover/nav:translate-y-0 group-hover/nav:visible transition-all duration-200 ease-out z-50">
+            <div class="card-surface p-5 border border-charcoal-700 bg-charcoal-900 shadow-2xl rounded-lg grid grid-cols-2 gap-2">
+              <div class="col-span-2 pb-2 mb-1 border-b border-charcoal-800 flex items-center justify-between">
+                <span class="text-[11px] font-mono uppercase tracking-wider text-gold-400 font-bold">
+                  Physical Custom Patches
+                </span>
+                <a href="/custom-patches/" class="text-[11px] text-ivory-300 hover:text-gold-300 underline font-mono">
+                  View Overview &rarr;
+                </a>
+              </div>
+              {patchDropdown.map((item) => (
+                <a 
+                  href={item.href} 
+                  class="p-2.5 rounded-md hover:bg-charcoal-800 transition-colors group/item block"
+                >
+                  <p class="text-xs font-semibold text-ivory-100 group-hover/item:text-gold-300">
+                    {item.name}
+                  </p>
+                  <p class="text-[11px] text-meridian-muted line-clamp-1 mt-0.5">
+                    {item.desc}
+                  </p>
+                </a>
+              ))}
+            </div>
+          </div>
+        </div>
+
+        {/* Direct Link: Vector Art */}
+        <a 
+          href="/vector-art-services/" 
+          class:list={[
+            'px-2.5 py-2 rounded text-xs xl:text-sm text-ivory-200 hover:text-gold-300 hover:bg-charcoal-900 transition-colors',
+            activeUrl === '/vector-art-services/' ? 'text-gold-400 font-semibold' : ''
+          ]}
+        >
+          Vector Art
+        </a>
+
+        {/* Direct Link: How It Works */}
+        <a 
+          href="/how-it-works/" 
+          class:list={[
+            'px-2.5 py-2 rounded text-xs xl:text-sm text-ivory-200 hover:text-gold-300 hover:bg-charcoal-900 transition-colors',
+            activeUrl === '/how-it-works/' ? 'text-gold-400 font-semibold' : ''
+          ]}
+        >
+          How It Works
+        </a>
+
+        {/* Direct Link: Pricing */}
+        <a 
+          href="/pricing/" 
+          class:list={[
+            'px-2.5 py-2 rounded text-xs xl:text-sm text-ivory-200 hover:text-gold-300 hover:bg-charcoal-900 transition-colors',
+            activeUrl === '/pricing/' ? 'text-gold-400 font-semibold' : ''
+          ]}
+        >
+          Pricing
+        </a>
+
+        {/* Direct Link: Portfolio */}
+        <a 
+          href="/portfolio/" 
+          class:list={[
+            'px-2.5 py-2 rounded text-xs xl:text-sm text-ivory-200 hover:text-gold-300 hover:bg-charcoal-900 transition-colors',
+            activeUrl === '/portfolio/' ? 'text-gold-400 font-semibold' : ''
+          ]}
+        >
+          Portfolio
+        </a>
+
+        {/* Direct Link: Resources */}
+        <a 
+          href="/resources/" 
+          class:list={[
+            'px-2.5 py-2 rounded text-xs xl:text-sm text-ivory-200 hover:text-gold-300 hover:bg-charcoal-900 transition-colors',
+            activeUrl === '/resources/' ? 'text-gold-400 font-semibold' : ''
+          ]}
+        >
+          Resources
+        </a>
+
+        {/* Direct Link: About */}
+        <a 
+          href="/about/" 
+          class:list={[
+            'px-2.5 py-2 rounded text-xs xl:text-sm text-ivory-200 hover:text-gold-300 hover:bg-charcoal-900 transition-colors',
+            activeUrl === '/about/' ? 'text-gold-400 font-semibold' : ''
+          ]}
+        >
+          About
+        </a>
+
+        {/* Direct Link: Contact */}
+        <a 
+          href="/contact/" 
+          class:list={[
+            'px-2.5 py-2 rounded text-xs xl:text-sm text-ivory-200 hover:text-gold-300 hover:bg-charcoal-900 transition-colors',
+            activeUrl === '/contact/' ? 'text-gold-400 font-semibold' : ''
+          ]}
+        >
+          Contact
+        </a>
+      </nav>
+
+      {/* Primary CTA & Mobile Button */}
+      <div class="flex items-center gap-3">
+        <a href="/get-a-quote/" class="btn-primary text-xs py-2.5 px-5 font-bold tracking-wider">
+          Get a Quote
+        </a>
+
+        {/* Mobile Hamburger Button */}
+        <button 
+          type="button" 
+          id="open-mobile-nav-btn" 
+          class="lg:hidden p-2 rounded-md text-ivory-200 hover:text-gold-400 hover:bg-charcoal-800 focus:outline-none focus:ring-2 focus:ring-gold-400"
+          aria-label="Open navigation menu"
+        >
+          <svg class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16" />
+          </svg>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  {/* Drawer Component */}
+  <MobileNav />
+</header>
+
+<script>
+  const openBtn = document.getElementById('open-mobile-nav-btn');
+  if (openBtn) {
+    openBtn.addEventListener('click', () => {
+      window.dispatchEvent(new CustomEvent('open-mobile-nav'));
+    });
+  }
+</script>

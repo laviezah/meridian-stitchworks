@@ -1,0 +1,194 @@
+---
+import ServiceLayout from '../layouts/ServiceLayout.astro';
+import SpecTable from '../components/SpecTable.astro';
+import FaqAccordion from '../components/FaqAccordion.astro';
+import { PAGES_CONFIG, PATCH_COMPARISON_SPECS } from '../lib/site-data';
+
+const page = PAGES_CONFIG.customPatches;
+
+const patchStyles = [
+  {
+    title: 'Custom Embroidered Patches',
+    href: '/embroidered-patches/',
+    description: 'The timeless classic. Rich dimensional thread texture on durable twill backing with traditional merrowed borders.',
+    badge: 'Most Popular',
+    moq: 'MOQ: 50 pcs',
+  },
+  {
+    title: 'Custom Woven Patches',
+    href: '/woven-patches/',
+    description: 'Ultra-high-definition jacquard weave capable of rendering fine lettering down to 1.5mm, gradients, and sharp line work.',
+    badge: 'High Detail',
+    moq: 'MOQ: 50 pcs',
+  },
+  {
+    title: 'Custom Chenille Patches',
+    href: '/chenille-patches/',
+    description: 'Vintage collegiate varsity look featuring plush looped moss yarn on thick wool felt for letterman jackets and streetwear.',
+    badge: 'Collegiate & Mascot',
+    moq: 'MOQ: 50 pcs',
+  },
+  {
+    title: '3D PVC Rubber Patches',
+    href: '/pvc-patches/',
+    description: 'Rugged, waterproof, flexible molded PVC rubber emblems engineered for tactical gear, outdoor outerwear, and work uniforms.',
+    badge: 'Tactical & Weatherproof',
+    moq: 'MOQ: 100 pcs',
+  },
+  {
+    title: 'Wholesale & Contract Patches',
+    href: '/wholesale-patches/',
+    description: 'Volume discount tiers for apparel decorators, distributors, and uniform suppliers with blind shipping and mold archiving.',
+    badge: 'B2B Volume',
+    moq: 'Volume Tiers',
+  },
+];
+
+const backingSpecs = {
+  title: 'Custom Patch Attachment & Backing Options',
+  subtitle: 'Engineered for durability across various garment and accessory applications.',
+  headers: ['Backing Option', 'Application Method', 'Durability & Washability', 'Best Suited For'],
+  rows: [
+    ['Commercial Heat-Seal (Iron-On)', 'Commercial heat press at 320°F / 15-20 sec', 'Resists repeated machine washings', 'Caps, t-shirts, polo shirts, cotton twill bags'],
+    ['Hook & Loop (Velcro Style)', 'Mated with hook backing; optional loop swatch', 'Infinite repositioning; 100% durable', 'Tactical gear, military/police uniforms, duty bags'],
+    ['Traditional Sew-On', 'Stitched through perimeter border on sewing machine', 'Maximum permanent industrial durability', 'Heavy canvas workwear, motorcycle leathers, turnout coats'],
+    ['Peel-and-Stick Adhesive', 'Pressure-sensitive adhesive peel liner', 'Temporary / short-term attachment', 'Event giveaways, single-day conferences, trade show badging'],
+  ],
+};
+---
+
+<ServiceLayout
+  title={page.title}
+  description={page.metaDescription}
+  serviceName={page.name}
+  h1={page.h1}
+  lead="Turnkey physical custom patch manufacturing for apparel brands, uniform suppliers, tactical companies, and clubs. Choose from embroidered, woven, chenille, or 3D PVC with premium backings and guaranteed pre-production digital sew-out proofs."
+  pillar="patches"
+  breadcrumbs={[
+    { name: 'Services', url: '/custom-patches/' },
+    { name: page.name, url: page.url },
+  ]}
+  turnaround="10–14 Business Days • Pre-Production Proof Included"
+  supportedFormats={[
+    'Embroidered (Merrowed / Laser Cut)',
+    'Woven (High-Density Jacquard)',
+    'Chenille (Wool Felt Varsity)',
+    '3D PVC (Molded Waterproof Rubber)',
+  ]}
+  features={[
+    'Digital pre-production sample photo proof before full run',
+    'Low 50-piece minimums with aggressive wholesale tiers',
+    'Iron-on, Hook & Loop (Velcro), Sew-on & Adhesive backings',
+    'Complete white-label blind drop-shipping available',
+  ]}
+  relatedServices={[
+    {
+      title: 'Embroidered Patches',
+      href: '/embroidered-patches/',
+      description: 'Classic textured thread emblems with merrowed edges.',
+    },
+    {
+      title: 'Woven Patches',
+      href: '/woven-patches/',
+      description: 'Ultra-sharp fine lettering and detailed graphic labels.',
+    },
+    {
+      title: 'PVC Patches',
+      href: '/pvc-patches/',
+      description: 'Weatherproof 3D molded rubber emblems with velcro backing.',
+    },
+    {
+      title: 'Wholesale Patches',
+      href: '/wholesale-patches/',
+      description: 'Volume discount tiers for recurring B2B trade accounts.',
+    },
+  ]}
+>
+  {/* Overview Section */}
+  <section class="space-y-4">
+    <span class="section-tag">Physical Emblem Manufacturing</span>
+    <h2 class="text-2xl sm:text-3xl font-display font-bold text-ivory-100 tracking-tight">
+      Turnkey Patch Production Without Quality Compromise
+    </h2>
+    <p class="text-sm sm:text-base text-meridian-muted leading-relaxed">
+      Custom patches provide brands and apparel decorators with ultimate flexibility. Rather than holding pre-embroidered garments in stock across multiple sizes and colors, patches can be held in inventory and applied on-demand to hats, hoodies, backpacks, or jackets as customer orders arrive.
+    </p>
+    <p class="text-sm sm:text-base text-meridian-muted leading-relaxed">
+      Meridian Stitchworks manufactures commercial-grade emblems backed by strict quality control. Every patch order begins with a digital pre-production proof of the actual physical sample—photographed under studio lighting—giving you complete peace of mind before mass manufacturing starts.
+    </p>
+  </section>
+
+  {/* Patch Styles Showcase */}
+  <section class="space-y-6 pt-4">
+    <div class="border-b border-charcoal-800 pb-3">
+      <span class="section-tag">Explore Styles</span>
+      <h2 class="text-xl sm:text-2xl font-display font-bold text-ivory-100 tracking-tight">
+        Five Commercial Patch Constructions
+      </h2>
+    </div>
+
+    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+      {patchStyles.map((style) => (
+        <a 
+          href={style.href}
+          class="card-surface p-5 border-charcoal-800 hover:border-gold-500/40 transition-all group flex flex-col justify-between"
+        >
+          <div>
+            <div class="flex items-center justify-between mb-2">
+              <span class="text-[11px] font-mono uppercase tracking-wider text-gold-400 font-semibold">
+                {style.badge}
+              </span>
+              <span class="text-[11px] font-mono text-ivory-300">
+                {style.moq}
+              </span>
+            </div>
+            <h3 class="text-base font-display font-bold text-ivory-100 group-hover:text-gold-300 transition-colors">
+              {style.title}
+            </h3>
+            <p class="mt-2 text-xs text-meridian-muted leading-relaxed">
+              {style.description}
+            </p>
+          </div>
+          <div class="mt-4 pt-3 border-t border-charcoal-800/80 flex items-center justify-between text-xs text-gold-400 font-mono">
+            <span>Explore Details</span>
+            <span class="group-hover:translate-x-1 transition-transform">&rarr;</span>
+          </div>
+        </a>
+      ))}
+    </div>
+  </section>
+
+  {/* Comparison Table */}
+  <section id="specifications" class="space-y-4 pt-4">
+    <SpecTable
+      title={PATCH_COMPARISON_SPECS.title}
+      subtitle={PATCH_COMPARISON_SPECS.subtitle}
+      tag="Emblem Comparison"
+      headers={PATCH_COMPARISON_SPECS.headers}
+      rows={PATCH_COMPARISON_SPECS.rows}
+      caption="Not sure which style fits your project? Send your artwork to our team for a free technical evaluation."
+    />
+  </section>
+
+  {/* Backing & Attachment Options */}
+  <section class="space-y-4 pt-4">
+    <SpecTable
+      title={backingSpecs.title}
+      subtitle={backingSpecs.subtitle}
+      tag="Attachment Systems"
+      headers={backingSpecs.headers}
+      rows={backingSpecs.rows}
+      caption="Heat-seal backings require a commercial heat press for permanent bonding; household irons are not recommended for commercial durability."
+    />
+  </section>
+
+  {/* FAQs */}
+  <section class="pt-6">
+    <FaqAccordion
+      faqs={page.faqs || []}
+      title="Custom Patches FAQ"
+      subtitle="Frequently asked questions about minimum order quantities, turnarounds, backings, and physical proofs."
+      tag="Patches FAQ"
+    />
+  </section>
+</ServiceLayout>

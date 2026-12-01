@@ -1,0 +1,143 @@
+---
+import ServiceLayout from '../layouts/ServiceLayout.astro';
+import SpecTable from '../components/SpecTable.astro';
+import FaqAccordion from '../components/FaqAccordion.astro';
+import { PAGES_CONFIG } from '../lib/site-data';
+
+const page = PAGES_CONFIG.jacketBackDigitizing;
+
+const jacketSpecs = {
+  title: 'Jacket Back Large-Format Parameters',
+  subtitle: 'Calibrated specifications for high-stitch-count outerwear and team jacket designs.',
+  headers: ['Application Category', 'Standard Dimensions', 'Typical Stitch Count', 'Sequencing & Density Strategy'],
+  rows: [
+    ['Varsity Letterman Jacket Back', '10.0–12.5 in (254–318 mm)', '35,000–65,000 stitches', 'Curved team arch with layered tatami fills and satin borders'],
+    ['Motorcycle Club Rocker & Crest', '11.0–14.0 in (279–356 mm)', '45,000–85,000 stitches', 'Heavy canvas/leather underlay; segmented needle pathing'],
+    ['Corporate Outerwear / Softshell', '8.5–10.5 in (216–267 mm)', '22,000–40,000 stitches', 'Lightened fill density (0.42mm) to maintain jacket breathability'],
+    ['Workwear Canvas Coat (Carhartt style)', '9.5–11.5 in (241–292 mm)', '30,000–55,000 stitches', 'Reinforced lock-down underlay for rough textured duck canvas'],
+    ['Windbreaker / Lightweight Nylon', '8.0–9.5 in (203–241 mm)', '18,000–28,000 stitches', 'Open fill patterns with contour underlay to eliminate fabric puckering'],
+  ],
+};
+---
+
+<ServiceLayout
+  title={page.title}
+  description={page.metaDescription}
+  serviceName={page.name}
+  h1={page.h1}
+  lead="Large jacket backs demand master-level pathing. When a design spans 10 to 14 inches and 50,000+ stitches, poor digitizing creates bulletproof stiff panels, broken needles, and hour-long machine run times. Our files maintain drape, optimize needle stops, and run smoothly."
+  pillar="digitizing"
+  breadcrumbs={[
+    { name: 'Services', url: '/embroidery-digitizing/' },
+    { name: page.name, url: page.url },
+  ]}
+  turnaround="24–48h Standard • 12h Rush Available"
+  supportedFormats={[
+    'Tajima (.DST)',
+    'Brother (.PES)',
+    'Melco (.EXP)',
+    'Wilcom (.EMB)',
+    'Janome (.JEF)',
+    'Husqvarna (.VP3)',
+  ]}
+  features={[
+    'Segmented tatami fills to prevent fabric puckering & stiffness',
+    'Intelligent color grouping to minimize needle changes',
+    'Calibrated for standard tubular & flat table jacket frames',
+    'Optimized jump stitch trims to cut run times by up to 25%',
+  ]}
+  relatedServices={[
+    {
+      title: 'Left Chest Digitizing',
+      href: '/left-chest-digitizing/',
+      description: 'Matching chest logos for complete outerwear programs.',
+    },
+    {
+      title: 'Appliqué Digitizing',
+      href: '/applique-digitizing/',
+      description: 'Reduce stitch counts on huge lettering using tackle twill fabrics.',
+    },
+    {
+      title: 'Custom Patches',
+      href: '/custom-patches/',
+      description: 'Large back patch alternatives with sew-on or velcro backings.',
+    },
+  ]}
+>
+  {/* Engineering Large Format Fills */}
+  <section class="space-y-4">
+    <span class="section-tag">Large Format Engineering</span>
+    <h2 class="text-2xl sm:text-3xl font-display font-bold text-ivory-100 tracking-tight">
+      Preserving Drape and Eliminating Needle Fatigue
+    </h2>
+    <p class="text-sm sm:text-base text-meridian-muted leading-relaxed">
+      A massive embroidery design sewn on the back of a jacket undergoes immense physical tension. As tens of thousands of stitches are placed in one area, the fabric pulls inward from all sides. If the underlay is too stiff, the back panel turns into a rigid shield that is uncomfortable to wear and buckles when the wearer sits down.
+    </p>
+    <p class="text-sm sm:text-base text-meridian-muted leading-relaxed">
+      Meridian Stitchworks engineers jacket back files with multi-directional fill segmentation. Rather than running one massive tatami block in a single direction, we break large background areas into organic segments with varied stitch angles (e.g. 30°, 60°, 120°). This distributes the thread pull evenly across the fabric weave, preserving the natural drape and comfort of the outerwear garment.
+    </p>
+  </section>
+
+  {/* Production Efficiency Benefits */}
+  <section class="space-y-4 pt-4">
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+      <div class="card-surface p-6 border-charcoal-800">
+        <h3 class="text-base font-display font-bold text-ivory-100 mb-2 flex items-center gap-2">
+          <span class="text-gold-400 font-mono text-sm">01.</span> Run-Time Optimization
+        </h3>
+        <p class="text-xs text-meridian-muted leading-relaxed">
+          Every needle stop and color change on a 12-head machine costs production minutes. We consolidate color planes rigorously, ensuring all elements of one shade run in a single continuous pass.
+        </p>
+      </div>
+
+      <div class="card-surface p-6 border-charcoal-800">
+        <h3 class="text-base font-display font-bold text-ivory-100 mb-2 flex items-center gap-2">
+          <span class="text-gold-400 font-mono text-sm">02.</span> Machine Jump Conservation
+        </h3>
+        <p class="text-xs text-meridian-muted leading-relaxed">
+          We engineer logical travel paths that traverse under forthcoming fills, eliminating dozens of unnecessary trimming and thread-tail cycles that cause machine jams.
+        </p>
+      </div>
+
+      <div class="card-surface p-6 border-charcoal-800">
+        <h3 class="text-base font-display font-bold text-ivory-100 mb-2 flex items-center gap-2">
+          <span class="text-gold-400 font-mono text-sm">03.</span> Heavy Leather &amp; Canvas Tuning
+        </h3>
+        <p class="text-xs text-meridian-muted leading-relaxed">
+          When sewing on Carhartt canvas jackets or motorcycle leathers, we use specialized lock stitches and widened entry points to prevent needle deflections and thread shearing.
+        </p>
+      </div>
+
+      <div class="card-surface p-6 border-charcoal-800">
+        <h3 class="text-base font-display font-bold text-ivory-100 mb-2 flex items-center gap-2">
+          <span class="text-gold-400 font-mono text-sm">04.</span> Frame Boundary Safeguards
+        </h3>
+        <p class="text-xs text-meridian-muted leading-relaxed">
+          We verify dimensions against standard commercial hoop sizes (such as 300x300mm, 400x400mm, or wide flat borders) to prevent pantograph limit over-travel errors.
+        </p>
+      </div>
+    </div>
+  </section>
+
+  {/* Specification Table */}
+  <section id="specifications" class="space-y-4 pt-4">
+    <SpecTable
+      title={jacketSpecs.title}
+      subtitle={jacketSpecs.subtitle}
+      tag="Outerwear Specs"
+      headers={jacketSpecs.headers}
+      rows={jacketSpecs.rows}
+      caption="For designs over 12 inches, please provide your machine model and maximum frame dimensions with your quote request."
+    />
+  </section>
+
+  {/* Jacket Back FAQs */}
+  <section class="pt-6">
+    <FaqAccordion
+      faqs={page.faqs || []}
+      title="Jacket Back Digitizing FAQ"
+      subtitle="Frequently asked questions about stitch counts, hoop sizes, and production times for large back embroidery."
+      tag="Jacket Back FAQ"
+    />
+  </section>
+</ServiceLayout>

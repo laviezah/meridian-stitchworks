@@ -1,0 +1,128 @@
+---
+export interface Props {
+  variant?: 'horizontal' | 'grid' | 'compact' | 'footer';
+  class?: string;
+}
+
+const { variant = 'horizontal', class: className = '' } = Astro.props;
+
+const badges = [
+  {
+    icon: 'machines',
+    title: 'Multi-Machine Ready',
+    description: 'Tajima, Barudan, Melco, Brother, Happy, ZSK',
+    highlight: 'DST • PES • EXP • EMB',
+  },
+  {
+    icon: 'proof',
+    title: 'Digital Sew-Out Proof',
+    description: 'High-res stitch simulation with every order',
+    highlight: 'Zero surprises on fabric',
+  },
+  {
+    icon: 'revisions',
+    title: 'Free Minor Edits',
+    description: 'Size, density & angle tuning included',
+    highlight: 'Satisfaction Guaranteed',
+  },
+  {
+    icon: 'turnaround',
+    title: 'Reliable US Turnaround',
+    description: '24-hour standard digitizing, rush on request',
+    highlight: 'B2B Priority Routing',
+  },
+];
+---
+
+{variant === 'horizontal' && (
+  <div class:list={['w-full py-6 border-y border-charcoal-700/60 bg-charcoal-900/60 backdrop-blur-sm', className]}>
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="grid grid-cols-2 md:grid-cols-4 gap-6 md:gap-8">
+        {badges.map((b) => (
+          <div class="flex items-start gap-3.5">
+            <div class="w-10 h-10 rounded-lg bg-gold-500/10 border border-gold-500/30 flex items-center justify-center flex-shrink-0 text-gold-400 mt-0.5">
+              {b.icon === 'machines' && (
+                <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" />
+                </svg>
+              )}
+              {b.icon === 'proof' && (
+                <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                </svg>
+              )}
+              {b.icon === 'revisions' && (
+                <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                </svg>
+              )}
+              {b.icon === 'turnaround' && (
+                <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+                </svg>
+              )}
+            </div>
+            <div>
+              <p class="text-sm font-semibold text-ivory-100">{b.title}</p>
+              <p class="text-xs text-meridian-muted mt-0.5">{b.description}</p>
+              <span class="inline-block mt-1 text-[11px] font-mono text-gold-400 font-medium">{b.highlight}</span>
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  </div>
+)}
+
+{variant === 'grid' && (
+  <div class:list={['grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4', className]}>
+    {badges.map((b) => (
+      <div class="card-surface p-5 text-left border-charcoal-700/70 hover:border-gold-500/40">
+        <div class="w-10 h-10 rounded-md bg-gold-500/10 border border-gold-500/20 flex items-center justify-center text-gold-400 mb-3">
+          {b.icon === 'machines' && (
+            <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" />
+            </svg>
+          )}
+          {b.icon === 'proof' && (
+            <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+            </svg>
+          )}
+          {b.icon === 'revisions' && (
+            <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+            </svg>
+          )}
+          {b.icon === 'turnaround' && (
+            <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+            </svg>
+          )}
+        </div>
+        <p class="text-sm font-semibold text-ivory-100">{b.title}</p>
+        <p class="text-xs text-meridian-muted mt-1 leading-relaxed">{b.description}</p>
+        <div class="mt-2.5 pt-2.5 border-t border-charcoal-700/50">
+          <span class="text-[11px] font-mono font-medium text-gold-400">{b.highlight}</span>
+        </div>
+      </div>
+    ))}
+  </div>
+)}
+
+{variant === 'compact' && (
+  <div class:list={['flex flex-wrap items-center justify-center gap-x-6 gap-y-2 py-3 px-4 bg-charcoal-850/80 border border-charcoal-700 rounded-md text-xs text-ivory-200', className]}>
+    <span class="inline-flex items-center gap-1.5 text-gold-400 font-medium">
+      <span class="w-1.5 h-1.5 rounded-full bg-gold-400"></span> Tajima, Barudan & Melco Ready
+    </span>
+    <span class="inline-flex items-center gap-1.5">
+      <span class="w-1.5 h-1.5 rounded-full bg-gold-400"></span> DST • PES • EXP • EMB
+    </span>
+    <span class="inline-flex items-center gap-1.5">
+      <span class="w-1.5 h-1.5 rounded-full bg-gold-400"></span> High-Res Sew-Out Included
+    </span>
+    <span class="inline-flex items-center gap-1.5">
+      <span class="w-1.5 h-1.5 rounded-full bg-gold-400"></span> Standard 24h Delivery
+    </span>
+  </div>
+)}

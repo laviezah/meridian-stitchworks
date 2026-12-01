@@ -1,0 +1,142 @@
+---
+import ServiceLayout from '../layouts/ServiceLayout.astro';
+import SpecTable from '../components/SpecTable.astro';
+import FaqAccordion from '../components/FaqAccordion.astro';
+import { PAGES_CONFIG } from '../lib/site-data';
+
+const page = PAGES_CONFIG.pvcPatches;
+
+const pvcSpecs = {
+  title: 'PVC Molding & Attachment Specifications',
+  subtitle: 'Engineering tolerances for custom molded rubber emblems and tactical patches.',
+  headers: ['Molding Dimension / Feature', '2D Stepped Layer Molding', '3D Sculpted Contour Molding', 'Technical Function'],
+  rows: [
+    ['Visual Surface Relief', 'Flat, sharp, multi-tiered stepped levels', 'Smooth, curved, organically rounded 3D surfaces', '2D offers crisp graphic edges; 3D gives realistic depth'],
+    ['Waterproof & Weather Rating', '100% Waterproof; UV & Freeze Resistant', '100% Waterproof; UV & Freeze Resistant', 'Withstands salt water, mud, sub-zero cold, and desert heat'],
+    ['Molded Perimeter Sew Channel', '1.0mm recessed sewing groove', '1.0mm recessed sewing groove', 'Allows sewing machine needle to pierce rubber without cutting into logo'],
+    ['Hook & Loop (Velcro) Backing', 'Heat-fused hook backing + loop swatch', 'Heat-fused hook backing + loop swatch', 'Standard for tactical plate carriers, combat shirts, and duty gear'],
+    ['Color Separation Precision', 'PMS color matched with molded dam walls', 'PMS color matched with molded dam walls', 'Prevents liquid PVC colors from bleeding into adjacent zones'],
+  ],
+};
+---
+
+<ServiceLayout
+  title={page.title}
+  description={page.metaDescription}
+  serviceName={page.name}
+  h1={page.h1}
+  lead="Custom PVC rubber patches are the rugged, weatherproof standard for tactical gear, outdoor outerwear, footwear, and duty uniforms. Molded from flexible polyvinyl chloride that never frays, cracks, fades, or peels in extreme environments."
+  pillar="patches"
+  breadcrumbs={[
+    { name: 'Services', url: '/custom-patches/' },
+    { name: page.name, url: page.url },
+  ]}
+  turnaround="14–18 Business Days • Pre-Production Proof Included"
+  supportedFormats={[
+    '2D Stepped Multi-Level Molded PVC',
+    '3D Sculpted Organic Relief PVC',
+    'Hook & Loop (Velcro) Heat-Fused Backing',
+    'Perimeter Recessed Sewing Channel',
+    'Glow-in-the-Dark & PMS Matched Colors',
+  ]}
+  features={[
+    '100% waterproof, mud-proof, and UV-resistant',
+    'Extreme temperature tolerance (-40°F to 200°F)',
+    'Sharp color separation with zero thread fraying',
+    'Permanent custom mold archiving for zero-fee reorders',
+  ]}
+  relatedServices={[
+    {
+      title: 'Embroidered Patches',
+      href: '/embroidered-patches/',
+      description: 'Classic thread texture alternative for formal uniform crests.',
+    },
+    {
+      title: 'Woven Patches',
+      href: '/woven-patches/',
+      description: 'Ultra-thin jacquard fabric alternative for lightweight apparel.',
+    },
+    {
+      title: 'Wholesale Patches',
+      href: '/wholesale-patches/',
+      description: 'Volume discount tiers for tactical gear brands and equipment manufacturers.',
+    },
+  ]}
+>
+  {/* The Tactical & Outdoor Standard */}
+  <section class="space-y-4">
+    <span class="section-tag">Extreme-Duty Durability</span>
+    <h2 class="text-2xl sm:text-3xl font-display font-bold text-ivory-100 tracking-tight">
+      Impervious to Mud, Saltwater, Snow &amp; Harsh Sun
+    </h2>
+    <p class="text-sm sm:text-base text-meridian-muted leading-relaxed">
+      When garments and gear face harsh real-world conditions, standard thread embroidery can snag on thorns, absorb grease and mud, or bleach out in the sun. Custom PVC rubber patches eliminate these vulnerabilities entirely. Molded from tough, flexible polyvinyl chloride, PVC patches can be scrubbed clean with a brush, soaked in saltwater, or dragged through briars without showing wear.
+    </p>
+    <p class="text-sm sm:text-base text-meridian-muted leading-relaxed">
+      Meridian Stitchworks manufactures custom PVC emblems using precision CNC-machined steel and aluminum molds. Liquid PVC is micro-injected into individual color cavities, separated by microscopic dam walls, and heat-cured into a single permanent rubber piece. The result is razor-sharp graphic relief with vibrant Pantone-accurate color fidelity.
+    </p>
+  </section>
+
+  {/* 2D vs 3D and Attachment Systems */}
+  <section class="space-y-4 pt-4">
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+      <div class="card-surface p-6 border-charcoal-800">
+        <h3 class="text-base font-display font-bold text-ivory-100 mb-2 flex items-center gap-2">
+          <span class="text-gold-400 font-mono text-sm">01.</span> 2D vs 3D Sculpted Molds
+        </h3>
+        <p class="text-xs text-meridian-muted leading-relaxed">
+          Choose 2D for sharp multi-level stepped planes (ideal for technical logos and badge crests) or 3D for smooth, rounded, sculpted curves that make letters and mascots pop with organic depth.
+        </p>
+      </div>
+
+      <div class="card-surface p-6 border-charcoal-800">
+        <h3 class="text-base font-display font-bold text-ivory-100 mb-2 flex items-center gap-2">
+          <span class="text-gold-400 font-mono text-sm">02.</span> Molded Sew-Channels
+        </h3>
+        <p class="text-xs text-meridian-muted leading-relaxed">
+          For patches intended to be sewn permanently onto outerwear or bags, we mold a 1mm recessed perimeter channel. Sewing needles slide into this groove smoothly, protecting the stitches from surface abrasion.
+        </p>
+      </div>
+
+      <div class="card-surface p-6 border-charcoal-800">
+        <h3 class="text-base font-display font-bold text-ivory-100 mb-2 flex items-center gap-2">
+          <span class="text-gold-400 font-mono text-sm">03.</span> Heat-Fused Velcro Backing
+        </h3>
+        <p class="text-xs text-meridian-muted leading-relaxed">
+          Our tactical hook-and-loop backing is not merely glued on—it is heat-fused and stitch-anchored directly to the PVC rubber base, guaranteeing it will never delaminate when yanked off tactical gear.
+        </p>
+      </div>
+
+      <div class="card-surface p-6 border-charcoal-800">
+        <h3 class="text-base font-display font-bold text-ivory-100 mb-2 flex items-center gap-2">
+          <span class="text-gold-400 font-mono text-sm">04.</span> Glow &amp; Translucent Effects
+        </h3>
+        <p class="text-xs text-meridian-muted leading-relaxed">
+          Integrate phosphorescent glow-in-the-dark pigments for night tactical operations, or translucent tinted PVC layers that reveal background textures beneath.
+        </p>
+      </div>
+    </div>
+  </section>
+
+  {/* Specification Table */}
+  <section id="specifications" class="space-y-4 pt-4">
+    <SpecTable
+      title={pvcSpecs.title}
+      subtitle={pvcSpecs.subtitle}
+      tag="Molding Specs"
+      headers={pvcSpecs.headers}
+      rows={pvcSpecs.rows}
+      caption="All custom PVC orders include permanent steel mold archiving; reorders of identical designs incur zero mold fees."
+    />
+  </section>
+
+  {/* PVC Patch FAQs */}
+  <section class="pt-6">
+    <FaqAccordion
+      faqs={page.faqs || []}
+      title="PVC Patches FAQ"
+      subtitle="Frequently asked questions about mold fees, 2D vs 3D, and tactical hook-and-loop backings."
+      tag="PVC Patch FAQ"
+    />
+  </section>
+</ServiceLayout>

@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 280 56" fill="none">
+  <!-- Brand Emblem (left) -->
+  <g transform="translate(4, 4)">
+    <rect width="48" height="48" rx="8" fill="#1B212A" stroke="#2E3846" stroke-width="1.5"/>
+    <rect x="5" y="5" width="38" height="38" rx="5" fill="none" stroke="#C6A66A" stroke-width="1.2" stroke-dasharray="3 3"/>
+    <path d="M14 34V16L24 26L34 16V34" stroke="#F5F2EA" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M24 12V32" stroke="#C6A66A" stroke-width="1.5" stroke-linecap="round"/>
+    <circle cx="24" cy="14" r="1.5" fill="#C6A66A"/>
+  </g>
+  
+  <!-- Wordmark -->
+  <text x="64" y="27" font-family="'Plus Jakarta Sans', 'Inter', system-ui, sans-serif" font-size="18" font-weight="800" letter-spacing="0.12em" fill="#F5F2EA">MERIDIAN</text>
+  <text x="166" y="27" font-family="'Plus Jakarta Sans', 'Inter', system-ui, sans-serif" font-size="18" font-weight="400" letter-spacing="0.12em" fill="#C6A66A">STITCHWORKS</text>
+  
+  <!-- Sub-label -->
+  <text x="65" y="42" font-family="'Inter', system-ui, sans-serif" font-size="8.5" font-weight="600" letter-spacing="0.22em" fill="#8C9299">DIGITIZING &amp; CUSTOM PATCHES</text>
+</svg>

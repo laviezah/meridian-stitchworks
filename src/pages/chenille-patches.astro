@@ -1,0 +1,142 @@
+---
+import ServiceLayout from '../layouts/ServiceLayout.astro';
+import SpecTable from '../components/SpecTable.astro';
+import FaqAccordion from '../components/FaqAccordion.astro';
+import { PAGES_CONFIG } from '../lib/site-data';
+
+const page = PAGES_CONFIG.chenillePatches;
+
+const chenillePatchSpecs = {
+  title: 'Custom Chenille Patch Construction Anatomy',
+  subtitle: 'Specifications for high-school varsity, collegiate, and premium streetwear emblems.',
+  headers: ['Component Layer', 'Standard Specification', 'Color Options', 'Craft Purpose'],
+  rows: [
+    ['Plush Chenille Moss Stitch', '100% Acrylic high-bulk looping yarn', 'Standard athletic & varsity palettes', 'Forms the thick, 3D velvet pile in letter interiors and mascot bodies'],
+    ['Chain Stitch Border', 'Tight single or double chain-stitch pass', 'Contrasting outline color', 'Locks down yarn edges and outlines letters with sharp definition'],
+    ['Primary Felt Layer (Top)', 'Heavyweight 20oz wool blend felt', 'Matches garment or primary school color', 'Provides dense anchor foundation for heavy yarn penetrations'],
+    ['Secondary Felt Border (Bottom)', 'Precision die-cut extended border', 'High-contrast secondary school color', 'Creates the classic 2-color varsity felt border rim (approx. 1/4" wide)'],
+    ['Detailed Embroidery Accents', 'Direct lockstitch thread embroidery', 'Full poly embroidery palette', 'Allows mascot teeth, eyes, and small championship dates on top of felt'],
+  ],
+};
+---
+
+<ServiceLayout
+  title={page.title}
+  description={page.metaDescription}
+  serviceName={page.name}
+  h1={page.h1}
+  lead="Custom chenille patches deliver the authentic, plush, tactile nostalgia of American collegiate letterman jackets and vintage streetwear. Manufactured with high-bulk acrylic yarn loops, double-layer wool felt, and crisp chain-stitched borders."
+  pillar="patches"
+  breadcrumbs={[
+    { name: 'Services', url: '/custom-patches/' },
+    { name: page.name, url: page.url },
+  ]}
+  turnaround="12–16 Business Days • Pre-Production Proof Included"
+  supportedFormats={[
+    'Plush Looped Moss Stitch',
+    'Crisp Chain Stitch Borders',
+    'Single or Double-Layer Wool Felt',
+    'Direct Lockstitch Accent Embroidery',
+    'Traditional Sew-On or Iron-On Backing',
+  ]}
+  features={[
+    'Authentic vintage collegiate hand feel and raised pile',
+    'Double-layer wool felt for classic varsity border relief',
+    'Custom mascot shapes, school crests, and varsity letters',
+    'High-resolution digital pre-production proof included',
+  ]}
+  relatedServices={[
+    {
+      title: 'Embroidered Patches',
+      href: '/embroidered-patches/',
+      description: 'Classic flat thread patches for smaller uniform emblems.',
+    },
+    {
+      title: 'Chenille Digitizing',
+      href: '/chenille-digitizing/',
+      description: 'Digitizing files to run chenille on your own embroidery machinery.',
+    },
+    {
+      title: 'Wholesale Patches',
+      href: '/wholesale-patches/',
+      description: 'Volume discount pricing for school districts, leagues, and streetwear brands.',
+    },
+  ]}
+>
+  {/* The Varsity Heritage */}
+  <section class="space-y-4">
+    <span class="section-tag">Authentic American Varsity</span>
+    <h2 class="text-2xl sm:text-3xl font-display font-bold text-ivory-100 tracking-tight">
+      The Timeless Heritage of Wool Felt and Plush Yarn Loops
+    </h2>
+    <p class="text-sm sm:text-base text-meridian-muted leading-relaxed">
+      Nothing rivals the visual impact and tactile warmth of genuine chenille. Born on collegiate letterman sweaters in the early twentieth century, chenille patches have evolved from high school varsity athletic awards into one of the most coveted decoration styles in modern streetwear, luxury outerwear, and collegiate fashion.
+    </p>
+    <p class="text-sm sm:text-base text-meridian-muted leading-relaxed">
+      Meridian Stitchworks manufactures custom chenille emblems according to traditional standards. We use high-bulk acrylic yarn loops that bloom into a dense, velvety pile, anchored onto genuine double-layer wool felt with sharp chain-stitch borders. Whether you need standard 4-inch varsity letters or complex 12-inch multi-layered mascot back crests, our team delivers flawless execution.
+    </p>
+  </section>
+
+  {/* Construction Features Grid */}
+  <section class="space-y-4 pt-4">
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+      <div class="card-surface p-6 border-charcoal-800">
+        <h3 class="text-base font-display font-bold text-ivory-100 mb-2 flex items-center gap-2">
+          <span class="text-gold-400 font-mono text-sm">01.</span> Double Felt Layering
+        </h3>
+        <p class="text-xs text-meridian-muted leading-relaxed">
+          Traditional varsity patches feature two contrasting layers of heavy wool felt (such as white felt layered over navy felt), die-cut with a generous 1/4-inch border for maximum dimension.
+        </p>
+      </div>
+
+      <div class="card-surface p-6 border-charcoal-800">
+        <h3 class="text-base font-display font-bold text-ivory-100 mb-2 flex items-center gap-2">
+          <span class="text-gold-400 font-mono text-sm">02.</span> Hybrid Thread Accents
+        </h3>
+        <p class="text-xs text-meridian-muted leading-relaxed">
+          Because thick chenille yarn cannot render micro-details, we integrate fine lockstitch embroidery directly over the felt for mascot eyes, teeth, and championship script text.
+        </p>
+      </div>
+
+      <div class="card-surface p-6 border-charcoal-800">
+        <h3 class="text-base font-display font-bold text-ivory-100 mb-2 flex items-center gap-2">
+          <span class="text-gold-400 font-mono text-sm">03.</span> Secure Backing Options
+        </h3>
+        <p class="text-xs text-meridian-muted leading-relaxed">
+          Chenille patches can be ordered with traditional sew-on backing (standard for wool varsity jackets) or with heavy-duty commercial heat-seal iron-on backing for quick heat-press application.
+        </p>
+      </div>
+
+      <div class="card-surface p-6 border-charcoal-800">
+        <h3 class="text-base font-display font-bold text-ivory-100 mb-2 flex items-center gap-2">
+          <span class="text-gold-400 font-mono text-sm">04.</span> Streetwear Sizing (4" to 14")
+        </h3>
+        <p class="text-xs text-meridian-muted leading-relaxed">
+          We manufacture chenille from standard 4-inch chest initials up to massive 14-inch full-back varsity jacket crests, numbers, and championship rocker emblems.
+        </p>
+      </div>
+    </div>
+  </section>
+
+  {/* Specification Table */}
+  <section id="specifications" class="space-y-4 pt-4">
+    <SpecTable
+      title={chenillePatchSpecs.title}
+      subtitle={chenillePatchSpecs.subtitle}
+      tag="Patch Construction"
+      headers={chenillePatchSpecs.headers}
+      rows={chenillePatchSpecs.rows}
+      caption="All chenille orders receive a pre-production digital photo proof of the actual physical sample before bulk production runs."
+    />
+  </section>
+
+  {/* Chenille Patch FAQs */}
+  <section class="pt-6">
+    <FaqAccordion
+      faqs={page.faqs || []}
+      title="Chenille Patches FAQ"
+      subtitle="Frequently asked questions about minimum sizes, felt colors, and varsity jacket sewing."
+      tag="Chenille Patch FAQ"
+    />
+  </section>
+</ServiceLayout>

@@ -1,0 +1,143 @@
+---
+import ServiceLayout from '../layouts/ServiceLayout.astro';
+import SpecTable from '../components/SpecTable.astro';
+import FaqAccordion from '../components/FaqAccordion.astro';
+import { PAGES_CONFIG } from '../lib/site-data';
+
+const page = PAGES_CONFIG.patchDigitizing;
+
+const patchFileSpecs = {
+  title: 'Patch Digitizing Border & Layout Specifications',
+  subtitle: 'Calibrated parameters for sewing custom emblems on commercial embroidery machines.',
+  headers: ['Border / Finishing Style', 'Edge Stitch Construction', 'Cutting Allowance', 'Optimal Substrate'],
+  rows: [
+    ['Traditional Merrowed Edge', 'Light boundary run stitch only', '1/8 in (3mm) safe outer bleed', 'Polyester twill with heat-seal or crinoline stiffener'],
+    ['Direct Machine Satin Border', 'Heavy 4.0–4.5mm satin with double underlay', 'Flush perimeter die-cut', 'Heavy twill backing with heat-seal or velcro back'],
+    ['Laser-Cut / Hot-Cut Edge', 'Precision 3.5mm satin with heat-seal underlay', '0.5mm ultrasonic cut channel', '100% polyester twill (melts cleanly without burning)'],
+    ['Multi-Patch Master Ganging', 'Optimized jump paths between repeats', 'Hoop-width repeat grid', 'Master flat table or border frame (e.g. 1200x500mm)'],
+    ['Hook & Loop (Velcro) Perimeter', 'Reinforced lockstitch perimeter channel', '1.5mm needle channel', 'Pre-laminated velcro hook swatch with adhesive bond'],
+  ],
+};
+---
+
+<ServiceLayout
+  title={page.title}
+  description={page.metaDescription}
+  serviceName={page.name}
+  h1={page.h1}
+  lead="Sewing custom patches on your own embroidery equipment requires specialized digitizing files. We calibrate edge borders, underlay stabilization, and multi-repeat hoop layouts so you can produce crisp, flat emblems with zero puckering or edge fraying."
+  pillar="digitizing"
+  breadcrumbs={[
+    { name: 'Services', url: '/embroidery-digitizing/' },
+    { name: page.name, url: page.url },
+  ]}
+  turnaround="12–24h Standard • 2–4h Rush Available"
+  supportedFormats={[
+    'Tajima (.DST)',
+    'Brother (.PES)',
+    'Melco (.EXP)',
+    'Wilcom (.EMB)',
+    'Janome (.JEF)',
+    'Husqvarna (.VP3)',
+  ]}
+  features={[
+    'Calibrated for merrowed edge, satin border, or laser-cut files',
+    'Optional multi-patch repeat ganging for master hoop frames',
+    'Heavy stabilizer underlay preventing patch cupping or curling',
+    'Compatible with heat-seal, velcro, and sew-on backing materials',
+  ]}
+  relatedServices={[
+    {
+      title: 'Custom Patches',
+      href: '/custom-patches/',
+      description: 'Need finished physical patches manufactured and shipped? Explore our turnkey patch production.',
+    },
+    {
+      title: 'Embroidered Patches',
+      href: '/embroidered-patches/',
+      description: 'Physical custom embroidered patches with traditional merrowed borders.',
+    },
+    {
+      title: 'File Conversion & Editing',
+      href: '/file-conversion-editing/',
+      description: 'Convert existing flat logos into patch-ready formats.',
+    },
+  ]}
+>
+  {/* The In-Shop Patch Production Advantage */}
+  <section class="space-y-4">
+    <span class="section-tag">Shop-Floor Emblem Production</span>
+    <h2 class="text-2xl sm:text-3xl font-display font-bold text-ivory-100 tracking-tight">
+      Stitch Files Designed for In-House Patch Sewing
+    </h2>
+    <p class="text-sm sm:text-base text-meridian-muted leading-relaxed">
+      Many embroidery shops prefer to sew custom patches in-house on their own multi-head machinery rather than waiting weeks for overseas delivery. However, patches present unique structural challenges: because patches are cut away from the stabilizing sheet, excessive pull tension can cause the patch to curl into a bowl shape ('cupping'), or the border can tear loose from the background twill.
+    </p>
+    <p class="text-sm sm:text-base text-meridian-muted leading-relaxed">
+      Meridian Stitchworks constructs patch digitizing files with counter-balanced fill angles and dense perimeter stabilization. We balance the push and pull forces across the twill substrate so the finished emblem lies dead flat when cut and pressed.
+    </p>
+  </section>
+
+  {/* Border Techniques */}
+  <section class="space-y-4 pt-4">
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+      <div class="card-surface p-6 border-charcoal-800">
+        <h3 class="text-base font-display font-bold text-ivory-100 mb-2 flex items-center gap-2">
+          <span class="text-gold-400 font-mono text-sm">01.</span> Merrowed Edge Preparation
+        </h3>
+        <p class="text-xs text-meridian-muted leading-relaxed">
+          For patches to be finished on a separate merrowing machine, we keep graphics 1/8 inch inside the cut line and sew a thin placement line showing operators where to scissor-cut.
+        </p>
+      </div>
+
+      <div class="card-surface p-6 border-charcoal-800">
+        <h3 class="text-base font-display font-bold text-ivory-100 mb-2 flex items-center gap-2">
+          <span class="text-gold-400 font-mono text-sm">02.</span> Self-Contained Satin Borders
+        </h3>
+        <p class="text-xs text-meridian-muted leading-relaxed">
+          No merrow machine? We digitize a dense 4.5mm satin border with twin perpendicular underlays that sews right on your embroidery machine, allowing patches to be hot-cut cleanly.
+        </p>
+      </div>
+
+      <div class="card-surface p-6 border-charcoal-800">
+        <h3 class="text-base font-display font-bold text-ivory-100 mb-2 flex items-center gap-2">
+          <span class="text-gold-400 font-mono text-sm">03.</span> Master Frame Ganging
+        </h3>
+        <p class="text-xs text-meridian-muted leading-relaxed">
+          Instead of sewing one patch at a time, we can gang 6, 12, or 24 patch repeats into a single master hoop file, sorting thread colors across the entire frame to minimize head stops.
+        </p>
+      </div>
+
+      <div class="card-surface p-6 border-charcoal-800">
+        <h3 class="text-base font-display font-bold text-ivory-100 mb-2 flex items-center gap-2">
+          <span class="text-gold-400 font-mono text-sm">04.</span> Physical Production Option
+        </h3>
+        <p class="text-xs text-meridian-muted leading-relaxed">
+          If your shop is at capacity, our team also offers complete physical patch manufacturing with laser cutting, iron-on, or velcro backing delivered to your door.
+        </p>
+      </div>
+    </div>
+  </section>
+
+  {/* Specifications Table */}
+  <section id="specifications" class="space-y-4 pt-4">
+    <SpecTable
+      title={patchFileSpecs.title}
+      subtitle={patchFileSpecs.subtitle}
+      tag="Emblem Specs"
+      headers={patchFileSpecs.headers}
+      rows={patchFileSpecs.rows}
+      caption="Please indicate whether your patches will be hand-cut, laser-cut, or merrowed when submitting your quote."
+    />
+  </section>
+
+  {/* Patch FAQs */}
+  <section class="pt-6">
+    <FaqAccordion
+      faqs={page.faqs || []}
+      title="Patch Digitizing FAQ"
+      subtitle="Frequently asked questions about stitch borders, hooping sheets, and patch production files."
+      tag="Patch FAQ"
+    />
+  </section>
+</ServiceLayout>
