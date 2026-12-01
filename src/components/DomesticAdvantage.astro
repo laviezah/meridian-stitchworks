@@ -1,0 +1,86 @@
+---
+// DomesticAdvantage.astro - Emphasizing US Domestic Production & Urging Stateside Support
+export interface Props {
+  class?: string;
+}
+
+const { class: className = '' } = Astro.props;
+
+const pillars = [
+  {
+    icon: '🇺🇸',
+    title: 'Support American Workers',
+    subtitle: 'Keep trade dollars in the States',
+    text: 'Every order keeps work inside the domestic economy, directly supporting American machine operators, digitizing technicians, and local apparel decorators.',
+  },
+  {
+    icon: '⚡',
+    title: 'Zero Overseas Downtime',
+    subtitle: 'No 14-hour midnight delays',
+    text: 'When a commercial machine stops, you lose money. We operate in real US business hours with instant phone and email response and 12–24h delivery.',
+  },
+  {
+    icon: '🛡️',
+    title: 'Verified Domestic Sew-Outs',
+    subtitle: 'Calibrated for US multi-heads',
+    text: 'Every stitch file is tested for zero thread breaks on Tajima, Barudan, and Brother equipment. Free revisions within 2 hours if any adjustment is needed.',
+  },
+];
+---
+
+<section class:list={['py-16 sm:py-20 bg-charcoal-950 border-b border-charcoal-800 relative overflow-hidden', className]}>
+  {/* Subtle US craft watermark styling */}
+  <div class="absolute -top-20 -right-20 w-96 h-96 bg-gold-500/5 rounded-full blur-3xl pointer-events-none"></div>
+
+  <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
+    <div class="text-center max-w-2xl mx-auto mb-12">
+      <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-mono uppercase tracking-wider text-gold-400 bg-gold-500/10 border border-gold-500/20 mb-3">
+        <span class="text-sm">🇺🇸</span>
+        <span>Domestic Production Commitment</span>
+      </div>
+      <h2 class="text-2xl sm:text-3xl md:text-4xl font-display font-extrabold text-ivory-100 tracking-tight">
+        Keep Your Work in the USA
+      </h2>
+      <p class="mt-3 text-xs sm:text-sm text-meridian-muted leading-relaxed">
+        We urge American businesses, apparel brands, and embroidery shops to trust domestic hands. Stop gambling on overseas middlemen and invest in reliable stateside quality.
+      </p>
+    </div>
+
+    {/* 3 High-Impact Minimal Cards */}
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+      {pillars.map((pillar) => (
+        <div class="rounded-2xl border border-charcoal-800 bg-charcoal-900/90 p-6 flex flex-col justify-between hover:border-gold-500/40 transition-all duration-300">
+          <div>
+            <div class="w-12 h-12 rounded-xl bg-charcoal-800 border border-charcoal-700 text-2xl flex items-center justify-center mb-4 shadow-inner">
+              {pillar.icon}
+            </div>
+            <h3 class="text-base font-display font-bold text-ivory-100 mb-1">
+              {pillar.title}
+            </h3>
+            <span class="block text-[11px] font-mono text-gold-400 uppercase tracking-wider mb-3">
+              {pillar.subtitle}
+            </span>
+            <p class="text-xs text-meridian-muted leading-relaxed">
+              {pillar.text}
+            </p>
+          </div>
+        </div>
+      ))}
+    </div>
+
+    {/* Domestic Callout Banner */}
+    <div class="mt-10 rounded-xl border border-gold-500/30 bg-gradient-to-r from-charcoal-900 via-charcoal-850 to-charcoal-900 p-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-center sm:text-left">
+      <div>
+        <h4 class="text-sm sm:text-base font-display font-bold text-ivory-100">
+          Ready to partner with a trusted domestic production team?
+        </h4>
+        <p class="text-xs text-meridian-muted mt-0.5">
+          Send us your design today. Get an exact stitch count and a free sew-out proof within 2 hours.
+        </p>
+      </div>
+      <a href="/get-a-quote/" class="btn-primary text-xs py-3 px-6 whitespace-nowrap font-bold shadow-lg shadow-gold-500/10">
+        Quote Your Project
+      </a>
+    </div>
+  </div>
+</section>

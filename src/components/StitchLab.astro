@@ -1,0 +1,308 @@
+---
+export interface Props {
+  class?: string;
+}
+
+const { class: className = '' } = Astro.props;
+
+const showcaseDisciplines = [
+  {
+    id: 'puff',
+    title: '3D Puff Cap Digitizing',
+    subtitle: 'Engineered for curved structured headwear & 2.5mm EVA foam',
+    tag: 'Headwear Architecture',
+    stitches: '11,400',
+    runTime: '13.4 mins',
+    pullComp: '+0.42mm',
+    density: '0.36mm (Satin Capping)',
+    needle: 'Organ DBxK5 #75/11 Ballpoint',
+    threads: 'Madeira Polyneon 40 Gold #1725 / White #1801',
+    stabilizer: '2.5mm High-Density EVA Foam + Heavy Tearaway',
+    machineFormat: 'Tajima (.DST) / Barudan (.DST) Center-Out',
+    image: '/images/3d-puff-cap-macro.png',
+    summary: 'Sequenced from the cap center outward to eliminate seam shifting across stiff 6-panel trucker crowns. Features deliberate double-density satin capping stitches that clean-cut foam edges on machine trim cycles.',
+  },
+  {
+    id: 'merrowed',
+    title: 'Merrowed Custom Patches',
+    subtitle: 'Classic American workwear emblems with durable 3D border',
+    tag: 'Physical Patch Craft',
+    stitches: '14,800',
+    runTime: '17.2 mins',
+    pullComp: '+0.35mm',
+    density: '0.40mm Tatami / 0.38mm Satin',
+    needle: 'Organ DBxK5 #75/11 Sharp',
+    threads: 'Isacord Polyester 40 & Metallic Poly Gold',
+    stabilizer: 'Heavyweight Twill Base + Heat-Seal Iron-On Film',
+    machineFormat: 'Multi-Head Native DST + Overlock Border Run',
+    image: '/images/merrowed-patch-macro.png',
+    summary: 'Digitized with an internal cutline guide that allows precision post-embroidery perimeter die-cutting before the overlock merrowing machine wraps the edge with 3-ply border thread.',
+  },
+  {
+    id: 'woven',
+    title: 'High-Density Damask Woven Emblems',
+    subtitle: 'Micro-text resolution down to 1.5mm lettering height',
+    tag: 'Micro-Detail Weaving',
+    stitches: 'Jacquard Loom 100D',
+    runTime: 'Continuous High-Speed Warp',
+    pullComp: 'Zero Distortion Matrix',
+    density: 'Ultra-Fine Warp/Weft 100D',
+    needle: 'Air-Jet Shuttle Jacquard',
+    threads: '100% Damask Polyester & Lurex Metallic Weft',
+    stabilizer: 'Ultrasonic Laser-Cut Perimeter + Velcro Hook',
+    machineFormat: 'Vector CAD Weave File & Coordinate Specs',
+    image: '/images/woven-patch-macro.png',
+    summary: 'When standard embroidery cannot resolve microscopic typography or intricate corporate crests, our jacquard woven emblems deliver razor-sharp 100-denier thread clarity with sealed laser edges.',
+  },
+  {
+    id: 'chest',
+    title: 'Performance Piqué Left-Chest',
+    subtitle: 'Zero-puckering on technical stretch fabrics & corporate golf polos',
+    tag: 'Activewear Precision',
+    stitches: '6,850',
+    runTime: '8.1 mins',
+    pullComp: '+0.40mm',
+    density: '0.42mm Reduced Density',
+    needle: 'Organ DBxK5 #65/9 Light Ballpoint',
+    threads: 'Madeira Polyneon 40 Corporate Match',
+    stabilizer: '3.0oz No-Show PolyMesh Cutaway Backing',
+    machineFormat: 'Brother (.PES) / Melco (.EXP) / Tajima (.DST)',
+    image: '/images/left-chest-polo-macro.png',
+    summary: 'Heavy stitches on lightweight performance polyester cause unsightly fabric puckering. We modulate fill density by 15% and lay a stabilizing tatami underlay grid to anchor the knit fabric before top satin stitching.',
+  },
+];
+---
+
+<div class:list={['rounded-3xl border border-charcoal-700/80 bg-charcoal-900 shadow-2xl overflow-hidden', className]} id="stitch-lab-section">
+  {/* Lab Header */}
+  <div class="p-6 sm:p-8 border-b border-charcoal-800 bg-charcoal-950/80 flex flex-col md:flex-row md:items-end justify-between gap-4">
+    <div>
+      <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-mono uppercase tracking-wider text-gold-400 bg-gold-500/10 border border-gold-500/20 mb-2">
+        <span class="w-1.5 h-1.5 rounded-full bg-gold-400 animate-pulse"></span>
+        Interactive Craft Studio
+      </div>
+      <h2 class="text-2xl sm:text-3xl md:text-4xl font-display font-extrabold text-ivory-100 tracking-tight">
+        The Meridian Stitch Lab &trade;
+      </h2>
+      <p class="mt-2 text-xs sm:text-sm text-meridian-muted max-w-2xl">
+        Inspect real commercial stitch engineering across 4 specialized disciplines. Toggle between real macro sew-outs and machine-path vectors.
+      </p>
+    </div>
+
+    {/* Navigation Tabs */}
+    <div class="flex items-center gap-1.5 p-1 rounded-xl bg-charcoal-900 border border-charcoal-800 overflow-x-auto max-w-full">
+      {showcaseDisciplines.map((d, index) => (
+        <button
+          type="button"
+          class:list={[
+            'discipline-tab px-3.5 py-2 rounded-lg text-xs font-mono font-semibold transition-all whitespace-nowrap',
+            index === 0 ? 'active' : ''
+          ]}
+          data-target={d.id}
+        >
+          {d.title.split(' ')[0]} {d.title.split(' ')[1] || ''}
+        </button>
+      ))}
+    </div>
+  </div>
+
+  {/* Active Discipline Content Panels */}
+  {showcaseDisciplines.map((d, index) => (
+    <div 
+      class:list={[
+        'discipline-panel p-6 sm:p-8 lg:p-10 transition-opacity duration-300',
+        index === 0 ? 'block' : 'hidden'
+      ]}
+      id={`panel-${d.id}`}
+    >
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-center">
+        {/* Left Column: Visual Showcase & X-Ray Mode (7 Cols) */}
+        <div class="lg:col-span-7 space-y-4">
+          <div class="relative rounded-2xl overflow-hidden border border-charcoal-700 bg-charcoal-950 aspect-[4/3] group shadow-2xl">
+            {/* Real Macro Photograph */}
+            <img 
+              src={d.image} 
+              alt={d.title}
+              class="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
+              loading="lazy"
+              id={`img-${d.id}`}
+            />
+
+            {/* Simulated X-Ray Wireframe Stitch Layer (Toggled) */}
+            <div 
+              class="xray-layer absolute inset-0 bg-[#0F1318]/95 p-6 flex flex-col justify-center items-center opacity-0 pointer-events-none transition-opacity duration-300"
+              id={`xray-${d.id}`}
+            >
+              <div class="absolute inset-0 bg-[radial-gradient(#C6A66A_1px,transparent_1px)] [background-size:12px_12px] opacity-20"></div>
+              
+              {/* Digitized Vector Wireframe Graphic */}
+              <div class="relative z-10 w-full max-w-sm aspect-square border border-gold-400/30 rounded-xl p-4 flex flex-col items-center justify-center">
+                <svg class="w-48 h-48 text-gold-400 opacity-80" viewBox="0 0 200 200" fill="none">
+                  {/* Underlay Crosshatch Lines */}
+                  <line x1="20" y1="20" x2="180" y2="180" stroke="#C6A66A" stroke-width="0.8" stroke-dasharray="3,3" />
+                  <line x1="20" y1="180" x2="180" y2="20" stroke="#C6A66A" stroke-width="0.8" stroke-dasharray="3,3" />
+                  <circle cx="100" cy="100" r="75" stroke="#C6A66A" stroke-width="1.5" stroke-dasharray="4,2" />
+                  <circle cx="100" cy="100" r="60" stroke="#E4CA97" stroke-width="1" />
+                  {/* Satin Stitch Angles Simulation */}
+                  <polygon points="100,30 115,85 170,100 115,115 100,170 85,115 30,100 85,85" stroke="#F5F2EA" stroke-width="1.8" />
+                  <circle cx="100" cy="100" r="15" fill="#C6A66A" fill-opacity="0.3" stroke="#C6A66A" stroke-width="1.5" />
+                </svg>
+                <div class="mt-2 text-center">
+                  <span class="block text-xs font-mono font-bold text-gold-400 tracking-wider uppercase">
+                    Machine Vector Trajectory &bull; 0 Trims in Center
+                  </span>
+                  <span class="block text-[10px] font-mono text-meridian-muted mt-0.5">
+                    Center-Out Underlay Grid + Dynamic Pull Comp
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            {/* Top Bar Floating Controls */}
+            <div class="absolute top-4 left-4 right-4 flex items-center justify-between pointer-events-none z-20">
+              <span class="px-3 py-1 rounded-full bg-charcoal-900/90 backdrop-blur-md border border-charcoal-700 text-[11px] font-mono text-gold-400 font-bold">
+                {d.tag}
+              </span>
+
+              {/* View Toggle Button */}
+              <button
+                type="button"
+                class="xray-toggle-btn pointer-events-auto px-3 py-1 rounded-full bg-charcoal-900/90 hover:bg-gold-500/20 backdrop-blur-md border border-gold-500/40 text-[11px] font-mono text-ivory-100 flex items-center gap-1.5 transition-all shadow-lg active:scale-95"
+                data-target={d.id}
+              >
+                <span class="w-2 h-2 rounded-full bg-gold-400"></span>
+                <span class="toggle-text">Toggle Wireframe Paths</span>
+              </button>
+            </div>
+
+            {/* Bottom Status Ticker */}
+            <div class="absolute bottom-4 left-4 right-4 bg-charcoal-950/80 backdrop-blur-md border border-charcoal-800 rounded-lg px-4 py-2 flex items-center justify-between text-xs font-mono text-ivory-200">
+              <span>{d.stitches} Stitches</span>
+              <span class="text-meridian-muted">&bull;</span>
+              <span>{d.runTime} Runtime</span>
+              <span class="text-meridian-muted">&bull;</span>
+              <span class="text-gold-400">{d.pullComp} Pull-Comp</span>
+            </div>
+          </div>
+        </div>
+
+        {/* Right Column: Engineering Blueprint & Telemetry (5 Cols) */}
+        <div class="lg:col-span-5 space-y-6">
+          <div>
+            <div class="inline-flex items-center gap-2 px-2.5 py-0.5 rounded text-[10px] font-mono uppercase tracking-wider text-gold-400 bg-gold-500/10 border border-gold-500/20 mb-2">
+              Verified Production Spec
+            </div>
+            <h3 class="text-xl sm:text-2xl font-display font-bold text-ivory-100 leading-snug">
+              {d.title}
+            </h3>
+            <p class="text-xs font-mono text-gold-400 mt-1">
+              {d.subtitle}
+            </p>
+            <p class="mt-3 text-xs sm:text-sm text-meridian-muted leading-relaxed">
+              {d.summary}
+            </p>
+          </div>
+
+          {/* Technical Telemetry Specs Card */}
+          <div class="p-5 rounded-xl bg-charcoal-950 border border-charcoal-800 space-y-3 font-mono text-xs">
+            <div class="flex justify-between pb-2 border-b border-charcoal-850">
+              <span class="text-meridian-muted">Stitch Density:</span>
+              <span class="text-ivory-100 font-bold">{d.density}</span>
+            </div>
+            <div class="flex justify-between pb-2 border-b border-charcoal-850">
+              <span class="text-meridian-muted">Recommended Needle:</span>
+              <span class="text-ivory-100">{d.needle}</span>
+            </div>
+            <div class="flex justify-between pb-2 border-b border-charcoal-850">
+              <span class="text-meridian-muted">Calibrated Threads:</span>
+              <span class="text-gold-300 font-semibold">{d.threads}</span>
+            </div>
+            <div class="flex justify-between pb-2 border-b border-charcoal-850">
+              <span class="text-meridian-muted">Backing / Stabilizer:</span>
+              <span class="text-ivory-100">{d.stabilizer}</span>
+            </div>
+            <div class="flex justify-between">
+              <span class="text-meridian-muted">Output Formats:</span>
+              <span class="text-gold-400 font-bold">{d.machineFormat}</span>
+            </div>
+          </div>
+
+          {/* Dual Action CTAs */}
+          <div class="flex flex-col sm:flex-row items-center gap-3">
+            <a 
+              href={`/get-a-quote/?discipline=${d.id}`} 
+              class="btn-primary w-full sm:w-auto text-center text-xs py-3.5 px-6 font-bold shadow-gold-glow"
+            >
+              Quote This Discipline
+            </a>
+            <a 
+              href="/portfolio/" 
+              class="btn-secondary w-full sm:w-auto text-center text-xs py-3.5 px-6 font-semibold"
+            >
+              View More Sew-Outs &rarr;
+            </a>
+          </div>
+        </div>
+      </div>
+    </div>
+  ))}
+</div>
+
+<style>
+  .discipline-tab {
+    @apply text-meridian-muted hover:text-ivory-100 hover:bg-charcoal-800;
+  }
+  .discipline-tab.active {
+    @apply bg-gold-500 text-charcoal-950 font-bold shadow-md;
+  }
+</style>
+
+<script>
+  function initStitchLab() {
+    const tabs = document.querySelectorAll('.discipline-tab');
+    const panels = document.querySelectorAll('.discipline-panel');
+    const toggleBtns = document.querySelectorAll('.xray-toggle-btn');
+
+    tabs.forEach(tab => {
+      tab.addEventListener('click', () => {
+        tabs.forEach(t => t.classList.remove('active'));
+        tab.classList.add('active');
+
+        const targetId = tab.getAttribute('data-target');
+        panels.forEach(p => {
+          if (p.id === `panel-${targetId}`) {
+            p.classList.remove('hidden');
+            p.classList.add('block');
+          } else {
+            p.classList.remove('block');
+            p.classList.add('hidden');
+          }
+        });
+      });
+    });
+
+    toggleBtns.forEach(btn => {
+      btn.addEventListener('click', () => {
+        const targetId = btn.getAttribute('data-target');
+        const xray = document.getElementById(`xray-${targetId}`);
+        const textSpan = btn.querySelector('.toggle-text');
+
+        if (!xray) return;
+
+        const isVisible = xray.classList.contains('opacity-100');
+        if (isVisible) {
+          xray.classList.remove('opacity-100', 'pointer-events-auto');
+          xray.classList.add('opacity-0', 'pointer-events-none');
+          if (textSpan) textSpan.textContent = 'Toggle Wireframe Paths';
+        } else {
+          xray.classList.remove('opacity-0', 'pointer-events-none');
+          xray.classList.add('opacity-100', 'pointer-events-auto');
+          if (textSpan) textSpan.textContent = 'Show Realistic Sew-Out';
+        }
+      });
+    });
+  }
+
+  initStitchLab();
+  document.addEventListener('astro:page-load', initStitchLab);
+</script>

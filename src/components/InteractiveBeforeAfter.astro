@@ -1,0 +1,232 @@
+---
+export interface Props {
+  class?: string;
+}
+
+const { class: className = '' } = Astro.props;
+---
+
+<div class:list={['relative rounded-2xl overflow-hidden border border-charcoal-700/80 bg-charcoal-900 shadow-2xl', className]}>
+  <div class="p-4 sm:p-6 border-b border-charcoal-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+    <div>
+      <div class="inline-flex items-center gap-2 px-2.5 py-0.5 rounded-full text-[11px] font-mono uppercase tracking-wider text-gold-400 bg-gold-500/10 border border-gold-500/20 mb-1">
+        <span class="w-1.5 h-1.5 rounded-full bg-gold-400 animate-pulse"></span>
+        Interactive Quality Inspector
+      </div>
+      <h3 class="text-base sm:text-lg font-display font-bold text-ivory-100">
+        From Flat Artwork to Flawless Sew-Out
+      </h3>
+    </div>
+    <div class="flex items-center gap-2 text-xs font-mono">
+      <span class="px-2.5 py-1 rounded bg-charcoal-800 border border-charcoal-700 text-ivory-300">
+        Drag slider to inspect &harr;
+      </span>
+    </div>
+  </div>
+
+  {/* Interactive Comparison Canvas Container */}
+  <div class="relative w-full aspect-[16/10] sm:aspect-[16/9] select-none overflow-hidden group" id="before-after-container">
+    {/* Underneath: The Machine Sew-Out (AFTER) */}
+    <div class="absolute inset-0 w-full h-full bg-gradient-to-br from-charcoal-950 via-[#12161D] to-charcoal-900 flex items-center justify-center p-6">
+      {/* Background Twill Texture Grid */}
+      <div class="absolute inset-0 opacity-15 pointer-events-none bg-[radial-gradient(#C6A66A_1.5px,transparent_1.5px)] [background-size:16px_16px]"></div>
+      
+      {/* Realistic Embroidered Compass Emblem Render */}
+      <div class="relative w-full max-w-md aspect-square rounded-full border-4 border-gold-500/80 shadow-[0_0_40px_rgba(198,166,106,0.3)] bg-charcoal-950 p-6 flex flex-col items-center justify-center text-center overflow-hidden">
+        {/* Embroidered Thread Texture Overlay (SVG Stitches) */}
+        <svg class="absolute inset-0 w-full h-full pointer-events-none opacity-40" viewBox="0 0 400 400">
+          <defs>
+            <pattern id="stitch-pat" width="6" height="4" patternUnits="userSpaceOnUse" patternTransform="rotate(35)">
+              <line x1="0" y1="0" x2="4" y2="4" stroke="#C6A66A" stroke-width="1.2" stroke-linecap="round" />
+            </pattern>
+            <radialGradient id="thread-glow" cx="50%" cy="50%" r="50%">
+              <stop offset="0%" stop-color="#E4CA97" stop-opacity="0.3" />
+              <stop offset="100%" stop-color="#C6A66A" stop-opacity="0" />
+            </radialGradient>
+          </defs>
+          <rect width="100%" height="100%" fill="url(#stitch-pat)" />
+          <circle cx="200" cy="200" r="180" fill="url(#thread-glow)" />
+        </svg>
+
+        {/* Emulated 3D Satin & Tatami Stitchwork */}
+        <div class="relative z-10 flex flex-col items-center justify-center">
+          <div class="w-24 h-24 sm:w-28 sm:h-28 rounded-full border-2 border-dashed border-gold-400/90 flex items-center justify-center mb-3 shadow-[0_4px_12px_rgba(0,0,0,0.6)]">
+            <svg class="w-16 h-16 sm:w-20 sm:h-20 text-gold-400 drop-shadow-[0_2px_4px_rgba(0,0,0,0.8)]" viewBox="0 0 100 100" fill="none">
+              {/* Compass Star with Realistic Shading */}
+              <polygon points="50,5 57,38 95,50 57,62 50,95 43,62 5,50 43,38" fill="url(#gold-satin)" stroke="#E4CA97" stroke-width="1.5" />
+              <polygon points="50,15 55,42 85,50 55,58 50,85 45,58 15,50 45,42" fill="#8A6D38" opacity="0.6" />
+              <circle cx="50" cy="50" r="12" fill="#171C23" stroke="#C6A66A" stroke-width="2" />
+              <circle cx="50" cy="50" r="5" fill="#E4CA97" />
+              <defs>
+                <linearGradient id="gold-satin" x1="0%" y1="0%" x2="100%" y2="100%">
+                  <stop offset="0%" stop-color="#F5F2EA" />
+                  <stop offset="35%" stop-color="#D8B67A" />
+                  <stop offset="70%" stop-color="#C6A66A" />
+                  <stop offset="100%" stop-color="#8A6D38" />
+                </linearGradient>
+              </defs>
+            </svg>
+          </div>
+
+          <span class="text-xs sm:text-sm font-mono tracking-widest uppercase font-bold text-ivory-100 drop-shadow">
+            MERIDIAN STITCHWORKS
+          </span>
+          <span class="text-[10px] font-mono text-gold-400 tracking-wider mt-0.5">
+            11,400 STITCHES &bull; ZERO PUCKERS
+          </span>
+        </div>
+
+        {/* Outer Merrowed Ring Detail */}
+        <div class="absolute inset-1 rounded-full border border-gold-500/40 pointer-events-none"></div>
+      </div>
+
+      {/* Floating Telemetry Tag (AFTER) */}
+      <div class="absolute top-4 right-4 bg-charcoal-900/90 backdrop-blur-md border border-gold-500/40 px-3 py-1.5 rounded-lg text-right z-20 pointer-events-none shadow-lg">
+        <span class="block text-[10px] font-mono uppercase tracking-widest text-gold-400 font-bold">
+          Sew-Out Simulation
+        </span>
+        <span class="block text-[11px] font-mono text-ivory-200">
+          Tajima DST &bull; 850 RPM
+        </span>
+      </div>
+    </div>
+
+    {/* On Top: Flat 2D Vector Artwork (BEFORE) - Clipped by width */}
+    <div 
+      class="absolute inset-0 w-1/2 h-full bg-charcoal-800 border-r-2 border-gold-400 overflow-hidden flex items-center justify-center p-6 will-change-[width]" 
+      id="before-clip-layer"
+    >
+      {/* 2D Flat Graphic Layout */}
+      <div class="absolute inset-0 bg-[#222933] flex items-center justify-center p-6 w-[200%] max-w-none transform -translate-x-0" id="before-content-wrapper">
+        <div class="relative w-full max-w-md aspect-square rounded-full border-4 border-charcoal-600 bg-charcoal-900 p-6 flex flex-col items-center justify-center text-center opacity-85">
+          <div class="w-24 h-24 sm:w-28 sm:h-28 rounded-full border border-charcoal-600 flex items-center justify-center mb-3 bg-charcoal-800">
+            {/* Flat Vector Star */}
+            <svg class="w-16 h-16 sm:w-20 sm:h-20 text-charcoal-400" viewBox="0 0 100 100" fill="none">
+              <polygon points="50,5 57,38 95,50 57,62 50,95 43,62 5,50 43,38" fill="#5A6678" />
+              <circle cx="50" cy="50" r="10" fill="#2E3846" />
+            </svg>
+          </div>
+
+          <span class="text-xs sm:text-sm font-sans tracking-wider uppercase font-bold text-charcoal-300">
+            CLIENT VECTOR ART
+          </span>
+          <span class="text-[10px] font-mono text-charcoal-400 tracking-wider mt-0.5">
+            FLAT 2D RGB/CMYK GRAPHIC
+          </span>
+        </div>
+      </div>
+
+      {/* Floating Telemetry Tag (BEFORE) */}
+      <div class="absolute top-4 left-4 bg-charcoal-900/90 backdrop-blur-md border border-charcoal-600 px-3 py-1.5 rounded-lg text-left z-20 pointer-events-none shadow-lg">
+        <span class="block text-[10px] font-mono uppercase tracking-widest text-charcoal-300 font-bold">
+          Input Artwork
+        </span>
+        <span class="block text-[11px] font-mono text-charcoal-400">
+          Raw AI / PDF / SVG
+        </span>
+      </div>
+    </div>
+
+    {/* Center Slider Controller Handle */}
+    <div 
+      class="absolute top-0 bottom-0 left-1/2 w-8 -ml-4 flex flex-col items-center justify-center cursor-ew-resize z-30 pointer-events-none"
+      id="slider-handle"
+    >
+      <div class="w-0.5 h-full bg-gold-400 shadow-[0_0_10px_#C6A66A]"></div>
+      <div class="absolute w-8 h-8 rounded-full bg-gold-400 text-charcoal-950 flex items-center justify-center shadow-lg border-2 border-ivory-100 font-bold text-xs">
+        <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M8 9l-3 3 3 3m8-6l3 3-3 3" />
+        </svg>
+      </div>
+    </div>
+  </div>
+
+  {/* Technical Calibration Breakdown Bar */}
+  <div class="p-4 sm:p-5 bg-charcoal-950 border-t border-charcoal-800 grid grid-cols-2 sm:grid-cols-4 gap-3 text-center">
+    <div class="p-2 rounded bg-charcoal-900/60 border border-charcoal-800">
+      <span class="block text-[10px] font-mono uppercase text-meridian-muted">Underlay Sequence</span>
+      <span class="block text-xs sm:text-sm font-mono font-bold text-gold-400">Double Tatami + Edge-Walk</span>
+    </div>
+    <div class="p-2 rounded bg-charcoal-900/60 border border-charcoal-800">
+      <span class="block text-[10px] font-mono uppercase text-meridian-muted">Pull Compensation</span>
+      <span class="block text-xs sm:text-sm font-mono font-bold text-ivory-100">+0.38mm Calibrated</span>
+    </div>
+    <div class="p-2 rounded bg-charcoal-900/60 border border-charcoal-800">
+      <span class="block text-[10px] font-mono uppercase text-meridian-muted">Jump / Trim Cycles</span>
+      <span class="block text-xs sm:text-sm font-mono font-bold text-gold-400">Optimized Minimum Jumps</span>
+    </div>
+    <div class="p-2 rounded bg-charcoal-900/60 border border-charcoal-800">
+      <span class="block text-[10px] font-mono uppercase text-meridian-muted">Machine Tolerance</span>
+      <span class="block text-xs sm:text-sm font-mono font-bold text-ivory-100">&plusmn;0.1mm Stitch Precision</span>
+    </div>
+  </div>
+</div>
+
+<script>
+  function initBeforeAfterSlider() {
+    const container = document.getElementById('before-after-container') as HTMLElement | null;
+    const clipLayer = document.getElementById('before-clip-layer') as HTMLElement | null;
+    const handle = document.getElementById('slider-handle') as HTMLElement | null;
+    const contentWrapper = document.getElementById('before-content-wrapper') as HTMLElement | null;
+
+    if (!container || !clipLayer || !handle || !contentWrapper) return;
+
+    const _container = container;
+    const _clipLayer = clipLayer;
+    const _handle = handle;
+    const _contentWrapper = contentWrapper;
+
+    let isDragging = false;
+
+    function updateSlider(clientX: number) {
+      const rect = _container.getBoundingClientRect();
+      const x = Math.max(0, Math.min(clientX - rect.left, rect.width));
+      const percentage = (x / rect.width) * 100;
+
+      _clipLayer.style.width = `${percentage}%`;
+      _handle.style.left = `${percentage}%`;
+      _contentWrapper.style.width = `${rect.width}px`;
+    }
+
+    // Set initial content wrapper width matching container
+    function syncWidth() {
+      const rect = _container.getBoundingClientRect();
+      _contentWrapper.style.width = `${rect.width}px`;
+    }
+    syncWidth();
+    window.addEventListener('resize', syncWidth);
+
+    _container.addEventListener('mousedown', (e) => {
+      isDragging = true;
+      updateSlider(e.clientX);
+    });
+
+    window.addEventListener('mouseup', () => {
+      isDragging = false;
+    });
+
+    window.addEventListener('mousemove', (e) => {
+      if (!isDragging) return;
+      updateSlider(e.clientX);
+    });
+
+    // Touch events
+    _container.addEventListener('touchstart', (e) => {
+      isDragging = true;
+      if (e.touches[0]) updateSlider(e.touches[0].clientX);
+    }, { passive: true });
+
+    window.addEventListener('touchend', () => {
+      isDragging = false;
+    });
+
+    _container.addEventListener('touchmove', (e) => {
+      if (!isDragging) return;
+      if (e.touches[0]) updateSlider(e.touches[0].clientX);
+    }, { passive: true });
+  }
+
+  // Run on page load and Astro view transitions
+  initBeforeAfterSlider();
+  document.addEventListener('astro:page-load', initBeforeAfterSlider);
+</script>

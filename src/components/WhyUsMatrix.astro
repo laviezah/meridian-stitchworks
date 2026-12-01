@@ -1,0 +1,69 @@
+---
+// WhyUsMatrix.astro - High-impact, minimal-text commercial comparison
+export interface Props {
+  class?: string;
+}
+
+const { class: className = '' } = Astro.props;
+
+const comparisonPoints = [
+  {
+    issue: 'Thread Breaks on Multi-Heads',
+    cheapWay: 'Excessive breaks, untrimmed jump stitches, birdnesting under needle plate.',
+    meridianWay: 'Zero-break guarantee. Calibrated stitch pathing and density for every substrate.',
+  },
+  {
+    issue: 'Cap Crown Distortion & 3D Puff',
+    cheapWay: 'Blown-out foam edges, jagged letters, and puckering across the center cap seam.',
+    meridianWay: 'Center-out sequencing with double-density satin capping that clean-cuts foam.',
+  },
+  {
+    issue: 'Turnaround & Revisions',
+    cheapWay: 'Slow turnaround, unreturned emails, and fees charged for minor adjustments.',
+    meridianWay: '12–24h standard delivery, urgent rush available, and 100% free minor edits.',
+  },
+  {
+    issue: 'Support & Accountability',
+    cheapWay: 'Anonymous freelance platforms with zero accountability for ruined garments.',
+    meridianWay: 'Dedicated US project managers backed by master artisans in Karachi, Pakistan.',
+  },
+];
+---
+
+<section class:list={['py-16 sm:py-20 bg-charcoal-900 border-b border-charcoal-800', className]}>
+  <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+    <div class="text-center max-w-2xl mx-auto mb-12">
+      <span class="section-tag">The Commercial Difference</span>
+      <h2 class="text-2xl sm:text-3xl md:text-4xl font-display font-extrabold text-ivory-100 tracking-tight">
+        Engineered to End Machine Downtime
+      </h2>
+      <p class="mt-2 text-xs sm:text-sm text-meridian-muted">
+        Why commercial apparel decorators, uniform suppliers, and contract embroidery shops switch to Meridian.
+      </p>
+    </div>
+
+    {/* Clean Comparison Grid */}
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-5 max-w-5xl mx-auto">
+      {comparisonPoints.map((item) => (
+        <div class="rounded-xl border border-charcoal-800 bg-charcoal-950/70 p-5 flex flex-col justify-between">
+          <div class="font-display font-bold text-sm text-ivory-100 mb-3 flex items-center justify-between">
+            <span>{item.issue}</span>
+            <span class="w-1.5 h-1.5 rounded-full bg-gold-400"></span>
+          </div>
+
+          <div class="space-y-2.5 text-xs">
+            <div class="p-2.5 rounded-lg bg-red-950/20 border border-red-900/30 text-rose-300 flex items-start gap-2">
+              <span class="text-rose-400 font-bold flex-shrink-0 mt-0.5">&times;</span>
+              <span class="leading-relaxed">{item.cheapWay}</span>
+            </div>
+
+            <div class="p-2.5 rounded-lg bg-gold-950/20 border border-gold-500/30 text-ivory-100 flex items-start gap-2">
+              <span class="text-gold-400 font-bold flex-shrink-0 mt-0.5">&check;</span>
+              <span class="leading-relaxed font-medium">{item.meridianWay}</span>
+            </div>
+          </div>
+        </div>
+      ))}
+    </div>
+  </div>
+</section>

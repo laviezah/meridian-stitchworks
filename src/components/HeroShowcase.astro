@@ -1,0 +1,60 @@
+---
+// HeroShowcase.astro - Sleek visual showcase widget for the Homepage Hero
+export interface Props {
+  class?: string;
+}
+
+const { class: className = '' } = Astro.props;
+---
+
+<div class:list={['relative w-full max-w-lg mx-auto lg:max-w-none group', className]}>
+  {/* Ambient gold glow behind image */}
+  <div class="absolute -inset-1 bg-gradient-to-r from-gold-500/20 to-gold-400/10 rounded-3xl blur-xl opacity-75 group-hover:opacity-100 transition duration-1000 pointer-events-none"></div>
+
+  {/* Main showcase container */}
+  <div class="relative rounded-2xl border border-charcoal-700/80 bg-charcoal-900/90 shadow-2xl overflow-hidden backdrop-blur-sm">
+    {/* Top Header Strip */}
+    <div class="px-4 py-3 bg-charcoal-950/90 border-b border-charcoal-800 flex items-center justify-between text-xs font-mono">
+      <div class="flex items-center gap-2">
+        <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+        <span class="text-ivory-200 font-semibold tracking-wider uppercase text-[11px]">🇺🇸 American Production Standard</span>
+      </div>
+      <span class="text-gold-400 text-[11px] font-bold">Tajima .DST &bull; 850 RPM</span>
+    </div>
+
+    {/* Hero Visual Image */}
+    <div class="relative aspect-[4/3] overflow-hidden bg-charcoal-950">
+      <img
+        src="/images/3d-puff-cap-macro.png"
+        alt="3D puff embroidery on structured cap crown"
+        class="w-full h-full object-cover object-center transform group-hover:scale-105 transition-transform duration-700 ease-out"
+        loading="eager"
+      />
+
+      {/* Floating Pill Badges */}
+      <div class="absolute top-3 left-3 bg-charcoal-950/85 backdrop-blur-md border border-charcoal-700/80 px-2.5 py-1 rounded-md text-[10px] font-mono text-ivory-200 shadow-lg">
+        3D Puff &bull; Richardson 112
+      </div>
+
+      <div class="absolute bottom-3 right-3 bg-charcoal-950/85 backdrop-blur-md border border-gold-500/40 px-2.5 py-1 rounded-md text-[10px] font-mono text-gold-400 font-semibold shadow-lg">
+        +0.42mm Pull Comp
+      </div>
+    </div>
+
+    {/* Bottom Telemetry Metrics */}
+    <div class="p-3.5 bg-charcoal-950/95 border-t border-charcoal-800 grid grid-cols-3 gap-2 text-center text-xs font-mono">
+      <div class="p-1.5 rounded bg-charcoal-900/80 border border-charcoal-800/80">
+        <span class="block text-[9px] uppercase text-meridian-muted">Stitch Count</span>
+        <span class="block font-bold text-gold-400">11,400</span>
+      </div>
+      <div class="p-1.5 rounded bg-charcoal-900/80 border border-charcoal-800/80">
+        <span class="block text-[9px] uppercase text-meridian-muted">Foam Base</span>
+        <span class="block font-bold text-ivory-100">2.5mm EVA</span>
+      </div>
+      <div class="p-1.5 rounded bg-charcoal-900/80 border border-charcoal-800/80">
+        <span class="block text-[9px] uppercase text-meridian-muted">Needle</span>
+        <span class="block font-bold text-gold-400">#75/11 Ball</span>
+      </div>
+    </div>
+  </div>
+</div>
