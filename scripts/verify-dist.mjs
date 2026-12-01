@@ -1,7 +1,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-const distDir = path.resolve('dist');
+const clientDir = path.resolve('dist/client');
+const distDir = fs.existsSync(clientDir) ? clientDir : path.resolve('dist');
 
 const checkPages = [
   'index.html',

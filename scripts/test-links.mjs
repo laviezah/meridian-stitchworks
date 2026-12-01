@@ -1,7 +1,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-const DIST_DIR = path.resolve('dist');
+const clientDir = path.resolve('dist/client');
+const DIST_DIR = fs.existsSync(clientDir) ? clientDir : path.resolve('dist');
 
 function findHtmlFiles(dir, fileList = []) {
   if (!fs.existsSync(dir)) return fileList;

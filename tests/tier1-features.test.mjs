@@ -156,8 +156,9 @@ describe('Feature 2: Canonical Routing & Inversions', () => {
   });
 
   it('T1.2.5: Sitemap XML file exists in dist and lists valid site URLs', () => {
-    const sitemap0Path = path.join(process.cwd(), 'dist', 'sitemap-0.xml');
-    const sitemapIndexPath = path.join(process.cwd(), 'dist', 'sitemap-index.xml');
+    const effectiveDist = fs.existsSync(path.join(process.cwd(), 'dist', 'client')) ? path.join(process.cwd(), 'dist', 'client') : path.join(process.cwd(), 'dist');
+    const sitemap0Path = path.join(effectiveDist, 'sitemap-0.xml');
+    const sitemapIndexPath = path.join(effectiveDist, 'sitemap-index.xml');
     const hasSitemap = fs.existsSync(sitemap0Path) || fs.existsSync(sitemapIndexPath);
     assert.ok(hasSitemap, 'dist/ must contain sitemap-0.xml or sitemap-index.xml');
 
@@ -192,7 +193,8 @@ describe('Feature 3: Brand Ethos & Design Excellence', () => {
   });
 
   it('T1.3.3: CSS design tokens (charcoal, ivory, gold) are compiled and present in styling', () => {
-    const astroDir = path.join(process.cwd(), 'dist', '_astro');
+    const effectiveDist = fs.existsSync(path.join(process.cwd(), 'dist', 'client')) ? path.join(process.cwd(), 'dist', 'client') : path.join(process.cwd(), 'dist');
+    const astroDir = path.join(effectiveDist, '_astro');
     assert.ok(fs.existsSync(astroDir), 'dist/_astro directory must exist');
     const cssFiles = fs.readdirSync(astroDir).filter(f => f.endsWith('.css'));
     assert.ok(cssFiles.length > 0, 'Must have at least one compiled CSS file');

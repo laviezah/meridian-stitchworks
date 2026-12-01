@@ -470,7 +470,14 @@ export function loadHtml(filePath) {
 export function resolveDistRoute(route, distDir = 'dist') {
   const clean = route.replace(/^\/+/, '').replace(/\/+$/, '');
   const workspaceRoot = process.cwd();
-  const base = path.isAbsolute(distDir) ? distDir : path.join(workspaceRoot, distDir);
+  let targetDir = distDir;
+  if (targetDir === 'dist') {
+    const clientDir = path.join(workspaceRoot, 'dist', 'client');
+    if (fs.existsSync(clientDir)) {
+      targetDir = clientDir;
+    }
+  }
+  const base = path.isAbsolute(targetDir) ? targetDir : path.join(workspaceRoot, targetDir);
 
   if (clean === '') {
     return path.join(base, 'index.html');

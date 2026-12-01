@@ -30,7 +30,7 @@ const {
   </div>
 
   {/* Interactive Quote Form */}
-  <form id="meridian-quote-form" class="space-y-8" action="#" method="POST" novalidate>
+  <form id="meridian-quote-form" class="space-y-8" action="/api/quote" method="POST" enctype="multipart/form-data" novalidate>
     {/* Hidden radio inputs for programmatic accessibility and test compatibility */}
     <div class="sr-only" aria-hidden="true">
       <input type="radio" name="service_type" value="digitizing" id="service-digitizing" data-service="digitizing" checked={defaultService === 'digitizing'} />
@@ -1184,7 +1184,26 @@ const {
         '</svg>' +
         '<span>Processing Request...</span>';
 
-      // Simulated network processing delay
+      // Send payload to backend API endpoint asynchronously if available
+      try {
+        var formData = new FormData(form);
+        fetch('/api/quote', {
+          method: 'POST',
+          body: formData
+        }).then(function(res) {
+          return res.json();
+        }).then(function(data) {
+          if (data && data.reference) {
+            quoteTicketRef = data.reference;
+          }
+        }).catch(function() {
+          // Graceful fallback to local quote reference
+        });
+      } catch (err) {
+        // Fallback
+      }
+
+      // Render confirmation receipt after processing delay
       setTimeout(function() {
         feedbackContainer.className = 'mb-6 p-6 sm:p-8 rounded-xl bg-charcoal-900/95 border-2 border-gold-500/60 shadow-craft text-ivory-100 animate-fade-in';
         feedbackContainer.innerHTML = '<div class="space-y-6">' +
