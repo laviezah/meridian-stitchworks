@@ -53,8 +53,13 @@ export default {
       },
       boxShadow: {
         'craft': '0 4px 20px -2px rgba(15, 18, 23, 0.4), 0 2px 6px -1px rgba(15, 18, 23, 0.3)',
+        'craft-lift': '0 12px 30px -4px rgba(15, 18, 23, 0.6), 0 4px 12px -2px rgba(15, 18, 23, 0.4)',
+        'tactile': '0 2px 8px -1px rgba(0, 0, 0, 0.3), 0 1px 3px -1px rgba(0, 0, 0, 0.2)',
         'gold-glow': '0 0 25px -5px rgba(198, 166, 106, 0.25)',
         'subtle': '0 2px 10px rgba(0, 0, 0, 0.04)',
+      },
+      transitionTimingFunction: {
+        'craft-spring': 'cubic-bezier(0.16, 1, 0.3, 1)',
       },
     },
   },

@@ -25,19 +25,18 @@ const comparisonPoints = [
   {
     issue: 'Support & Accountability',
     cheapWay: 'Anonymous freelance platforms with zero accountability for ruined garments.',
-    meridianWay: 'Dedicated US project managers backed by master artisans in Karachi, Pakistan.',
+    meridianWay: 'Dedicated US production specialists and master digitizers committed to domestic quality and accountability.',
   },
 ];
 ---
 
-<section class:list={['py-16 sm:py-20 bg-charcoal-900 border-b border-charcoal-800', className]}>
+<section class:list={['py-16 sm:py-24 bg-charcoal-900 border-b border-charcoal-800', className]}>
   <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
     <div class="text-center max-w-2xl mx-auto mb-12">
-      <span class="section-tag">The Commercial Difference</span>
       <h2 class="text-2xl sm:text-3xl md:text-4xl font-display font-extrabold text-ivory-100 tracking-tight">
         Engineered to End Machine Downtime
       </h2>
-      <p class="mt-2 text-xs sm:text-sm text-meridian-muted">
+      <p class="mt-3 text-sm text-meridian-muted leading-relaxed">
         Why commercial apparel decorators, uniform suppliers, and contract embroidery shops switch to Meridian.
       </p>
     </div>
@@ -45,7 +44,7 @@ const comparisonPoints = [
     {/* Clean Comparison Grid */}
     <div class="grid grid-cols-1 md:grid-cols-2 gap-5 max-w-5xl mx-auto">
       {comparisonPoints.map((item) => (
-        <div class="rounded-xl border border-charcoal-800 bg-charcoal-950/70 p-5 flex flex-col justify-between">
+        <div class="rounded-xl border border-charcoal-800 bg-charcoal-950/70 p-5 flex flex-col justify-between hover:border-gold-500/40 hover:-translate-y-0.5 hover:shadow-craft transition-all duration-300">
           <div class="font-display font-bold text-sm text-ivory-100 mb-3 flex items-center justify-between">
             <span>{item.issue}</span>
             <span class="w-1.5 h-1.5 rounded-full bg-gold-400"></span>

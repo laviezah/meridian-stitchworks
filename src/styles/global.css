@@ -15,6 +15,7 @@
     background-color: #171C23;
     color: #F5F2EA;
     font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    caret-color: #C6A66A;
   }
 
   body {
@@ -26,9 +27,30 @@
     -webkit-font-smoothing: antialiased;
   }
 
+  /* Custom craft scrollbars (Firefox & WebKit) */
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: #2A3341 #0F1217;
+  }
+  ::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+  ::-webkit-scrollbar-track {
+    background: #0F1217;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: #2A3341;
+    border-radius: 4px;
+    border: 2px solid #0F1217;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: #C6A66A;
+  }
+
   ::selection {
-    background-color: #C6A66A;
-    color: #171C23;
+    background-color: #B22234;
+    color: #FFFFFF;
   }
 
   /* Focus visible accessibility */
@@ -57,19 +79,33 @@
 
 @layer components {
   .btn-primary {
-    @apply inline-flex items-center justify-center px-6 py-3 text-sm font-semibold tracking-wide uppercase transition-all duration-200 rounded bg-gold-500 text-charcoal-950 hover:bg-gold-400 active:scale-[0.98] shadow-md hover:shadow-gold-glow focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-400 focus-visible:ring-offset-2 focus-visible:ring-offset-charcoal-900;
+    @apply inline-flex items-center justify-center px-6 py-3 text-sm font-semibold tracking-wide uppercase transition-all duration-200 ease-out rounded bg-gold-500 text-charcoal-950 hover:bg-gold-400 active:translate-y-[1px] active:scale-[0.98] shadow-md hover:shadow-craft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-400 focus-visible:ring-offset-2 focus-visible:ring-offset-charcoal-900 cursor-pointer;
   }
 
   .btn-secondary {
-    @apply inline-flex items-center justify-center px-6 py-3 text-sm font-semibold tracking-wide uppercase transition-all duration-200 rounded border border-gold-500/50 text-ivory-100 bg-charcoal-800/80 hover:bg-gold-500/10 hover:border-gold-400 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-400;
+    @apply inline-flex items-center justify-center px-6 py-3 text-sm font-semibold tracking-wide uppercase transition-all duration-200 ease-out rounded border border-gold-500/50 text-ivory-100 bg-charcoal-800/80 hover:bg-gold-500/10 hover:border-gold-400 active:translate-y-[1px] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-400 cursor-pointer;
   }
 
   .btn-outline {
-    @apply inline-flex items-center justify-center px-5 py-2.5 text-xs font-semibold tracking-wider uppercase transition-all duration-200 rounded border border-charcoal-600 text-ivory-200 hover:border-ivory-100 hover:text-white;
+    @apply inline-flex items-center justify-center px-5 py-2.5 text-xs font-semibold tracking-wider uppercase transition-all duration-200 ease-out rounded border border-charcoal-600 text-ivory-200 hover:border-ivory-100 hover:text-white active:translate-y-[1px] active:scale-[0.98] cursor-pointer;
   }
 
   .card-surface {
-    @apply bg-charcoal-850/90 border border-charcoal-700/80 rounded-lg backdrop-blur-sm transition-all duration-300 hover:border-gold-500/40 hover:shadow-craft;
+    @apply bg-charcoal-850/90 border border-charcoal-700/80 rounded-lg backdrop-blur-sm transition-all duration-300 hover:border-gold-500/40 hover:-translate-y-0.5 hover:shadow-craft;
+  }
+
+  .craft-card {
+    @apply bg-charcoal-900/90 border border-charcoal-800 rounded-xl transition-all duration-300 hover:border-gold-500/40 hover:-translate-y-0.5 hover:shadow-craft;
+  }
+
+  .photo-frame-zoom {
+    @apply overflow-hidden rounded-lg;
+  }
+  .photo-frame-zoom img {
+    @apply transition-transform duration-500 ease-out;
+  }
+  .photo-frame-zoom:hover img {
+    @apply scale-[1.03];
   }
 
   .section-tag {
