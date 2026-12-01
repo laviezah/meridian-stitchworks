@@ -17,10 +17,18 @@
   "dependencies": {
     "@astrojs/check": "^0.9.4",
     "@astrojs/node": "^9.5.5",
+    "@astrojs/react": "^7.1.0",
     "@astrojs/sitemap": "^3.2.1",
     "@astrojs/tailwind": "^5.1.5",
+    "@types/three": "^0.187.0",
     "astro": "^5.4.2",
+    "framer-motion": "^14.14.0",
+    "lucide-react": "^1.85.0",
+    "motion": "^14.14.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
     "tailwindcss": "^3.4.17",
+    "three": "^0.187.0",
     "typescript": "^5.7.3"
   }
 }

@@ -4,18 +4,25 @@ export default {
   theme: {
     extend: {
       colors: {
+        navy: {
+          500: '#0F233F',
+          900: '#081323',
+        },
+        crimson: {
+          500: '#B22234',
+        },
         charcoal: {
           950: '#0F1217',
-          900: '#171C23', // Primary Deep Charcoal
-          850: '#1B212A',
-          800: '#1F2630', // Elevated Surface
+          900: '#0F1B2D', // Updated to new Charcoal
+          850: '#15253F',
+          800: '#1F2630',
           700: '#2A3341',
           600: '#3A4659',
         },
         ivory: {
-          50: '#FDFCF9',
-          100: '#F5F2EA', // Primary Warm Ivory
-          200: '#EDE8DC',
+          50: '#FFFFFF',
+          100: '#F6F7F9', // New Soft Ivory
+          200: '#E9ECF1',
           300: '#DFD8C5',
           400: '#CEC4AB',
           900: '#2B2821',

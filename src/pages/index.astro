@@ -1,11 +1,12 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
-import Hero from '../components/Hero.astro';
-import HeroShowcase from '../components/HeroShowcase.astro';
+import { HeroFlag3D } from '../meridian-2/components/HeroFlag3D';
+import { PatchStudio3D } from '../meridian-2/components/PatchStudio3D';
+import { EstimatorWrapper } from '../meridian-2/components/EstimatorWrapper';
+import { ArchiveWrapper } from '../meridian-2/components/ArchiveWrapper';
+
 import TrustBadges from '../components/TrustBadges.astro';
 import InteractiveBeforeAfter from '../components/InteractiveBeforeAfter.astro';
-import WorkGallery from '../components/WorkGallery.astro';
-import StitchEstimator from '../components/StitchEstimator.astro';
 import WhyUsMatrix from '../components/WhyUsMatrix.astro';
 import DomesticAdvantage from '../components/DomesticAdvantage.astro';
 import FaqAccordion from '../components/FaqAccordion.astro';
@@ -20,64 +21,124 @@ const page = PAGES_CONFIG.home;
   description={page.metaDescription}
   canonicalUrl={getCanonicalUrl(page.url)}
 >
-  {/* 1. Hero Section: Visual 2-Column with 3D Puff Macro Showcase */}
-  <Hero
-    badge="🇺🇸 100% US Production & Trade Support"
-    ethosBadge="Keep Work Inside the States"
-    title="Commercial Embroidery Digitizing &amp; Custom Patches."
-    highlightText="Keep Your Work in the USA."
-    subtitle="Why gamble on overseas middlemen and ruined garments? Get machine-ready files in 12–24h with verified domestic sew-out proofs. Built for American shops, uniform brands, and decorators."
-    primaryCtaText="Support Domestic Craft — Get a Quote"
-    primaryCtaLink="/get-a-quote/"
-    secondaryCtaText="Live Stitch Estimator ↓"
-    secondaryCtaLink="#stitch-estimator-section"
-    trustMetrics={[
-      { value: '100%', label: 'US Trade Support' },
-      { value: '12–24h', label: 'Domestic Turnaround' },
-      { value: '0', label: 'Thread Breaks Guaranteed' },
-      { value: '$0', label: 'Free Minor Revisions' },
-    ]}
-  >
-    <HeroShowcase slot="hero-visual" />
-  </Hero>
+  {/* 1. Hero Section with 3D Flag */}
+  <section class="relative w-full bg-navy-900 border-b border-charcoal-800 overflow-hidden">
+    <HeroFlag3D client:load />
+    
+    <div class="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-20 lg:py-32 z-10 pointer-events-none">
+      <div class="max-w-2xl">
+        <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full border border-gold-500/30 bg-gold-500/10 text-gold-300 text-[11px] font-mono tracking-wider uppercase font-semibold mb-6 pointer-events-auto shadow-[0_0_15px_rgba(198,166,106,0.15)]">
+          🇺🇸 100% US Production & Trade Support
+        </span>
+        <h1 class="text-4xl sm:text-5xl lg:text-6xl font-display font-extrabold text-ivory-50 tracking-tight leading-tight">
+          Commercial Embroidery Digitizing &amp; Custom Patches.
+        </h1>
+        <p class="mt-6 text-lg text-ivory-200/80 leading-relaxed max-w-xl">
+          { "Why gamble on overseas middlemen and ruined garments? Get machine-ready files in 12–24h with verified domestic sew-out proofs. Built for American shops, uniform brands, and decorators." }
+        </p>
+        
+        <div class="mt-8 flex flex-col sm:flex-row items-center gap-4 pointer-events-auto">
+          <a href="/get-a-quote/" class="w-full sm:w-auto px-8 py-4 bg-crimson-500 hover:bg-crimson-600 text-ivory-50 font-bold rounded shadow-[0_0_20px_rgba(178,34,52,0.3)] transition-all transform hover:-translate-y-0.5 flex items-center justify-center gap-2 group">
+            Support Domestic Craft 
+            <svg class="w-4 h-4 transition-transform group-hover:translate-x-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 5l7 7m0 0l-7 7m7-7H3" />
+            </svg>
+          </a>
+          <a href="#estimator" class="w-full sm:w-auto px-8 py-4 bg-charcoal-800 hover:bg-charcoal-700 text-ivory-100 font-semibold rounded border border-charcoal-700 hover:border-charcoal-600 transition-all flex items-center justify-center gap-2">
+            Live Stitch Estimator ↓
+          </a>
+        </div>
+
+        <div class="mt-10 grid grid-cols-2 gap-4 max-w-lg">
+          <div class="flex items-center gap-2 text-sm text-ivory-300 font-medium">
+            <svg class="w-5 h-5 text-gold-400" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
+            12–24h Domestic Turnaround
+          </div>
+          <div class="flex items-center gap-2 text-sm text-ivory-300 font-medium">
+            <svg class="w-5 h-5 text-gold-400" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
+            0 Thread Breaks Guaranteed
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
 
   {/* 2. Format Ticker / Machine Strip */}
   <TrustBadges variant="compact" class="border-b border-charcoal-800" />
 
-  {/* 3. Interactive Before/After Visual Inspector */}
+  {/* 3. Patch Visualizer */}
+  <section class="py-14 sm:py-20 bg-charcoal-900 border-b border-charcoal-800 overflow-hidden relative">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="text-center max-w-2xl mx-auto mb-10">
+        <span class="section-tag">Interactive Patch Inspector</span>
+        <h2 class="text-3xl sm:text-4xl font-display font-extrabold text-ivory-50 tracking-tight mt-2">
+          Precision in Every Thread.
+        </h2>
+        <p class="mt-4 text-meridian-muted leading-relaxed">
+          { "Explore our premium custom patch styles. We control the entire production pipeline, ensuring your brand standards are met on every piece." }
+        </p>
+      </div>
+      
+      <div class="h-[600px] w-full bg-charcoal-950 rounded-xl border border-charcoal-800 shadow-2xl overflow-hidden relative">
+        <PatchStudio3D client:visible />
+      </div>
+    </div>
+  </section>
+
+  {/* 4. Production Archives (ArchiveSection inside index page scope) */}
+  <section class="py-14 sm:py-20 bg-navy-900 border-b border-charcoal-800">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="text-center max-w-2xl mx-auto mb-10">
+        <span class="section-tag">Quality Assured</span>
+        <h2 class="text-3xl sm:text-4xl font-display font-extrabold text-ivory-50 tracking-tight mt-2">
+          Recent Production Archives
+        </h2>
+        <p class="mt-4 text-ivory-200/70 leading-relaxed">
+          Real results from real production runs. Review our technical specifications and sew-out quality.
+        </p>
+      </div>
+      
+      <ArchiveWrapper client:visible />
+    </div>
+  </section>
+
+  {/* 5. Interactive Stitch & Turnaround Estimator */}
+  <section class="py-14 sm:py-20 bg-charcoal-900 border-b border-charcoal-800" id="estimator">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="text-center max-w-2xl mx-auto mb-10">
+        <span class="section-tag">Pricing Transparency</span>
+        <h2 class="text-3xl sm:text-4xl font-display font-extrabold text-ivory-50 tracking-tight mt-2">
+          Project Estimator
+        </h2>
+        <p class="mt-4 text-meridian-muted leading-relaxed">
+          Get an instant estimate for digitizing and patch production. We offer honest B2B rates with no hidden setup fees.
+        </p>
+      </div>
+      <EstimatorWrapper client:visible />
+    </div>
+  </section>
+
+  {/* 6. Interactive Before/After Visual Inspector */}
   <section class="py-14 sm:py-20 bg-charcoal-900 border-b border-charcoal-800">
     <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
       <div class="text-center max-w-2xl mx-auto mb-10">
-        <span class="section-tag">Interactive Quality Inspector</span>
-        <h2 class="text-2xl sm:text-3xl md:text-4xl font-display font-extrabold text-ivory-100 tracking-tight">
-          Artwork In. Flawless Sew-Out Out.
+        <span class="section-tag">Artwork In. Flawless Sew-Out Out.</span>
+        <h2 class="text-2xl sm:text-3xl md:text-4xl font-display font-extrabold text-ivory-50 tracking-tight mt-2">
+          From Vector to Machine-Ready
         </h2>
-        <p class="mt-2 text-xs sm:text-sm text-meridian-muted">
-          Drag the slider to see how flat vector art transforms into machine-sequenced underlay, tatami fills, and satin capping.
-        </p>
       </div>
 
       <InteractiveBeforeAfter />
     </div>
   </section>
 
-  {/* 4. Visual Production Photo Gallery (Show, Don't Tell!) */}
-  <WorkGallery />
-
-  {/* 5. Interactive Stitch & Turnaround Estimator */}
-  <section class="py-14 sm:py-20 bg-charcoal-900 border-b border-charcoal-800" id="stitch-estimator-section">
-    <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
-      <StitchEstimator />
-    </div>
-  </section>
-
-  {/* 6. Why Shops Switch: Minimal 4-Point Comparison */}
+  {/* 7. Why Shops Switch: Minimal 4-Point Comparison */}
   <WhyUsMatrix />
 
-  {/* 7. Keep Work in the USA: High-Impact Domestic Commitment */}
+  {/* 8. Keep Work in the USA: High-Impact Domestic Commitment */}
   <DomesticAdvantage />
 
-  {/* 8. FAQs (Collapsible, takes zero excess space) */}
+  {/* 9. FAQs */}
   <FaqAccordion
     faqs={page.faqs || []}
     title="Frequently Asked Questions"
@@ -85,18 +146,18 @@ const page = PAGES_CONFIG.home;
     tag="FAQ"
   />
 
-  {/* 9. Final High-Impact CTA */}
-  <section class="py-16 sm:py-20 bg-gradient-to-t from-charcoal-950 via-charcoal-900 to-charcoal-900 border-t border-charcoal-800 text-center">
+  {/* 10. Final High-Impact CTA */}
+  <section class="py-16 sm:py-20 bg-gradient-to-t from-navy-900 via-charcoal-900 to-charcoal-900 border-t border-charcoal-800 text-center">
     <div class="max-w-3xl mx-auto px-4 sm:px-6">
       <span class="section-tag">Support American Craft</span>
-      <h2 class="text-3xl sm:text-4xl font-display font-extrabold text-ivory-100 tracking-tight mt-2">
+      <h2 class="text-3xl sm:text-4xl font-display font-extrabold text-ivory-50 tracking-tight mt-2">
         Ready to Keep Your Work in the States?
       </h2>
       <p class="mt-3 text-sm text-meridian-muted max-w-xl mx-auto leading-relaxed">
         Upload your artwork today. Receive exact stitch counts, machine recommendations, and a firm quote within 1–2 hours.
       </p>
       <div class="mt-8 flex flex-col sm:flex-row items-center justify-center gap-4">
-        <a href="/get-a-quote/" class="btn-primary text-xs py-3.5 px-8 font-bold w-full sm:w-auto shadow-lg shadow-gold-500/10 hover:shadow-gold-500/25 transition-all">
+        <a href="/get-a-quote/" class="btn-primary text-xs py-3.5 px-8 font-bold w-full sm:w-auto shadow-[0_0_20px_rgba(178,34,52,0.3)] transition-all">
           Request a Production Quote
         </a>
         <a href="mailto:quotes@meridianstitchworks.com" class="btn-secondary text-xs py-3.5 px-8 font-semibold w-full sm:w-auto">
