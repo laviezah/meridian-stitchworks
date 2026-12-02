@@ -6,7 +6,6 @@ import { EstimatorWrapper } from '../meridian-2/components/EstimatorWrapper';
 import { ArchiveWrapper } from '../meridian-2/components/ArchiveWrapper';
 
 import TrustBadges from '../components/TrustBadges.astro';
-import InteractiveBeforeAfter from '../components/InteractiveBeforeAfter.astro';
 import WhyUsMatrix from '../components/WhyUsMatrix.astro';
 import DomesticAdvantage from '../components/DomesticAdvantage.astro';
 import FaqAccordion from '../components/FaqAccordion.astro';
@@ -115,21 +114,6 @@ const page = PAGES_CONFIG.home;
     </div>
   </section>
 
-  {/* 6. Interactive Before/After Visual Inspector */}
-  <section class="py-16 sm:py-24 bg-charcoal-900 border-b border-charcoal-800">
-    <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
-      <div class="text-center max-w-2xl mx-auto mb-12">
-        <h2 class="text-3xl sm:text-4xl lg:text-5xl font-display font-extrabold text-ivory-50 tracking-tight">
-          From Vector to Machine-Ready Sew-Out
-        </h2>
-        <p class="mt-4 text-base text-meridian-muted leading-relaxed max-w-xl mx-auto">
-          Drag the slider to inspect the transition from raw digital vector art to calibrated satin, fill, and underlay stitching.
-        </p>
-      </div>
-
-      <InteractiveBeforeAfter />
-    </div>
-  </section>
 
   {/* 7. Why Shops Switch: Minimal 4-Point Comparison */}
   <WhyUsMatrix />
