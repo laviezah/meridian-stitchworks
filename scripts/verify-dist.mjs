@@ -4,6 +4,31 @@ import path from 'node:path';
 const clientDir = path.resolve('dist/client');
 const distDir = fs.existsSync(clientDir) ? clientDir : path.resolve('dist');
 
+function serverRedirectDeclared(route, destination) {
+  const serverDir = path.resolve('dist/server');
+  if (!fs.existsSync(serverDir)) return false;
+  const blob = fs.readdirSync(serverDir)
+    .filter((name) => name.startsWith('manifest') && name.endsWith('.mjs'))
+    .map((name) => fs.readFileSync(path.join(serverDir, name), 'utf8'))
+    .join('\n');
+  if (blob.includes(`"route":"${route}"`) && blob.includes(`"destination":"${destination}"`)) {
+    return true;
+  }
+  // Page-level Astro.redirect(..., 301) is compiled into the SSR module.
+  // The node adapter does not copy that status into routeData.redirect.
+  const pagesDir = path.join(serverDir, 'pages');
+  if (!fs.existsSync(pagesDir)) return false;
+  const slashUrl = route.endsWith('/') ? route : `${route}/`;
+  return fs.readdirSync(pagesDir)
+    .filter((name) => name.endsWith('.mjs'))
+    .some((name) => {
+      const src = fs.readFileSync(path.join(pagesDir, name), 'utf8');
+      return src.includes('const prerender = false')
+        && src.includes(`const $$url = "${slashUrl}"`)
+        && src.includes(`redirect("${destination}", 301)`);
+    });
+}
+
 const checkPages = [
   'index.html',
   'get-a-quote/index.html',
@@ -99,8 +124,11 @@ if (fs.existsSync(quoteRedirectFile)) {
     console.error('[FAIL] quote/index.html missing redirect to /get-a-quote/');
     hasErrors = true;
   }
+} else if (serverRedirectDeclared('/quote', '/get-a-quote/')) {
+  console.log('[PASS] /quote/ is a server 301 to /get-a-quote/');
 } else {
-  console.log('[INFO] quote/ handled via server-level config or file');
+  console.error('[FAIL] /quote/ is neither an HTML redirect nor a server 301 to /get-a-quote/');
+  hasErrors = true;
 }
 
 // Check redirect page for legacy /terms/ -> /terms-and-conditions/
@@ -113,8 +141,11 @@ if (fs.existsSync(termsRedirectFile)) {
     console.error('[FAIL] terms/index.html missing redirect to /terms-and-conditions/');
     hasErrors = true;
   }
+} else if (serverRedirectDeclared('/terms', '/terms-and-conditions/')) {
+  console.log('[PASS] /terms/ is a server 301 to /terms-and-conditions/');
 } else {
-  console.log('[INFO] terms/ handled via server-level config or file');
+  console.error('[FAIL] /terms/ is neither an HTML redirect nor a server 301 to /terms-and-conditions/');
+  hasErrors = true;
 }
 
 // Check sitemap

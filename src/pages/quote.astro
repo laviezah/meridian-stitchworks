@@ -1,16 +1,5 @@
 ---
-export const prerender = true;
+export const prerender = false;
+
+return Astro.redirect('/get-a-quote/', 301);
 ---
-<!DOCTYPE html>
-<html lang="en">
-  <head>
-    <meta charset="utf-8" />
-    <title>Redirecting to /get-a-quote/ | Meridian Stitchworks</title>
-    <meta http-equiv="refresh" content="0;url=/get-a-quote/" />
-    <link rel="canonical" href="https://meridianstitchworks.com/get-a-quote/" />
-    <meta name="robots" content="noindex, follow" />
-  </head>
-  <body>
-    <p>Redirecting to <a href="/get-a-quote/">https://meridianstitchworks.com/get-a-quote/</a>...</p>
-  </body>
-</html>

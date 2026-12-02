@@ -20,6 +20,7 @@
     "@astrojs/react": "^7.1.0",
     "@astrojs/sitemap": "^3.2.1",
     "@astrojs/tailwind": "^5.1.5",
+    "@floating-ui/dom": "^1.8.0",
     "@types/three": "^0.187.0",
     "astro": "^5.4.2",
     "framer-motion": "^14.14.0",

@@ -70,18 +70,19 @@ const patchDropdown = [
         <div class="relative group/nav" id="nav-digitizing-menu">
           <button 
             type="button" 
-            class="flex items-center gap-1.5 px-3 py-2 text-ivory-200 hover:text-gold-300 rounded hover:bg-charcoal-900 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-gold-400 min-h-[40px] cursor-pointer"
+            class="nav-trigger flex items-center gap-1.5 px-3 py-2 text-ivory-200 hover:text-gold-300 rounded hover:bg-charcoal-900 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-gold-400 min-h-[44px] cursor-pointer"
             aria-expanded="false" 
             aria-haspopup="true"
+            aria-controls="digitizing-mega"
           >
             <span>Digitizing</span>
-            <svg class="w-4 h-4 text-gold-400 transition-transform group-hover/nav:rotate-180" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <svg class="nav-chevron w-4 h-4 text-gold-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
             </svg>
           </button>
 
           {/* Megamenu Panel */}
-          <div class="absolute left-0 top-full pt-2 w-[540px] opacity-0 translate-y-1 invisible group-hover/nav:opacity-100 group-hover/nav:translate-y-0 group-hover/nav:visible transition-all duration-200 ease-out z-50">
+          <div id="digitizing-mega" class="nav-mega z-50 w-[min(540px,calc(100vw-1.5rem))]" hidden>
             <div class="card-surface p-5 border border-charcoal-700 bg-charcoal-900 shadow-2xl rounded-lg grid grid-cols-2 gap-2">
               <div class="col-span-2 pb-2 mb-1 border-b border-charcoal-800 flex items-center justify-between">
                 <span class="text-[11px] font-mono uppercase tracking-wider text-gold-400 font-bold">
@@ -112,18 +113,19 @@ const patchDropdown = [
         <div class="relative group/nav" id="nav-patches-menu">
           <button 
             type="button" 
-            class="flex items-center gap-1.5 px-3 py-2 text-ivory-200 hover:text-gold-300 rounded hover:bg-charcoal-900 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-gold-400 min-h-[40px] cursor-pointer"
+            class="nav-trigger flex items-center gap-1.5 px-3 py-2 text-ivory-200 hover:text-gold-300 rounded hover:bg-charcoal-900 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-gold-400 min-h-[44px] cursor-pointer"
             aria-expanded="false" 
             aria-haspopup="true"
+            aria-controls="patches-mega"
           >
             <span>Custom Patches</span>
-            <svg class="w-4 h-4 text-gold-400 transition-transform group-hover/nav:rotate-180" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <svg class="nav-chevron w-4 h-4 text-gold-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
             </svg>
           </button>
 
           {/* Megamenu Panel */}
-          <div class="absolute left-0 top-full pt-2 w-[480px] opacity-0 translate-y-1 invisible group-hover/nav:opacity-100 group-hover/nav:translate-y-0 group-hover/nav:visible transition-all duration-200 ease-out z-50">
+          <div id="patches-mega" class="nav-mega z-50 w-[min(480px,calc(100vw-1.5rem))]" hidden>
             <div class="card-surface p-5 border border-charcoal-700 bg-charcoal-900 shadow-2xl rounded-lg grid grid-cols-2 gap-2">
               <div class="col-span-2 pb-2 mb-1 border-b border-charcoal-800 flex items-center justify-between">
                 <span class="text-[11px] font-mono uppercase tracking-wider text-gold-400 font-bold">
@@ -249,12 +251,15 @@ const patchDropdown = [
     </div>
   </div>
 
+  <div class="stitch-run" aria-hidden="true"></div>
+
   {/* Drawer Component */}
   <MobileNav />
 </header>
 
 <script>
-  // Mobile drawer trigger
+  import { autoUpdate, computePosition, flip, offset, shift } from '@floating-ui/dom';
+
   const openBtn = document.getElementById('open-mobile-nav-btn');
   if (openBtn) {
     openBtn.addEventListener('click', () => {
@@ -262,32 +267,80 @@ const patchDropdown = [
     });
   }
 
-  // Keyboard and ARIA synchronization for desktop megamenus
-  const navGroups = document.querySelectorAll('.group\\/nav');
-  navGroups.forEach((group) => {
-    const trigger = group.querySelector('button[aria-haspopup="true"]');
-    if (!trigger) return;
+  const closers: Array<() => void> = [];
 
-    const setExpanded = (expanded: boolean) => {
-      trigger.setAttribute('aria-expanded', expanded ? 'true' : 'false');
+  document.querySelectorAll('.group\\/nav').forEach((group) => {
+    const trigger = group.querySelector('button[aria-haspopup="true"]');
+    const panel = group.querySelector('.nav-mega');
+    if (!(trigger instanceof HTMLButtonElement) || !(panel instanceof HTMLElement)) return;
+
+    let open = false;
+    let stopPositioning: (() => void) | null = null;
+    let closeTimer = 0;
+
+    const place = () => {
+      stopPositioning?.();
+      stopPositioning = autoUpdate(trigger, panel, () => {
+        computePosition(trigger, panel, {
+          placement: 'bottom-start',
+          strategy: 'fixed',
+          middleware: [offset(8), flip({ fallbackAxisSideDirection: 'start' }), shift({ padding: 12 })],
+        }).then(({ x, y }) => {
+          panel.style.position = 'fixed';
+          panel.style.left = `${x}px`;
+          panel.style.top = `${y}px`;
+        });
+      });
     };
 
-    group.addEventListener('mouseenter', () => setExpanded(true));
-    group.addEventListener('mouseleave', () => setExpanded(false));
+    const setOpen = (next: boolean) => {
+      if (next === open) return;
+      if (next) closers.forEach((close) => close());
+      open = next;
+      trigger.setAttribute('aria-expanded', next ? 'true' : 'false');
+      panel.hidden = !next;
+      if (next) {
+        place();
+      } else {
+        stopPositioning?.();
+        stopPositioning = null;
+      }
+    };
 
-    trigger.addEventListener('focus', () => setExpanded(true));
-    group.addEventListener('focusout', (e) => {
-      const relTarget = (e as FocusEvent).relatedTarget as Node | null;
-      if (!group.contains(relTarget)) {
-        setExpanded(false);
+    closers.push(() => setOpen(false));
+
+    group.addEventListener('mouseenter', () => {
+      window.clearTimeout(closeTimer);
+      setOpen(true);
+    });
+    group.addEventListener('mouseleave', () => {
+      closeTimer = window.setTimeout(() => setOpen(false), 140);
+    });
+
+    trigger.addEventListener('click', () => setOpen(!open));
+
+    trigger.addEventListener('keydown', (event) => {
+      if (event.key === 'ArrowDown' || event.key === 'Enter' || event.key === ' ') {
+        event.preventDefault();
+        setOpen(true);
+        panel.querySelector('a')?.focus();
       }
     });
 
-    group.addEventListener('keydown', (e) => {
-      if ((e as KeyboardEvent).key === 'Escape') {
-        setExpanded(false);
-        (trigger as HTMLElement).focus();
+    group.addEventListener('focusout', (event) => {
+      const next = event.relatedTarget;
+      if (!(next instanceof Node) || !group.contains(next)) setOpen(false);
+    });
+
+    group.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape') {
+        setOpen(false);
+        trigger.focus();
       }
     });
+  });
+
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape') closers.forEach((close) => close());
   });
 </script>

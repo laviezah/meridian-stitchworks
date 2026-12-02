@@ -30,6 +30,29 @@ import {
   PORTFOLIO_SPECS,
 } from './helpers/site-manifest.mjs';
 
+function manifestHasRedirect(route, destination) {
+  const serverDir = path.join(process.cwd(), 'dist', 'server');
+  if (!fs.existsSync(serverDir)) return false;
+  const blob = fs.readdirSync(serverDir)
+    .filter((name) => name.startsWith('manifest') && name.endsWith('.mjs'))
+    .map((name) => fs.readFileSync(path.join(serverDir, name), 'utf8'))
+    .join('\n');
+  if (blob.includes(`"route":"${route}"`) && blob.includes(`"destination":"${destination}"`)) {
+    return true;
+  }
+  const pagesDir = path.join(serverDir, 'pages');
+  if (!fs.existsSync(pagesDir)) return false;
+  const slashUrl = route.endsWith('/') ? route : `${route}/`;
+  return fs.readdirSync(pagesDir)
+    .filter((name) => name.endsWith('.mjs'))
+    .some((name) => {
+      const src = fs.readFileSync(path.join(pagesDir, name), 'utf8');
+      return src.includes('const prerender = false')
+        && src.includes(`const $$url = "${slashUrl}"`)
+        && src.includes(`redirect("${destination}", 301)`);
+    });
+}
+
 // Helper to get active quote document (supports /get-a-quote/ or current /quote/)
 function getQuoteDoc() {
   if (routeExists('/get-a-quote/')) {
@@ -133,9 +156,9 @@ describe('Feature 2: Canonical Routing & Inversions', () => {
   });
 
   it('T1.2.2: /quote/ route exists in dist as page or 301 alias redirect', () => {
-    assert.ok(routeExists('/quote/'), '/quote/index.html must exist in dist');
-    const doc = loadRoute('/quote/');
-    assert.ok(doc, '/quote/ must parse cleanly');
+    const htmlAlias = routeExists('/quote/') && (loadRoute('/quote/')?.metaRefresh || '').includes('/get-a-quote/');
+    const serverAlias = manifestHasRedirect('/quote', '/get-a-quote/');
+    assert.ok(htmlAlias || serverAlias, '/quote/ must meta-refresh or 301 to /get-a-quote/');
   });
 
   it('T1.2.3: /terms-and-conditions/ canonical contract specifies https://meridianstitchworks.com/terms-and-conditions/', () => {
@@ -150,9 +173,9 @@ describe('Feature 2: Canonical Routing & Inversions', () => {
   });
 
   it('T1.2.4: /terms/ route exists in dist as page or redirect alias', () => {
-    assert.ok(routeExists('/terms/'), '/terms/index.html must exist in dist');
-    const doc = loadRoute('/terms/');
-    assert.ok(doc, '/terms/ must parse cleanly');
+    const htmlAlias = routeExists('/terms/') && (loadRoute('/terms/')?.metaRefresh || '').includes('/terms-and-conditions/');
+    const serverAlias = manifestHasRedirect('/terms', '/terms-and-conditions/');
+    assert.ok(htmlAlias || serverAlias, '/terms/ must meta-refresh or 301 to /terms-and-conditions/');
   });
 
   it('T1.2.5: Sitemap XML file exists in dist and lists valid site URLs', () => {
