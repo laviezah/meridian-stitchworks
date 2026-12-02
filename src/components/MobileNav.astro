@@ -36,13 +36,13 @@ const patchLinks = [
     <div>
       {/* Drawer Header */}
       <div class="flex items-center justify-between pb-4 border-b border-charcoal-700">
-        <a href="/" class="flex items-center gap-2">
-          <img src="/images/logo-horizontal.webp" alt="Meridian Stitchworks Logo" class="h-9 w-auto object-contain drop-shadow-[0_2px_6px_rgba(0,0,0,0.5)]" />
+        <a href="/" class="flex items-center gap-2" aria-label="Meridian Stitchworks Home">
+          <img src="/images/logo-horizontal.webp" alt="Meridian Stitchworks Logo" width="152" height="48" class="h-9 w-auto object-contain drop-shadow-[0_2px_6px_rgba(0,0,0,0.5)]" />
         </a>
         <button 
           type="button" 
           id="close-mobile-nav" 
-          class="p-2 rounded-md text-meridian-muted hover:text-ivory-100 hover:bg-charcoal-800 focus:outline-none focus:ring-2 focus:ring-gold-400"
+          class="w-11 h-11 min-w-[44px] min-h-[44px] flex items-center justify-center rounded-md text-meridian-muted hover:text-ivory-100 hover:bg-charcoal-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-gold-400 cursor-pointer transition-colors"
           aria-label="Close navigation menu"
         >
           <svg class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -51,18 +51,18 @@ const patchLinks = [
         </button>
       </div>
 
-      {/* Nav List with expandable sections */}
-      <nav class="mt-6 space-y-6">
+      {/* Nav List with accessible touch-target links */}
+      <nav class="mt-6 space-y-6" aria-label="Mobile Navigation">
         <div>
           <p class="text-xs font-mono uppercase tracking-wider text-gold-400 font-semibold mb-2">
             Embroidery Digitizing
           </p>
-          <ul class="space-y-1.5 pl-2 list-none p-0 m-0 border-l border-charcoal-700">
+          <ul class="space-y-1 pl-2 list-none p-0 m-0 border-l border-charcoal-700">
             {digitizingLinks.map((item) => (
               <li>
                 <a 
                   href={item.href} 
-                  class="block py-1.5 px-3 text-sm text-ivory-200 hover:text-gold-300 hover:bg-charcoal-800/60 rounded transition-colors"
+                  class="min-h-[42px] flex items-center py-2 px-3 text-sm text-ivory-200 hover:text-gold-300 hover:bg-charcoal-800/60 rounded transition-colors tactile-press"
                 >
                   {item.name}
                 </a>
@@ -75,12 +75,12 @@ const patchLinks = [
           <p class="text-xs font-mono uppercase tracking-wider text-gold-400 font-semibold mb-2">
             Custom Patches
           </p>
-          <ul class="space-y-1.5 pl-2 list-none p-0 m-0 border-l border-charcoal-700">
+          <ul class="space-y-1 pl-2 list-none p-0 m-0 border-l border-charcoal-700">
             {patchLinks.map((item) => (
               <li>
                 <a 
                   href={item.href} 
-                  class="block py-1.5 px-3 text-sm text-ivory-200 hover:text-gold-300 hover:bg-charcoal-800/60 rounded transition-colors"
+                  class="min-h-[42px] flex items-center py-2 px-3 text-sm text-ivory-200 hover:text-gold-300 hover:bg-charcoal-800/60 rounded transition-colors tactile-press"
                 >
                   {item.name}
                 </a>
@@ -93,39 +93,39 @@ const patchLinks = [
           <p class="text-xs font-mono uppercase tracking-wider text-gold-400 font-semibold mb-2">
             Artwork &amp; Production
           </p>
-          <ul class="space-y-1.5 pl-2 list-none p-0 m-0 border-l border-charcoal-700">
+          <ul class="space-y-1 pl-2 list-none p-0 m-0 border-l border-charcoal-700">
             <li>
-              <a href="/vector-art-services/" class="block py-1.5 px-3 text-sm text-ivory-200 hover:text-gold-300 hover:bg-charcoal-800/60 rounded transition-colors">
+              <a href="/vector-art-services/" class="min-h-[42px] flex items-center py-2 px-3 text-sm text-ivory-200 hover:text-gold-300 hover:bg-charcoal-800/60 rounded transition-colors tactile-press">
                 Vector Art Services
               </a>
             </li>
             <li>
-              <a href="/how-it-works/" class="block py-1.5 px-3 text-sm text-ivory-200 hover:text-gold-300 hover:bg-charcoal-800/60 rounded transition-colors">
+              <a href="/how-it-works/" class="min-h-[42px] flex items-center py-2 px-3 text-sm text-ivory-200 hover:text-gold-300 hover:bg-charcoal-800/60 rounded transition-colors tactile-press">
                 How It Works
               </a>
             </li>
             <li>
-              <a href="/pricing/" class="block py-1.5 px-3 text-sm text-ivory-200 hover:text-gold-300 hover:bg-charcoal-800/60 rounded transition-colors">
+              <a href="/pricing/" class="min-h-[42px] flex items-center py-2 px-3 text-sm text-ivory-200 hover:text-gold-300 hover:bg-charcoal-800/60 rounded transition-colors tactile-press">
                 Pricing &amp; Turnaround
               </a>
             </li>
             <li>
-              <a href="/portfolio/" class="block py-1.5 px-3 text-sm text-ivory-200 hover:text-gold-300 hover:bg-charcoal-800/60 rounded transition-colors">
+              <a href="/portfolio/" class="min-h-[42px] flex items-center py-2 px-3 text-sm text-ivory-200 hover:text-gold-300 hover:bg-charcoal-800/60 rounded transition-colors tactile-press">
                 Portfolio &amp; Gallery
               </a>
             </li>
             <li>
-              <a href="/resources/" class="block py-1.5 px-3 text-sm text-ivory-200 hover:text-gold-300 hover:bg-charcoal-800/60 rounded transition-colors">
+              <a href="/resources/" class="min-h-[42px] flex items-center py-2 px-3 text-sm text-ivory-200 hover:text-gold-300 hover:bg-charcoal-800/60 rounded transition-colors tactile-press">
                 Resources &amp; Guides
               </a>
             </li>
             <li>
-              <a href="/about/" class="block py-1.5 px-3 text-sm text-ivory-200 hover:text-gold-300 hover:bg-charcoal-800/60 rounded transition-colors">
+              <a href="/about/" class="min-h-[42px] flex items-center py-2 px-3 text-sm text-ivory-200 hover:text-gold-300 hover:bg-charcoal-800/60 rounded transition-colors tactile-press">
                 About Meridian
               </a>
             </li>
             <li>
-              <a href="/contact/" class="block py-1.5 px-3 text-sm text-ivory-200 hover:text-gold-300 hover:bg-charcoal-800/60 rounded transition-colors">
+              <a href="/contact/" class="min-h-[42px] flex items-center py-2 px-3 text-sm text-ivory-200 hover:text-gold-300 hover:bg-charcoal-800/60 rounded transition-colors tactile-press">
                 Contact &amp; Support
               </a>
             </li>
@@ -145,7 +145,7 @@ const patchLinks = [
         </p>
       </div>
 
-      <a href="/get-a-quote/" class="w-full btn-primary py-3 text-center justify-center font-bold text-sm block">
+      <a href="/get-a-quote/" class="w-full btn-primary py-3 text-center justify-center font-bold text-sm block tactile-press">
         Get a Fast Quote
       </a>
       <div class="mt-4 text-center">
@@ -161,6 +161,7 @@ const patchLinks = [
   const mobileDrawer = document.getElementById('mobile-nav-drawer');
   const backdrop = document.getElementById('mobile-nav-backdrop');
   const closeBtn = document.getElementById('close-mobile-nav');
+  let lastFocusedElement: HTMLElement | null = null;
 
   function closeDrawer() {
     if (mobileDrawer && backdrop) {
@@ -169,6 +170,10 @@ const patchLinks = [
       backdrop.classList.add('opacity-0', 'pointer-events-none');
       backdrop.classList.remove('opacity-100');
       document.body.style.overflow = '';
+      if (lastFocusedElement) {
+        lastFocusedElement.focus();
+        lastFocusedElement = null;
+      }
     }
   }
 
@@ -182,7 +187,7 @@ const patchLinks = [
 
   // Handle escape key
   document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape') {
+    if (e.key === 'Escape' && mobileDrawer && !mobileDrawer.classList.contains('translate-x-full')) {
       closeDrawer();
     }
   });
@@ -190,6 +195,7 @@ const patchLinks = [
   // Listen to custom open event triggered by header button
   window.addEventListener('open-mobile-nav', () => {
     if (mobileDrawer && backdrop) {
+      lastFocusedElement = document.activeElement as HTMLElement;
       mobileDrawer.classList.remove('translate-x-full');
       mobileDrawer.setAttribute('aria-hidden', 'false');
       backdrop.classList.remove('opacity-0', 'pointer-events-none');
@@ -197,5 +203,13 @@ const patchLinks = [
       document.body.style.overflow = 'hidden';
       closeBtn?.focus();
     }
+  });
+
+  // Auto-close drawer on link click within the drawer
+  const drawerLinks = mobileDrawer?.querySelectorAll('a');
+  drawerLinks?.forEach((link) => {
+    link.addEventListener('click', () => {
+      closeDrawer();
+    });
   });
 </script>

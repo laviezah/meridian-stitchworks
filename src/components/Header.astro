@@ -45,11 +45,12 @@ const patchDropdown = [
       </div>
 
       <div class="flex items-center gap-3 shrink-0">
-        <a href="mailto:quotes@meridianstitchworks.com" class="hover:text-gold-400 transition-colors flex items-center gap-1.5">
-          <svg class="w-3.5 h-3.5 text-gold-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+        <a href="mailto:quotes@meridianstitchworks.com" class="hover:text-gold-400 transition-colors flex items-center gap-1.5" aria-label="Email quotes at meridianstitchworks.com">
+          <svg class="w-3.5 h-3.5 text-gold-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
           </svg>
-          <span class="font-mono">quotes@meridianstitchworks.com</span>
+          <span class="font-mono hidden sm:inline">quotes@meridianstitchworks.com</span>
+          <span class="font-mono sm:hidden">Email Quotes</span>
         </a>
       </div>
     </div>
@@ -59,8 +60,8 @@ const patchDropdown = [
   <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
     <div class="flex items-center justify-between h-20">
       {/* Brand Logo */}
-      <a href="/" class="flex items-center group focus:outline-none focus-visible:ring-2 focus-visible:ring-gold-400 rounded h-14 w-auto py-1">
-        <img src="/images/logo-horizontal.webp" alt="Meridian Stitchworks Logo" class="h-11 sm:h-12 w-auto object-contain transition-transform group-hover:scale-105 drop-shadow-[0_2px_8px_rgba(0,0,0,0.5)]" />
+      <a href="/" class="flex items-center group focus:outline-none focus-visible:ring-2 focus-visible:ring-gold-400 rounded h-14 w-auto py-1" aria-label="Meridian Stitchworks Home">
+        <img src="/images/logo-horizontal.webp" alt="Meridian Stitchworks Logo" width="203" height="64" class="h-11 sm:h-12 w-auto object-contain transition-transform group-hover:scale-105 drop-shadow-[0_2px_8px_rgba(0,0,0,0.5)]" />
       </a>
 
       {/* Desktop Navigation Links */}
@@ -69,7 +70,7 @@ const patchDropdown = [
         <div class="relative group/nav" id="nav-digitizing-menu">
           <button 
             type="button" 
-            class="flex items-center gap-1.5 px-3 py-2 text-ivory-200 hover:text-gold-300 rounded hover:bg-charcoal-900 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-gold-400"
+            class="flex items-center gap-1.5 px-3 py-2 text-ivory-200 hover:text-gold-300 rounded hover:bg-charcoal-900 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-gold-400 min-h-[40px] cursor-pointer"
             aria-expanded="false" 
             aria-haspopup="true"
           >
@@ -111,7 +112,7 @@ const patchDropdown = [
         <div class="relative group/nav" id="nav-patches-menu">
           <button 
             type="button" 
-            class="flex items-center gap-1.5 px-3 py-2 text-ivory-200 hover:text-gold-300 rounded hover:bg-charcoal-900 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-gold-400"
+            class="flex items-center gap-1.5 px-3 py-2 text-ivory-200 hover:text-gold-300 rounded hover:bg-charcoal-900 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-gold-400 min-h-[40px] cursor-pointer"
             aria-expanded="false" 
             aria-haspopup="true"
           >
@@ -229,15 +230,15 @@ const patchDropdown = [
 
       {/* Primary CTA & Mobile Button */}
       <div class="flex items-center gap-3">
-        <a href="/get-a-quote/" class="btn-primary text-xs py-2.5 px-5 font-bold tracking-wider">
+        <a href="/get-a-quote/" class="btn-primary text-xs py-2.5 px-5 font-bold tracking-wider tactile-press">
           Get a Quote
         </a>
 
-        {/* Mobile Hamburger Button */}
+        {/* Mobile Hamburger Button with Accessible 44px Hit Target */}
         <button 
           type="button" 
           id="open-mobile-nav-btn" 
-          class="lg:hidden p-2 rounded-md text-ivory-200 hover:text-gold-400 hover:bg-charcoal-800 focus:outline-none focus:ring-2 focus:ring-gold-400"
+          class="lg:hidden w-11 h-11 min-h-[44px] min-w-[44px] flex items-center justify-center rounded-md text-ivory-200 hover:text-gold-400 hover:bg-charcoal-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-gold-400 transition-colors cursor-pointer"
           aria-label="Open navigation menu"
         >
           <svg class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -253,10 +254,40 @@ const patchDropdown = [
 </header>
 
 <script>
+  // Mobile drawer trigger
   const openBtn = document.getElementById('open-mobile-nav-btn');
   if (openBtn) {
     openBtn.addEventListener('click', () => {
       window.dispatchEvent(new CustomEvent('open-mobile-nav'));
     });
   }
+
+  // Keyboard and ARIA synchronization for desktop megamenus
+  const navGroups = document.querySelectorAll('.group\\/nav');
+  navGroups.forEach((group) => {
+    const trigger = group.querySelector('button[aria-haspopup="true"]');
+    if (!trigger) return;
+
+    const setExpanded = (expanded: boolean) => {
+      trigger.setAttribute('aria-expanded', expanded ? 'true' : 'false');
+    };
+
+    group.addEventListener('mouseenter', () => setExpanded(true));
+    group.addEventListener('mouseleave', () => setExpanded(false));
+
+    trigger.addEventListener('focus', () => setExpanded(true));
+    group.addEventListener('focusout', (e) => {
+      const relTarget = (e as FocusEvent).relatedTarget as Node | null;
+      if (!group.contains(relTarget)) {
+        setExpanded(false);
+      }
+    });
+
+    group.addEventListener('keydown', (e) => {
+      if ((e as KeyboardEvent).key === 'Escape') {
+        setExpanded(false);
+        (trigger as HTMLElement).focus();
+      }
+    });
+  });
 </script>

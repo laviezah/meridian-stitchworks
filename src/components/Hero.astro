@@ -66,14 +66,16 @@ const cleanSecondaryLink = secondaryCtaLink.endsWith('/') || secondaryCtaLink.in
         {/* Badge Pills */}
         <div class="flex flex-wrap items-center gap-2.5 mb-6">
           {badge && (
-            <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs font-semibold tracking-wider uppercase text-gold-400 bg-gold-500/10 border border-gold-500/25">
-              <span class="w-1.5 h-1.5 rounded-full bg-gold-400 animate-pulse"></span>
+            <div class="craft-badge">
+              <span class="w-1.5 h-1.5 rounded-full bg-gold-400 animate-pulse" aria-hidden="true"></span>
               <span>{badge}</span>
             </div>
           )}
           {ethosBadge && (
-            <div class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11px] font-mono tracking-wider uppercase text-ivory-200 bg-charcoal-800/80 border border-charcoal-700">
-              <span class="text-gold-400 font-bold">★</span>
+            <div class="craft-badge-subtle">
+              <svg class="w-3.5 h-3.5 text-gold-400" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/>
+              </svg>
               <span>{ethosBadge}</span>
             </div>
           )}
@@ -96,7 +98,7 @@ const cleanSecondaryLink = secondaryCtaLink.endsWith('/') || secondaryCtaLink.in
 
         {/* Dual CTA Actions */}
         <div class="mt-8 sm:mt-10 flex flex-col sm:flex-row items-stretch sm:items-center gap-4">
-          <a href={cleanPrimaryLink} class="btn-primary text-sm py-3.5 px-8 shadow-lg shadow-gold-500/10 hover:shadow-gold-500/25 transition-all">
+          <a href={cleanPrimaryLink} class="btn-primary text-sm py-3.5 px-8 shadow-lg shadow-gold-500/10 hover:shadow-gold-500/25 transition-all tactile-press">
             <span>{primaryCtaText}</span>
             <svg class="ml-2 w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 5l7 7m0 0l-7 7m7-7H3" />
@@ -104,7 +106,7 @@ const cleanSecondaryLink = secondaryCtaLink.endsWith('/') || secondaryCtaLink.in
           </a>
 
           {secondaryCtaText && (
-            <a href={cleanSecondaryLink} class="btn-secondary text-sm py-3.5 px-7">
+            <a href={cleanSecondaryLink} class="btn-secondary text-sm py-3.5 px-7 tactile-press">
               {secondaryCtaText}
             </a>
           )}
@@ -135,7 +137,7 @@ const cleanSecondaryLink = secondaryCtaLink.endsWith('/') || secondaryCtaLink.in
       <div class="mt-14 pt-10 border-t border-charcoal-700/60 grid grid-cols-2 md:grid-cols-4 gap-6 sm:gap-8">
         {trustMetrics.map((metric) => (
           <div>
-            <div class="font-mono text-2xl sm:text-3xl font-extrabold text-gold-400">
+            <div class="font-mono text-2xl sm:text-3xl font-extrabold text-gold-400 tabular-nums">
               {metric.value}
             </div>
             <div class="text-xs sm:text-sm text-meridian-muted mt-1 leading-snug">

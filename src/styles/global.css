@@ -4,10 +4,38 @@
 
 @layer base {
   :root {
+    /* Brand Foundation Colors */
     --color-charcoal-base: #171C23;
     --color-ivory-base: #F5F2EA;
     --color-gold-base: #C6A66A;
     --color-gray-neutral: #8C9299;
+
+    /* Semantic Surface & Background Tokens (W3C Design Token Standard) */
+    --color-bg-base: #171C23;
+    --color-bg-subtle: #1F2630;
+    --color-bg-surface: #262E3B;
+    --color-bg-elevated: #2F3949;
+
+    /* Semantic Border Tokens */
+    --color-border-subtle: rgba(245, 242, 234, 0.08);
+    --color-border-default: rgba(245, 242, 234, 0.15);
+    --color-border-hover: rgba(198, 166, 106, 0.5);
+    --color-border-focus: #C6A66A;
+
+    /* Semantic Text Tokens */
+    --color-text-primary: #F5F2EA;
+    --color-text-secondary: #D4CEBF;
+    --color-text-muted: #8C9299;
+    --color-accent-gold: #C6A66A;
+    --color-accent-gold-light: #DFC085;
+    --color-accent-crimson: #B22234;
+
+    /* Spacing & Touch Ergonomics */
+    --touch-target-min: 44px;
+
+    /* Animation & Physics Curves */
+    --ease-craft-spring: cubic-bezier(0.16, 1, 0.3, 1);
+    --ease-craft-smooth: cubic-bezier(0.4, 0, 0.2, 1);
   }
 
   html {
@@ -25,6 +53,36 @@
     overflow-x: hidden;
     text-rendering: optimizeLegibility;
     -webkit-font-smoothing: antialiased;
+  }
+
+  /* Modern Typographic Balance & Anti-Widow/Orphan Protection (UI/UX Pro Max) */
+  h1, h2, h3, h4, h5, h6, .font-display {
+    text-wrap: balance;
+    letter-spacing: -0.015em;
+  }
+
+  p, .prose-body {
+    text-wrap: pretty;
+  }
+
+  /* Form and Button Touch Ergonomics */
+  button, a, input, select, textarea {
+    touch-action: manipulation;
+  }
+
+  /* Tabular figures for numbers, metrics, prices and stitch counts */
+  .tabular-nums, .font-mono {
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Global WCAG 2.2 Reduced-Motion Support */
+  @media (prefers-reduced-motion: reduce) {
+    *, ::before, ::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
   }
 
   /* Custom craft scrollbars (Firefox & WebKit) */
@@ -124,5 +182,29 @@
     height: 1px;
     background: repeating-linear-gradient(90deg, #C6A66A 0, #C6A66A 4px, transparent 4px, transparent 8px);
     opacity: 0.6;
+  }
+
+  /* Reusable Design Pattern: Trade & Craft Badges (DRY / Single Responsibility) */
+  .craft-badge {
+    @apply inline-flex items-center gap-1.5 px-2.5 py-1 rounded text-[11px] font-mono uppercase tracking-wider font-semibold bg-gold-500/10 text-gold-400 border border-gold-500/25;
+  }
+
+  .craft-badge-subtle {
+    @apply inline-flex items-center gap-1.5 px-2 py-0.5 rounded text-[10px] font-mono uppercase tracking-wider font-medium bg-charcoal-800 text-ivory-300 border border-charcoal-700;
+  }
+
+  /* Specification & Metric Chip */
+  .spec-chip {
+    @apply inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-charcoal-900/80 border border-charcoal-700/80 text-xs font-mono text-ivory-200;
+  }
+
+  /* Micro-tactile press for interactive cards / elements */
+  .tactile-press {
+    @apply transition-transform duration-150 active:scale-[0.98] active:translate-y-[1px];
+  }
+
+  /* Accessible Minimum Hit Area utility */
+  .touch-target {
+    @apply min-h-[44px] min-w-[44px] flex items-center justify-center;
   }
 }

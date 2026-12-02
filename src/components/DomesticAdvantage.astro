@@ -8,19 +8,19 @@ const { class: className = '' } = Astro.props;
 
 const pillars = [
   {
-    icon: '🇺🇸',
+    iconType: 'workers',
     title: 'Support American Workers',
     subtitle: 'Keep trade dollars in the States',
     text: 'Every order keeps work inside the domestic economy, directly supporting American machine operators, digitizing technicians, and local apparel decorators.',
   },
   {
-    icon: '⚡',
+    iconType: 'speed',
     title: 'Zero Overseas Downtime',
     subtitle: 'No 14-hour midnight delays',
     text: 'When a commercial machine stops, you lose money. We operate in real US business hours with instant phone and email response and 12–24h delivery.',
   },
   {
-    icon: '🛡️',
+    iconType: 'shield',
     title: 'Verified Domestic Sew-Outs',
     subtitle: 'Calibrated for US multi-heads',
     text: 'Every stitch file is tested for zero thread breaks on Tajima, Barudan, and Brother equipment. Free revisions within 2 hours if any adjustment is needed.',
@@ -30,12 +30,14 @@ const pillars = [
 
 <section class:list={['py-16 sm:py-20 bg-charcoal-950 border-b border-charcoal-800 relative overflow-hidden', className]}>
   {/* Subtle US craft watermark styling */}
-  <div class="absolute -top-20 -right-20 w-96 h-96 bg-gold-500/5 rounded-full blur-3xl pointer-events-none"></div>
+  <div class="absolute -top-20 -right-20 w-96 h-96 bg-gold-500/5 rounded-full blur-3xl pointer-events-none" aria-hidden="true"></div>
 
   <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
     <div class="text-center max-w-2xl mx-auto mb-12">
-      <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-mono uppercase tracking-wider text-gold-400 bg-gold-500/10 border border-gold-500/20 mb-3">
-        <span class="text-sm">🇺🇸</span>
+      <div class="craft-badge mb-3">
+        <svg class="w-3.5 h-3.5 text-gold-400" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+          <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/>
+        </svg>
         <span>Domestic Production Commitment</span>
       </div>
       <h2 class="text-2xl sm:text-3xl md:text-4xl font-display font-extrabold text-ivory-100 tracking-tight">
@@ -51,8 +53,22 @@ const pillars = [
       {pillars.map((pillar) => (
         <div class="rounded-2xl border border-charcoal-800 bg-charcoal-900/90 p-6 flex flex-col justify-between hover:border-gold-500/40 transition-all duration-300">
           <div>
-            <div class="w-12 h-12 rounded-xl bg-charcoal-800 border border-charcoal-700 text-2xl flex items-center justify-center mb-4 shadow-inner">
-              {pillar.icon}
+            <div class="w-12 h-12 rounded-xl bg-gold-500/10 border border-gold-500/30 text-gold-400 flex items-center justify-center mb-4 shadow-inner" aria-hidden="true">
+              {pillar.iconType === 'workers' && (
+                <svg class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z" />
+                </svg>
+              )}
+              {pillar.iconType === 'speed' && (
+                <svg class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M13 10V3L4 14h7v7l9-11h-7z" />
+                </svg>
+              )}
+              {pillar.iconType === 'shield' && (
+                <svg class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
+                </svg>
+              )}
             </div>
             <h3 class="text-base font-display font-bold text-ivory-100 mb-1">
               {pillar.title}
@@ -71,14 +87,14 @@ const pillars = [
     {/* Domestic Callout Banner */}
     <div class="mt-10 rounded-xl border border-gold-500/30 bg-gradient-to-r from-charcoal-900 via-charcoal-850 to-charcoal-900 p-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-center sm:text-left">
       <div>
-        <h4 class="text-sm sm:text-base font-display font-bold text-ivory-100">
+        <h3 class="text-sm sm:text-base font-display font-bold text-ivory-100">
           Ready to partner with a trusted domestic production team?
-        </h4>
+        </h3>
         <p class="text-xs text-meridian-muted mt-0.5">
           Send us your design today. Get an exact stitch count and a free sew-out proof within 2 hours.
         </p>
       </div>
-      <a href="/get-a-quote/" class="btn-primary text-xs py-3 px-6 whitespace-nowrap font-bold shadow-lg shadow-gold-500/10">
+      <a href="/get-a-quote/" class="btn-primary text-xs py-3 px-6 whitespace-nowrap font-bold shadow-lg shadow-gold-500/10 tactile-press">
         Quote Your Project
       </a>
     </div>

@@ -71,7 +71,7 @@ const normalizedRows: string[][] = rows.map((row) => {
             {row.map((cell, colIdx) => (
               <td 
                 class:list={[
-                  'py-3.5 px-4 text-xs sm:text-sm font-sans',
+                  'py-3.5 px-4 text-xs sm:text-sm font-sans tabular-nums',
                   colIdx === 0 ? 'font-semibold text-ivory-100' : 'text-ivory-300',
                   colIdx === highlightCol ? 'text-gold-300 bg-gold-500/5 font-medium' : ''
                 ]}

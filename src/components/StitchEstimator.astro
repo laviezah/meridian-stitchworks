@@ -107,6 +107,7 @@ const { class: className = '' } = Astro.props;
             <input 
               type="range" 
               id="slider-width" 
+              aria-label="Design Width in inches"
               min="1.5" 
               max="12" 
               step="0.5" 
@@ -118,11 +119,12 @@ const { class: className = '' } = Astro.props;
           <div>
             <div class="flex justify-between text-[11px] font-mono text-meridian-muted mb-1">
               <span>Height (Inches)</span>
-              <span class="text-ivory-200" id="height-val">2.5"</span>
+              <span class="text-ivory-200 tabular-nums" id="height-val">2.5"</span>
             </div>
             <input 
               type="range" 
               id="slider-height" 
+              aria-label="Design Height in inches"
               min="1.0" 
               max="12" 
               step="0.5" 
@@ -138,16 +140,16 @@ const { class: className = '' } = Astro.props;
             3. Target Fabric Substrate
           </label>
           <div class="grid grid-cols-2 sm:grid-cols-4 gap-2" id="substrate-options">
-            <button type="button" class="substrate-btn active px-3 py-2 rounded-lg border text-xs font-mono text-center" data-sub="twill" data-pull="+0.32mm">
+            <button type="button" class="substrate-btn active px-3 py-2 rounded-lg border text-xs font-mono text-center cursor-pointer tactile-press min-h-[38px]" data-sub="twill" data-pull="+0.32mm">
               Structured Twill
             </button>
-            <button type="button" class="substrate-btn px-3 py-2 rounded-lg border text-xs font-mono text-center" data-sub="pique" data-pull="+0.40mm">
+            <button type="button" class="substrate-btn px-3 py-2 rounded-lg border text-xs font-mono text-center cursor-pointer tactile-press min-h-[38px]" data-sub="pique" data-pull="+0.40mm">
               Poly Piqué Knit
             </button>
-            <button type="button" class="substrate-btn px-3 py-2 rounded-lg border text-xs font-mono text-center" data-sub="fleece" data-pull="+0.45mm">
+            <button type="button" class="substrate-btn px-3 py-2 rounded-lg border text-xs font-mono text-center cursor-pointer tactile-press min-h-[38px]" data-sub="fleece" data-pull="+0.45mm">
               Heavy Fleece
             </button>
-            <button type="button" class="substrate-btn px-3 py-2 rounded-lg border text-xs font-mono text-center" data-sub="leather" data-pull="+0.25mm">
+            <button type="button" class="substrate-btn px-3 py-2 rounded-lg border text-xs font-mono text-center cursor-pointer tactile-press min-h-[38px]" data-sub="leather" data-pull="+0.25mm">
               Leather / Denim
             </button>
           </div>
@@ -155,8 +157,12 @@ const { class: className = '' } = Astro.props;
       </div>
 
       {/* Real-Time Telemetry Output (5 Columns) */}
-      <div class="lg:col-span-5 bg-charcoal-950 rounded-xl border border-gold-500/40 p-6 shadow-xl relative overflow-hidden flex flex-col justify-between">
-        <div class="absolute top-0 right-0 w-32 h-32 bg-gold-500/5 rounded-bl-full pointer-events-none"></div>
+      <div 
+        class="lg:col-span-5 bg-charcoal-950 rounded-xl border border-gold-500/40 p-6 shadow-xl relative overflow-hidden flex flex-col justify-between"
+        aria-live="polite"
+        aria-atomic="true"
+      >
+        <div class="absolute top-0 right-0 w-32 h-32 bg-gold-500/5 rounded-bl-full pointer-events-none" aria-hidden="true"></div>
 
         <div>
           <div class="flex items-center justify-between pb-3 mb-4 border-b border-charcoal-800">
@@ -172,7 +178,7 @@ const { class: className = '' } = Astro.props;
           <div class="mb-5">
             <span class="block text-xs font-mono text-meridian-muted uppercase">Estimated Stitch Count</span>
             <div class="flex items-baseline gap-2 mt-1">
-              <span class="text-3xl sm:text-4xl font-mono font-extrabold text-gold-400 tracking-tight" id="out-stitches">
+              <span class="text-3xl sm:text-4xl font-mono font-extrabold text-gold-400 tracking-tight tabular-nums" id="out-stitches">
                 8,750
               </span>
               <span class="text-xs font-mono text-ivory-300">stitches (&plusmn;10%)</span>
@@ -180,7 +186,7 @@ const { class: className = '' } = Astro.props;
           </div>
 
           {/* Detailed Metric Rows */}
-          <div class="space-y-3 text-xs font-mono border-t border-charcoal-800 pt-4 mb-6">
+          <div class="space-y-3 text-xs font-mono border-t border-charcoal-800 pt-4 mb-6 tabular-nums">
             <div class="flex justify-between">
               <span class="text-meridian-muted">Machine Run Time (@850 RPM):</span>
               <span class="text-ivory-100 font-bold" id="out-time">~10.2 mins</span>
@@ -209,7 +215,7 @@ const { class: className = '' } = Astro.props;
           <a 
             href="/get-a-quote/" 
             id="quote-direct-link"
-            class="btn-primary w-full text-center text-xs py-3.5 font-bold shadow-gold-glow flex items-center justify-center gap-2"
+            class="btn-primary w-full text-center text-xs py-3.5 font-bold shadow-gold-glow flex items-center justify-center gap-2 tactile-press"
           >
             <span>Lock in this Estimate &amp; Upload Artwork</span>
             <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">

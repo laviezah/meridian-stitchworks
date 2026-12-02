@@ -90,12 +90,21 @@ const showcaseDisciplines = [
     </div>
 
     {/* Navigation Tabs */}
-    <div class="flex items-center gap-1.5 p-1 rounded-xl bg-charcoal-900 border border-charcoal-800 overflow-x-auto max-w-full">
+    <div 
+      class="flex items-center gap-1.5 p-1 rounded-xl bg-charcoal-900 border border-charcoal-800 overflow-x-auto max-w-full"
+      role="tablist"
+      aria-label="Stitch Lab Production Disciplines"
+    >
       {showcaseDisciplines.map((d, index) => (
         <button
           type="button"
+          role="tab"
+          id={`lab-tab-${d.id}`}
+          aria-selected={index === 0 ? 'true' : 'false'}
+          aria-controls={`panel-${d.id}`}
+          tabindex={index === 0 ? 0 : -1}
           class:list={[
-            'discipline-tab px-3.5 py-2 rounded-lg text-xs font-mono font-semibold transition-all whitespace-nowrap',
+            'discipline-tab px-3.5 py-2 rounded-lg text-xs font-mono font-semibold transition-all whitespace-nowrap cursor-pointer tactile-press min-h-[38px]',
             index === 0 ? 'active' : ''
           ]}
           data-target={d.id}
@@ -114,6 +123,8 @@ const showcaseDisciplines = [
         index === 0 ? 'block' : 'hidden'
       ]}
       id={`panel-${d.id}`}
+      role="tabpanel"
+      aria-labelledby={`lab-tab-${d.id}`}
     >
       <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-center">
         {/* Left Column: Visual Showcase & X-Ray Mode (7 Cols) */}
@@ -123,6 +134,8 @@ const showcaseDisciplines = [
             <img 
               src={d.image} 
               alt={d.title}
+              width="600"
+              height="450"
               class="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
               loading="lazy"
               id={`img-${d.id}`}
@@ -133,11 +146,11 @@ const showcaseDisciplines = [
               class="xray-layer absolute inset-0 bg-[#0F1318]/95 p-6 flex flex-col justify-center items-center opacity-0 pointer-events-none transition-opacity duration-300"
               id={`xray-${d.id}`}
             >
-              <div class="absolute inset-0 bg-[radial-gradient(#C6A66A_1px,transparent_1px)] [background-size:12px_12px] opacity-20"></div>
+              <div class="absolute inset-0 bg-[radial-gradient(#C6A66A_1px,transparent_1px)] [background-size:12px_12px] opacity-20" aria-hidden="true"></div>
               
               {/* Digitized Vector Wireframe Graphic */}
               <div class="relative z-10 w-full max-w-sm aspect-square border border-gold-400/30 rounded-xl p-4 flex flex-col items-center justify-center">
-                <svg class="w-48 h-48 text-gold-400 opacity-80" viewBox="0 0 200 200" fill="none">
+                <svg class="w-48 h-48 text-gold-400 opacity-80" viewBox="0 0 200 200" fill="none" aria-hidden="true">
                   {/* Underlay Crosshatch Lines */}
                   <line x1="20" y1="20" x2="180" y2="180" stroke="#C6A66A" stroke-width="0.8" stroke-dasharray="3,3" />
                   <line x1="20" y1="180" x2="180" y2="20" stroke="#C6A66A" stroke-width="0.8" stroke-dasharray="3,3" />
@@ -167,8 +180,9 @@ const showcaseDisciplines = [
               {/* View Toggle Button */}
               <button
                 type="button"
-                class="xray-toggle-btn pointer-events-auto px-3 py-1 rounded-full bg-charcoal-900/90 hover:bg-gold-500/20 backdrop-blur-md border border-gold-500/40 text-[11px] font-mono text-ivory-100 flex items-center gap-1.5 transition-all shadow-lg active:scale-95"
+                class="xray-toggle-btn pointer-events-auto px-3 py-1.5 rounded-full bg-charcoal-900/90 hover:bg-gold-500/20 backdrop-blur-md border border-gold-500/40 text-[11px] font-mono text-ivory-100 flex items-center gap-1.5 transition-all shadow-lg active:scale-95 cursor-pointer tactile-press min-h-[36px]"
                 data-target={d.id}
+                aria-pressed="false"
               >
                 <span class="w-2 h-2 rounded-full bg-gold-400"></span>
                 <span class="toggle-text">Toggle Wireframe Paths</span>
@@ -176,7 +190,7 @@ const showcaseDisciplines = [
             </div>
 
             {/* Bottom Status Ticker */}
-            <div class="absolute bottom-4 left-4 right-4 bg-charcoal-950/80 backdrop-blur-md border border-charcoal-800 rounded-lg px-4 py-2 flex items-center justify-between text-xs font-mono text-ivory-200">
+            <div class="absolute bottom-4 left-4 right-4 bg-charcoal-950/80 backdrop-blur-md border border-charcoal-800 rounded-lg px-4 py-2 flex items-center justify-between text-xs font-mono text-ivory-200 tabular-nums">
               <span>{d.stitches} Stitches</span>
               <span class="text-meridian-muted">&bull;</span>
               <span>{d.runTime} Runtime</span>
@@ -189,8 +203,8 @@ const showcaseDisciplines = [
         {/* Right Column: Engineering Blueprint & Telemetry (5 Cols) */}
         <div class="lg:col-span-5 space-y-6">
           <div>
-            <div class="inline-flex items-center gap-2 px-2.5 py-0.5 rounded text-[10px] font-mono uppercase tracking-wider text-gold-400 bg-gold-500/10 border border-gold-500/20 mb-2">
-              Verified Production Spec
+            <div class="craft-badge mb-2">
+              <span>Verified Production Spec</span>
             </div>
             <h3 class="text-xl sm:text-2xl font-display font-bold text-ivory-100 leading-snug">
               {d.title}
@@ -204,7 +218,7 @@ const showcaseDisciplines = [
           </div>
 
           {/* Technical Telemetry Specs Card */}
-          <div class="p-5 rounded-xl bg-charcoal-950 border border-charcoal-800 space-y-3 font-mono text-xs">
+          <div class="p-5 rounded-xl bg-charcoal-950 border border-charcoal-800 space-y-3 font-mono text-xs tabular-nums">
             <div class="flex justify-between pb-2 border-b border-charcoal-850">
               <span class="text-meridian-muted">Stitch Density:</span>
               <span class="text-ivory-100 font-bold">{d.density}</span>
@@ -231,13 +245,13 @@ const showcaseDisciplines = [
           <div class="flex flex-col sm:flex-row items-center gap-3">
             <a 
               href={`/get-a-quote/?discipline=${d.id}`} 
-              class="btn-primary w-full sm:w-auto text-center text-xs py-3.5 px-6 font-bold shadow-gold-glow"
+              class="btn-primary w-full sm:w-auto text-center text-xs py-3.5 px-6 font-bold shadow-gold-glow tactile-press"
             >
               Quote This Discipline
             </a>
             <a 
               href="/portfolio/" 
-              class="btn-secondary w-full sm:w-auto text-center text-xs py-3.5 px-6 font-semibold"
+              class="btn-secondary w-full sm:w-auto text-center text-xs py-3.5 px-6 font-semibold tactile-press"
             >
               View More Sew-Outs &rarr;
             </a>
@@ -265,8 +279,14 @@ const showcaseDisciplines = [
 
     tabs.forEach(tab => {
       tab.addEventListener('click', () => {
-        tabs.forEach(t => t.classList.remove('active'));
+        tabs.forEach(t => {
+          t.classList.remove('active');
+          t.setAttribute('aria-selected', 'false');
+          t.setAttribute('tabindex', '-1');
+        });
         tab.classList.add('active');
+        tab.setAttribute('aria-selected', 'true');
+        tab.setAttribute('tabindex', '0');
 
         const targetId = tab.getAttribute('data-target');
         panels.forEach(p => {
@@ -293,10 +313,12 @@ const showcaseDisciplines = [
         if (isVisible) {
           xray.classList.remove('opacity-100', 'pointer-events-auto');
           xray.classList.add('opacity-0', 'pointer-events-none');
+          btn.setAttribute('aria-pressed', 'false');
           if (textSpan) textSpan.textContent = 'Toggle Wireframe Paths';
         } else {
           xray.classList.remove('opacity-0', 'pointer-events-none');
           xray.classList.add('opacity-100', 'pointer-events-auto');
+          btn.setAttribute('aria-pressed', 'true');
           if (textSpan) textSpan.textContent = 'Show Realistic Sew-Out';
         }
       });

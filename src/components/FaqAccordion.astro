@@ -46,7 +46,7 @@ const faqSchema = includeSchema ? generateFAQSchema(faqs) : null;
         <details 
           class="group card-surface border-charcoal-700/80 rounded-lg overflow-hidden transition-all duration-200 open:border-gold-500/50 open:bg-charcoal-800/90"
         >
-          <summary class="flex items-center justify-between gap-4 p-5 sm:p-6 text-left cursor-pointer list-none select-none focus:outline-none focus-visible:ring-2 focus-visible:ring-gold-400">
+          <summary class="flex items-center justify-between gap-4 p-5 sm:p-6 text-left cursor-pointer list-none select-none [&::-webkit-details-marker]:hidden focus:outline-none focus-visible:ring-2 focus-visible:ring-gold-400 touch-manipulation">
             <span class="text-base sm:text-lg font-semibold text-ivory-100 group-hover:text-gold-300 transition-colors duration-150">
               {faq.question}
             </span>

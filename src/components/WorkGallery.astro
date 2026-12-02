@@ -64,20 +64,22 @@ const items = [
       {items.map((item) => (
         <a
           href={item.link}
-          class="group block rounded-2xl border border-charcoal-800 bg-charcoal-900/90 overflow-hidden hover:border-gold-500/50 hover:shadow-xl hover:shadow-gold-500/10 transition-all duration-300 flex flex-col justify-between"
+          class="group block rounded-2xl border border-charcoal-800 bg-charcoal-900/90 overflow-hidden hover:border-gold-500/50 hover:shadow-xl hover:shadow-gold-500/10 transition-all duration-300 flex flex-col justify-between cursor-pointer tactile-press focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-400"
         >
           {/* Image */}
           <div class="relative aspect-square overflow-hidden bg-charcoal-950">
             <img
               src={item.image}
               alt={item.title}
+              width="400"
+              height="400"
               class="w-full h-full object-cover object-center transform group-hover:scale-105 transition-transform duration-500 ease-out"
               loading="lazy"
             />
             <span class="absolute top-2.5 left-2.5 px-2 py-0.5 rounded text-[10px] font-mono uppercase tracking-wider font-bold text-gold-400 bg-charcoal-950/80 backdrop-blur-sm border border-gold-500/30">
               {item.tag}
             </span>
-            <span class="absolute bottom-2.5 right-2.5 px-2 py-0.5 rounded text-[10px] font-mono text-ivory-200 bg-charcoal-950/80 backdrop-blur-sm border border-charcoal-700/80">
+            <span class="absolute bottom-2.5 right-2.5 px-2 py-0.5 rounded text-[10px] font-mono text-ivory-200 bg-charcoal-950/80 backdrop-blur-sm border border-charcoal-700/80 tabular-nums">
               {item.stitches}
             </span>
           </div>
@@ -94,7 +96,7 @@ const items = [
             </div>
             <div class="mt-3 pt-2 border-t border-charcoal-800/60 flex items-center justify-between text-[11px] font-mono text-gold-400">
               <span>View Specs</span>
-              <span class="group-hover:translate-x-1 transition-transform">&rarr;</span>
+              <span class="group-hover:translate-x-1 transition-transform" aria-hidden="true">&rarr;</span>
             </div>
           </div>
         </a>
