@@ -1,0 +1,35 @@
+---
+import AuthenticatedLayout from '../../layouts/AuthenticatedLayout.astro';
+import { createSupabaseServerClient } from '../../lib/supabase/server';
+import { getSession, hasRole } from '../../lib/auth/session';
+
+export const prerender = false;
+
+const supabase = createSupabaseServerClient(Astro.cookies, Astro.request.headers.get('cookie'));
+const ctx = await getSession(supabase);
+
+if (!ctx.user || !hasRole(ctx, 'admin')) {
+  return Astro.redirect('/login/?next=/admin/');
+}
+---
+
+<AuthenticatedLayout title="Admin workspace" workspace="Admin" user={ctx.user?.user_metadata} roles={ctx.roles}>
+  <h1 class="text-2xl font-bold text-ivory-100">Admin workspace</h1>
+  <p class="mt-2 text-ivory-300">
+    Full oversight across all clients, Managers, Digitizers and work types. People, access and assignments are managed in later phases.
+  </p>
+  <div class="mt-6 grid gap-4 sm:grid-cols-3">
+    <div class="rounded-lg border border-charcoal-600 bg-charcoal-800 p-5">
+      <p class="font-semibold text-ivory-100">All records</p>
+      <p class="text-sm text-ivory-400">Every client, order and job across all categories.</p>
+    </div>
+    <div class="rounded-lg border border-charcoal-600 bg-charcoal-800 p-5">
+      <p class="font-semibold text-ivory-100">People & access</p>
+      <p class="text-sm text-ivory-400">Staff lifecycle, roles and client assignments.</p>
+    </div>
+    <div class="rounded-lg border border-charcoal-600 bg-charcoal-800 p-5">
+      <p class="font-semibold text-ivory-100">Audit</p>
+      <p class="text-sm text-ivory-400">Security events and an audit trail of sensitive actions.</p>
+    </div>
+  </div>
+</AuthenticatedLayout>

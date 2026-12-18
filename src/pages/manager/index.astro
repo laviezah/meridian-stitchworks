@@ -1,0 +1,35 @@
+---
+import AuthenticatedLayout from '../../layouts/AuthenticatedLayout.astro';
+import { createSupabaseServerClient } from '../../lib/supabase/server';
+import { getSession, hasRole } from '../../lib/auth/session';
+
+export const prerender = false;
+
+const supabase = createSupabaseServerClient(Astro.cookies, Astro.request.headers.get('cookie'));
+const ctx = await getSession(supabase);
+
+if (!ctx.user || !hasRole(ctx, 'manager')) {
+  return Astro.redirect('/login/?next=/manager/');
+}
+---
+
+<AuthenticatedLayout title="Manager workspace" workspace="Manager" user={ctx.user?.user_metadata} roles={ctx.roles}>
+  <h1 class="text-2xl font-bold text-ivory-100">Manager workspace</h1>
+  <p class="mt-2 text-ivory-300">
+    You can see and work on the clients Admin has assigned to you. Quote, plan, assign and review come in the next phases.
+  </p>
+  <div class="mt-6 grid gap-4 sm:grid-cols-3">
+    <div class="rounded-lg border border-charcoal-600 bg-charcoal-800 p-5">
+      <p class="font-semibold text-ivory-100">Assigned clients</p>
+      <p class="text-sm text-ivory-400">Scoped by Admin assignments.</p>
+    </div>
+    <div class="rounded-lg border border-charcoal-600 bg-charcoal-800 p-5">
+      <p class="font-semibold text-ivory-100">Quotes</p>
+      <p class="text-sm text-ivory-400">Build and send quotes for assigned clients.</p>
+    </div>
+    <div class="rounded-lg border border-charcoal-600 bg-charcoal-800 p-5">
+      <p class="font-semibold text-ivory-100">Production</p>
+      <p class="text-sm text-ivory-400">Plan jobs, assign Digitizers, review submissions.</p>
+    </div>
+  </div>
+</AuthenticatedLayout>

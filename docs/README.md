@@ -12,6 +12,7 @@ This repository describes **one integrated application**: the public B2B website
 | [notifications.md](notifications.md) | **Notification authority:** customer milestones, staff/admin recipients, channels, reminders, privacy and delivery reliability. |
 | [production-workflow.md](production-workflow.md) | **Production-process authority:** Digitizer queues, job packets, skills, submissions, revisions, proof preparation and the outsourced patch handoff boundary. |
 | [implementation-plan.md](implementation-plan.md) | **Delivery authority:** implementation sequence, exit gates, end-to-end checks and release controls. |
+| [activity-log.md](activity-log.md) | **Operational record:** what was done and verified each round, current gaps, and next steps. Update it every round. |
 | [../prd.md](../prd.md) | **Public website and acquisition authority:** marketing pages, content, SEO, navigation, accessibility and lead-entry points. Authenticated workflow details defer to the platform spec. |
 
 ## Roles and workspaces

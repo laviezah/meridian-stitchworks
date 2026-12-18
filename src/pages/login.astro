@@ -1,0 +1,68 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+
+const next = new URL(Astro.url).searchParams.get('next') || '/portal/';
+---
+
+<BaseLayout
+  title="Sign in — Meridian Stitchworks"
+  description="Sign in to your Meridian Stitchworks account."
+  activeUrl="/login/"
+>
+  <section class="min-h-[70vh] flex items-center justify-center px-4 py-16">
+    <div class="w-full max-w-md">
+      <h1 class="text-3xl font-bold text-ivory-100 mb-2">Sign in</h1>
+      <p class="text-ivory-300 mb-8">Access your customer, production or manager workspace.</p>
+
+      <form id="login-form" class="space-y-4">
+        <div>
+          <label for="email" class="block text-sm font-medium text-ivory-200 mb-1">Email</label>
+          <input id="email" name="email" type="email" required autocomplete="email"
+            class="w-full rounded-md bg-charcoal-800 border border-charcoal-600 px-3 py-2 text-ivory-100 focus:border-gold-500 focus:outline-none" />
+        </div>
+        <div>
+          <label for="password" class="block text-sm font-medium text-ivory-200 mb-1">Password</label>
+          <input id="password" name="password" type="password" required autocomplete="current-password"
+            class="w-full rounded-md bg-charcoal-800 border border-charcoal-600 px-3 py-2 text-ivory-100 focus:border-gold-500 focus:outline-none" />
+        </div>
+        <p id="error" role="alert" class="text-sm text-red-400 hidden"></p>
+        <button type="submit"
+          class="w-full rounded-md bg-gold-500 px-4 py-2 font-semibold text-charcoal-950 hover:bg-gold-400">
+          Sign in
+        </button>
+      </form>
+
+      <p class="mt-6 text-sm text-ivory-300">
+        <a class="text-gold-400 hover:underline" href="/forgot-password/">Forgot password?</a>
+      </p>
+      <p class="mt-2 text-sm text-ivory-300">
+        Need an account? <a class="text-gold-400 hover:underline" href="/signup/">Request access</a>
+      </p>
+    </div>
+  </section>
+</BaseLayout>
+
+<script>
+  const form = document.getElementById('login-form') as HTMLFormElement | null;
+  const errorEl = document.getElementById('error') as HTMLElement | null;
+
+  form?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (!errorEl) return;
+    errorEl.classList.add('hidden');
+    const data = Object.fromEntries(new FormData(form));
+    const next = new URL(window.location.href).searchParams.get('next') || '/portal/';
+    const res = await fetch('/api/auth/login', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(data),
+    });
+    if (!res.ok) {
+      const payload = await res.json().catch(() => ({ error: 'Sign in failed.' }));
+      errorEl.textContent = payload.error || 'Sign in failed.';
+      errorEl.classList.remove('hidden');
+      return;
+    }
+    window.location.href = next;
+  });
+</script>

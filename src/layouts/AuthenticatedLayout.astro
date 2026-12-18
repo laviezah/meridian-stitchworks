@@ -1,0 +1,71 @@
+---
+import '../styles/global.css';
+
+export interface Props {
+  title: string;
+  workspace: string;
+  user?: { email?: string; full_name?: string } | null;
+  roles?: string[];
+  children?: any;
+}
+
+const { title, workspace, user, roles = [], children } = Astro.props;
+const fullName = user?.full_name || user?.email || 'Account';
+const roleLabel = roles.includes('admin')
+  ? 'Admin'
+  : roles.includes('manager') || roles.includes('support')
+    ? 'Manager'
+    : roles.includes('production')
+      ? 'Production'
+      : 'Customer';
+---
+
+<!doctype html>
+<html lang="en" class="scroll-smooth">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>{title} — Meridian Stitchworks</title>
+    <meta name="robots" content="noindex, nofollow" />
+  </head>
+  <body class="min-h-screen bg-charcoal-900 text-ivory-100 antialiased">
+    <div class="flex min-h-screen">
+      <!-- Sidebar -->
+      <aside class="hidden w-56 shrink-0 flex-col border-r border-charcoal-700 bg-charcoal-950 p-4 md:flex">
+        <a href="/" class="mb-6 block px-2 text-lg font-bold text-ivory-100">
+          Meridian<span class="text-gold-500">Stitchworks</span>
+        </a>
+        <nav class="space-y-1 text-sm">
+          <a href={workspace === 'Manager' ? '/manager/' : workspace === 'Production' ? '/production/' : '/admin/'}
+             class="block rounded-md px-3 py-2 text-ivory-200 hover:bg-charcoal-800">
+            {workspace} home
+          </a>
+        </nav>
+        <div class="mt-auto space-y-3 px-2">
+          <div class="text-xs text-ivory-400">
+            <p>{fullName}</p>
+            <p class="text-gold-400">{roleLabel}</p>
+          </div>
+          <form method="POST" action="/api/auth/logout">
+            <button type="submit" class="w-full rounded-md border border-charcoal-600 px-3 py-2 text-sm text-ivory-200 hover:bg-charcoal-800">
+              Sign out
+            </button>
+          </form>
+        </div>
+      </aside>
+
+      <!-- Main -->
+      <main class="min-w-0 flex-1">
+        <header class="flex items-center justify-between border-b border-charcoal-700 px-6 py-4 md:hidden">
+          <span class="font-bold text-ivory-100">Meridian<span class="text-gold-500">Stitchworks</span></span>
+          <form method="POST" action="/api/auth/logout">
+            <button type="submit" class="text-sm text-ivory-300">Sign out</button>
+          </form>
+        </header>
+        <div class="px-6 py-8">
+          <slot />
+        </div>
+      </main>
+    </div>
+  </body>
+</html>

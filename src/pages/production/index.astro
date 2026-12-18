@@ -1,0 +1,35 @@
+---
+import AuthenticatedLayout from '../../layouts/AuthenticatedLayout.astro';
+import { createSupabaseServerClient } from '../../lib/supabase/server';
+import { getSession, hasRole } from '../../lib/auth/session';
+
+export const prerender = false;
+
+const supabase = createSupabaseServerClient(Astro.cookies, Astro.request.headers.get('cookie'));
+const ctx = await getSession(supabase);
+
+if (!ctx.user || !hasRole(ctx, 'production')) {
+  return Astro.redirect('/login/?next=/production/');
+}
+---
+
+<AuthenticatedLayout title="Production workspace" workspace="Production" user={ctx.user?.user_metadata} roles={ctx.roles}>
+  <h1 class="text-2xl font-bold text-ivory-100">Production workspace</h1>
+  <p class="mt-2 text-ivory-300">
+    Work only on the jobs assigned to you. No prices, customer contact details or partner data appear here.
+  </p>
+  <div class="mt-6 grid gap-4 sm:grid-cols-3">
+    <div class="rounded-lg border border-charcoal-600 bg-charcoal-800 p-5">
+      <p class="font-semibold text-ivory-100">My queue</p>
+      <p class="text-sm text-ivory-400">Your active assigned jobs by due time.</p>
+    </div>
+    <div class="rounded-lg border border-charcoal-600 bg-charcoal-800 p-5">
+      <p class="font-semibold text-ivory-100">Job packet</p>
+      <p class="text-sm text-ivory-400">Specs, files and instructions for a job.</p>
+    </div>
+    <div class="rounded-lg border border-charcoal-600 bg-charcoal-800 p-5">
+      <p class="font-semibold text-ivory-100">Submit work</p>
+      <p class="text-sm text-ivory-400">Upload versions and complete the self-QA checklist.</p>
+    </div>
+  </div>
+</AuthenticatedLayout>

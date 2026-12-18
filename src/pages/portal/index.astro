@@ -1,0 +1,66 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { createSupabaseServerClient } from '../../lib/supabase/server';
+import { getSession } from '../../lib/auth/session';
+
+export const prerender = false;
+
+const supabase = createSupabaseServerClient(
+  Astro.cookies,
+  Astro.request.headers.get('cookie'),
+);
+const ctx = await getSession(supabase);
+
+const memberships: Array<{ account_id: string }> = ctx.user
+  ? (await supabase
+      .from('customer_account_memberships')
+      .select('account_id')
+      .eq('profile_id', ctx.user.id)
+      .data) ?? []
+  : [];
+const accountIds = memberships.map((m) => m.account_id);
+
+const customerAccounts: Array<{ id: string; name: string; code: string | null }> = accountIds.length
+  ? ((await supabase.from('customer_accounts').select('id, name, code').in('id', accountIds).data) ?? [])
+  : [];
+
+const fullName = ctx.user?.user_metadata?.full_name ?? '';
+const greeting = fullName ? `Welcome, ${fullName}.` : 'Welcome.';
+---
+
+<BaseLayout
+  title="Customer portal — Meridian Stitchworks"
+  description="Your Meridian Stitchworks customer portal."
+  activeUrl="/portal/"
+>
+  <section class="px-4 py-16 max-w-4xl mx-auto">
+    <div class="flex items-center justify-between mb-8">
+      <h1 class="text-2xl font-bold text-ivory-100">Customer portal</h1>
+      <form method="POST" action="/api/auth/logout">
+        <button type="submit" class="text-sm text-ivory-300 hover:text-gold-400">Sign out</button>
+      </form>
+    </div>
+
+    <p class="text-ivory-300 mb-6">{greeting}</p>
+
+    <div class="grid gap-4 sm:grid-cols-2">
+      {customerAccounts.map((acct) => (
+        <div class="rounded-lg border border-charcoal-600 bg-charcoal-800 p-5">
+          <p class="font-semibold text-ivory-100">{acct.name}</p>
+          <p class="text-sm text-ivory-400">Account {acct.code ?? '—'}</p>
+        </div>
+      ))}
+    </div>
+
+    <div class="mt-8 rounded-lg border border-charcoal-600 bg-charcoal-800 p-5">
+      <h2 class="font-semibold text-ivory-100 mb-2">Next step</h2>
+      <p class="text-ivory-300 mb-4">
+        Submit a quote request for Digitizing, Vector Artwork or Patches and track it here.
+      </p>
+      <a href="/get-a-quote/"
+        class="inline-block rounded-md bg-gold-500 px-4 py-2 font-semibold text-charcoal-950 hover:bg-gold-400">
+        Request a quote
+      </a>
+    </div>
+  </section>
+</BaseLayout>
