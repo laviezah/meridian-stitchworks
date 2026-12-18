@@ -3,14 +3,6 @@ import { createSupabaseServerClient } from '../../../lib/supabase/server';
 
 export const prerender = false;
 
-function makeAccountCode(): string {
-  // Customer code, e.g. C-0142. Uniqueness is enforced by the DB unique index.
-  const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
-  let out = 'C-';
-  for (let i = 0; i < 4; i++) out += chars[Math.floor(Math.random() * chars.length)];
-  return out;
-}
-
 export const POST: APIRoute = async ({ request, cookies }) => {
   const supabase = createSupabaseServerClient(
     cookies,
@@ -70,47 +62,16 @@ export const POST: APIRoute = async ({ request, cookies }) => {
     });
   }
 
-  const userId = authData.user.id;
+  // 2. Create the customer account + owner membership + provisional identity
+  //    group atomically via a security-definer RPC (auth.uid() is the owner).
+  const { data: accountId, error: accountError } = await supabase.rpc('create_customer_account', {
+    p_name: companyName.trim(),
+  });
 
-  // 2. Create the customer account + owner membership + provisional identity group.
-  const { data: account, error: accountError } = await supabase
-    .from('customer_accounts')
-    .insert({ name: companyName.trim(), code: makeAccountCode() })
-    .select('id')
-    .single();
-
-  if (accountError || !account) {
+  if (accountError || !accountId) {
     return new Response(JSON.stringify({ error: 'Could not create the customer account.' }), {
       status: 500,
       headers: { 'content-type': 'application/json' },
-    });
-  }
-
-  const { error: memberError } = await supabase.from('customer_account_memberships').insert({
-    account_id: account.id,
-    profile_id: userId,
-    role: 'owner',
-  });
-
-  if (memberError) {
-    return new Response(JSON.stringify({ error: 'Could not set up the account membership.' }), {
-      status: 500,
-      headers: { 'content-type': 'application/json' },
-    });
-  }
-
-  // 3. Create a provisional identity group so duplicate accounts can be detected
-  //    and the one-free-trial-per-identity rule can be enforced later.
-  const { data: group, error: groupError } = await supabase
-    .from('customer_identity_groups')
-    .insert({ label: companyName.trim(), status: 'provisional' })
-    .select('id')
-    .single();
-
-  if (!groupError && group) {
-    await supabase.from('customer_identity_group_members').insert({
-      group_id: group.id,
-      account_id: account.id,
     });
   }
 
@@ -118,7 +79,7 @@ export const POST: APIRoute = async ({ request, cookies }) => {
     JSON.stringify({
       ok: true,
       needsConfirmation: Boolean(authData.session === null),
-      accountId: account.id,
+      accountId,
     }),
     { status: 201, headers: { 'content-type': 'application/json' } },
   );

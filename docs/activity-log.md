@@ -9,6 +9,125 @@ Authority: implementation plan and platform spec remain the source of truth for
 
 ---
 
+## Round 5 — 2026-12-18 — Quote-request persistence + upload + authz verification
+
+**Goal**
+Wire the quote intake into the new schema (Phase 2): authenticated customer uploads
+and submits a quote request with line items and files, and verify the storage
+authorization layer (deny-by-default) end to end.
+
+**Done**
+- Fixed a pre-existing signup bug: `customer_accounts` had no INSERT policy, so
+  signup failed at account creation. Added `create_customer_account(p_name)`
+  security-definer RPC (migration 0007) that creates the account + owner membership
+  + provisional identity group atomically, deriving the owner from `auth.uid()`;
+  `api/auth/signup` now calls it. Removed the dead local code generator.
+- `supabase/migrations/0006_intake_write_policies.sql` — INSERT for
+  `quote_request_items` (account member), `stored_files` re-parent (uploader), and
+  `customer_messages` insert (member/manager/admin).
+- `supabase/migrations/0008_file_uploader_select.sql` — uploader SELECT policy so a
+  customer can see/re-parent their own uploads (required for the re-parent update
+  to match rows under RLS).
+- `src/pages/api/files/upload.ts` — authenticated multipart upload to the private
+  bucket via the service client after MIME/size validation; inserts `stored_files`.
+- `src/pages/api/quotes/request.ts` — authenticated customer submits a quote
+  request: resolves their account (client-supplied must be theirs, else sole
+  membership), creates the request with a unique `MSW-XXXXXXXX` reference, inserts
+  line items, re-parents uploaded files, and appends an audit event. RLS-enforced
+  via the user client; admin client used only for the audit append.
+
+**Verified (real output, dev server on :4321)**
+- Signup: previously 404/account-create error; after RPC fix, flow completes.
+- Upload: returns `{ id, path, fileName }` and stores the object.
+- Quote request: returns `{ id, reference }`; DB shows the request (status
+  `submitted`, category, account, 1 item with quantity/specifications) and the
+  file re-parented to `parent_type='quote_request'` after migration 0008.
+- `/api/files/:id/sign/`: no cookie -> **401**; customer on a `staff` file ->
+  **403** (deny-by-default); customer on their own `customer`-visibility file ->
+  **200** with a signed Supabase URL.
+- `npm run test` (check + build + verify-dist) -> **0 errors, all distribution checks PASS**.
+- Test data (account, requests, file) cleaned up — verified 0 leftovers.
+
+**Known gaps / next**
+1. Wire the public quote form to the authenticated request API (requires sign-in).
+2. Notifications/queue for Managers (notification rows + delivery) — Phase.
+3. Provision second Admin (need email/name).
+4. RLS/denial automated suite (Phase 8).
+
+**Files added/changed**
+- `supabase/migrations/0006_intake_write_policies.sql`, `0007_create_customer_account_rpc.sql`, `0008_file_uploader_select.sql`
+- `src/pages/api/files/upload.ts`
+- `src/pages/api/quotes/request.ts`
+- `src/pages/api/auth/signup.ts` (uses RPC; removed dead code)
+
+---
+
+## Round 4 — 2026-12-18 — Storage hardening + signed-URL access
+
+**Goal**
+Close the coarse storage-access gap: the private bucket previously allowed any
+authenticated user to read objects directly. Move to app-layer authorization +
+short-lived signed URLs.
+
+**Done**
+- `supabase/migrations/0004_storage_hardening.sql` — dropped the broad
+  `meridian_files_authenticated_read` policy; the bucket is now service-role-only
+  (verified: only `meridian_files_service_write` for `service_role` remains).
+  No direct anon/authenticated object access.
+- `src/lib/storage.ts` — `authorizeAndSign()`: resolves a file's parent
+  (quote_request/quote_version/order/job/partner_order) to an account/job and
+  enforces access by role and visibility (customer = own account + `customer`;
+  manager/support = managed account + customer/staff; production = active job
+  assignment + `staff`; partner = manager/admin; admin_only = admin). Deny by default.
+- `src/pages/api/files/[id]/sign.ts` — `GET /api/files/:id/sign` returns a
+  60-second signed URL after authorization, or 401/403/404.
+
+**Verified (real output)**
+- `npm run check` → 0 errors, 0 warnings.
+- `npm run build` → success; sign route present in `dist/server/pages/api/files/`.
+- `node scripts/verify-dist.mjs` → all PASS.
+- DB: only `meridian_files_service_write` (service_role) remains on `storage.objects`.
+
+**Known gaps / next**
+1. Wire the quote API to the new schema (Phase 2–3) and add the RLS/denial suite (Phase 8).
+2. Provision second Admin (need email/name).
+3. Full Manager/Production/Admin dashboards (shells are placeholders).
+
+**Files added/changed**
+- `supabase/migrations/0004_storage_hardening.sql`
+- `src/lib/storage.ts`
+- `src/pages/api/files/[id]/sign.ts`
+
+---
+
+## Round 3 — 2026-12-18 — Admin provisioning (2 admins)
+
+**Goal**
+Provision the first Admin account (Moiz Jamil, moizj00@gmail.com) via the controlled
+service-role bootstrap, and set up for a second Admin.
+
+**Done**
+- Ran `scripts/provision-admin.mjs` / an admin-API update to ensure Moiz Jamil
+  (moizj00@gmail.com) exists and holds the `admin` role; verified in the database
+  (`user_role_assignments` → `admin`, not revoked).
+- Set a temporary password and wrote it to `~/meridian-admin-bootstrap.txt`
+  (outside the repo, not committed). Instructed to change it after first sign-in.
+- Next: provision the second Admin once its email/name is confirmed.
+
+**Verified**
+- DB query: `moizj00@gmail.com` → role `admin`, `revoked_at = null`.
+
+**Known gaps / next**
+1. Provision second Admin (need email/name).
+2. Per-object Storage authorization via app-layer signed grants.
+3. Wire the quote API to the schema (Phase 2–3) and the RLS/denial suite (Phase 8).
+
+**Files added/changed**
+- `~/meridian-admin-bootstrap.txt` (local, outside repo)
+- `scripts/provision-admin.mjs` (used for bootstrap)
+
+---
+
 ## Round 2 — 2026-12-18 — Password reset + staff shells + Admin provisioning
 
 **Goal**
