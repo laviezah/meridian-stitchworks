@@ -1,0 +1,14 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "overused-font",
+        "value": "inter",
+        "createdAt": "2026-12-02T08:32:53.786Z",
+        "reason": "Meridian DESIGN.md sets Inter as the body face and Plus Jakarta Sans as display. Kept on purpose; not a session default."
+      }
+    ]
+  }
+}

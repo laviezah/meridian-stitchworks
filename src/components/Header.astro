@@ -327,13 +327,15 @@ const patchDropdown = [
       }
     });
 
-    group.addEventListener('focusout', (event) => {
-      const next = event.relatedTarget;
+    group.addEventListener('focusout', (event: Event) => {
+      const focusEvent = event as FocusEvent;
+      const next = focusEvent.relatedTarget;
       if (!(next instanceof Node) || !group.contains(next)) setOpen(false);
     });
 
-    group.addEventListener('keydown', (event) => {
-      if (event.key === 'Escape') {
+    group.addEventListener('keydown', (event: Event) => {
+      const keyEvent = event as KeyboardEvent;
+      if (keyEvent.key === 'Escape') {
         setOpen(false);
         trigger.focus();
       }
