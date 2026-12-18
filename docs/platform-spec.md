@@ -121,7 +121,7 @@ The commercial and status model in architecture.md (§5, §7) is unchanged. In b
 
 **Turnaround is quoted per request.** There is no fixed turnaround table. The Manager sets the turnaround on each quote line after seeing the artwork (digitizing is typically under 24 hours). The turnaround the customer accepts becomes the order item's turnaround, and each production job's due time defaults from it. The Manager can adjust a job's due time, with the reason recorded. For Patches the quoted turnaround covers preparation, partner lead time and shipping.
 
-**Business clock.** The business time zone is US Central time (America/Chicago). Quote expiry, turnaround and job due times are stored in UTC and shown in Central time by default, so staff in different locations read the same deadline. Whether turnaround counts clock hours or business hours is still open (Q6).
+**Business clock.** The business time zone is US Central time (America/Chicago). Quote expiry, turnaround and job due times are stored in UTC and shown in Central time by default, so staff in different locations read the same deadline. Turnaround and reminders count **business hours**, not clock hours.
 
 **Currency and pricing.** All customer quotes and orders are in USD. The Manager sets the price; the system then notifies the customer user to review and give final approval (accept, decline or ask for clarification) on that exact quote version. There is no second internal approval step. Each quote line has one **pricing mode**, chosen in the same dropdown as the price: **Priced**, or **Free trial** (Digitizing lines only, see M16). Only a Manager or Admin can set it.
 
@@ -198,8 +198,9 @@ Priority: **P0** cannot ship without it. **P1** fast follow. **P2** design for i
 | M13 | P0 | Turnaround on each quote line; accepted turnaround sets the job due-time default | Given an accepted quote with a stated turnaround, when jobs are created, then each job's due time is prefilled from it; manual changes are logged with a reason |
 | M14 | P0 | Partner order management for Patches (see §7.5) | Manager can create, send-record, track, receive, QC and dispatch a partner order for an assigned client's patch item |
 | M15 | P0 | Handoff pack builder for the manufacturing partner | Pack contains only approved specs and artwork; no customer name, contact or price |
-| M16 | P0 | **Free trial** pricing mode on Digitizing quote lines, selected in the same dropdown as price. A trial line is a $0.00 line that still goes through quote send, customer approval, order and production. Patch lines can only be Priced | Given a Digitizing line, when a Manager or Admin picks Free trial, then the line total is $0.00 and the customer sees "Free trial". Given a Patch line, then Free trial is not offered and the API and database reject it. Customers and Digitizers cannot set or see an editable pricing mode, and customers cannot request a trial through the quote request form |
-| M17 | P0 | Trial visibility for the Manager: show if this client account has had a free trial before, and trial-to-paid conversion | Advisory information only; it does not block the Manager. Counts come from canonical order records |
+| M16 | P0 | **Free trial** pricing mode on Digitizing quote lines, selected in the same dropdown as price. Only the first design of a new account is free by default; a Manager or Admin can also mark a Digitizing line Free trial after talking with the client user. A trial line is a $0.00 line that still goes through quote send, customer approval, order and production. Patch and Vector lines can only be Priced | Given a Digitizing line, when a Manager or Admin picks Free trial, then the line total is $0.00 and the customer sees "Free trial". Given a Patch or Vector line, then Free trial is not offered and the API and database reject it. Customers and Digitizers cannot set or see an editable pricing mode, and customers cannot request a trial through the quote request form. A second free trial on the same account is rejected |
+| M17 | P0 | Trial visibility for the Manager: show if this client account has had a free trial before, and trial-to-paid conversion | Advisory information only; it does not block the Manager. Counts come from canonical order records. The Manager sees a warning when a client has already used a trial and cannot grant a second trial |
+| M19 | P0 | Trial eligibility and account deduplication: enforce one free trial per account and block extra-account claims | A new account can claim one trial only; creating a second account for the same company or contact cannot unlock another; duplicate signup attempts are detected and rejected or flagged |
 | M18 | P0 | Quotes and orders are in USD; Manager prices each line in USD; sending notifies the client user for final approval | A quote cannot be sent in another currency; the customer notification is created after the version is saved |
 | M9 | P1 | Assignment suggestions (skills, workload, availability, familiarity with the client's designs) | Suggestion is advice only; Manager confirms |
 | M10 | P1 | Late-work and at-risk alerts (due-time thresholds) | Manager is notified at configured points before a job is late |
@@ -318,14 +319,14 @@ Baselines are measured first; the targets below are proposals to confirm after t
 | Q3 | Should Digitizers see the customer's company name? Default: customer code only. | Business | No |
 | Q4 | Which services need a customer proof gate? Default: Patches on; Digitizing off. | Business | No |
 | Q5 | Revision policy: how many free revisions, and who decides when a revision becomes billable? | Business | No (workflow supports either) |
-| Q6 | ~~Service turnaround targets.~~ **Resolved:** turnaround is quoted per request after seeing the design; digitizing is typically under 24 hours. No fixed table. Time zone is **US Central**. Remaining detail: is turnaround counted in clock hours or business hours? | Business | No |
+| Q6 | ~~Service turnaround targets.~~ **Resolved:** turnaround is quoted per request after seeing the design; digitizing is typically under 24 hours. No fixed table. Time zone is **US Central**. **Resolved:** turnaround counts **business hours**, not clock hours. | Business | No |
 | Q7 | ~~In-house or partner factory?~~ **Resolved:** patches are outsourced to a manufacturing partner. Remaining detail in Q10–Q13 below. | Business | No |
 | Q10 | ~~How many partners?~~ **Resolved:** one partner per patch order, and it can be a different partner on different orders. Partners are not paid through the platform. | Business | No |
-| Q11 | Where do finished patches ship: partner direct to the customer, or via Meridian for a quality check first? The spec supports a receiving QC step, but it can be skipped per partner if patches ship directly. | Business | No (workflow supports both) |
+| Q11 | ~~Where do finished patches ship: partner direct, or via Meridian for a quality check first?~~ **Resolved:** via Meridian — patches are received, quality checked at Meridian, then shipped with carrier/tracking. The shipping charge is shown to the customer as a separate line and can be set "On us" by Owner or Manager. | Business | No |
 | Q12 | Does the partner ever send a physical or digital sample before production, and who approves it? Default: customer approves the digital proof; partner sample is optional. | Business | No |
 | Q13 | ~~Who may see partner cost?~~ **Resolved:** Admin only. Managers see and set the USD order price only. | Business | No |
-| Q14 | Is Free trial available for Vector Artwork lines too? Default: Digitizing only, because you described it as a trial digitizing order. | Business | No |
-| Q15 | Any limits on free trials (one per client, a size cap, a delivery restriction)? Default: no enforced limit; the Manager sees prior trials on the account (M17). | Business | No |
+| Q14 | ~~Is Free trial available for Vector Artwork lines too?~~ **Resolved:** No. Free trial is Digitizing only; Vector Artwork lines are always Priced. | Business | No |
+| Q15 | ~~Any limits on free trials (one per client, a size cap, a delivery restriction)?~~ **Resolved:** One free trial per account — the first design of a new account is free. A Manager or Admin may also mark a Digitizing line Free trial after talking with the client user; otherwise it is paid. No size cap or delivery restriction. Account deduplication prevents creating extra accounts to claim the trial (M19). | Business | No |
 | Q8 | ~~Currency.~~ **Resolved:** customers in USD, partner cost in PKR (internal only). Still open: quote terms, file size limits, who approves final delivery. | Business | No (already listed in implementation-plan Phase 0) |
 | Q9 | Can one person hold both Manager and Digitizer roles? Default: no, to keep the realms separate. | Business | No |
 
@@ -335,7 +336,7 @@ This work maps onto the existing implementation plan and adds to it. It does not
 
 | Plan phase | Adds from this spec |
 |------------|---------------------|
-| 0 | Confirm exact columns for §8; settle Q11 and Q12 (patch shipping and samples), Q14 and Q15 (free trial scope and limits), and the clock-vs-business-hours question in Q6 |
+| 0 | Confirm exact columns for §8; record Q6 as business hours, Q11 as receive-and-check with mandatory Meridian QC before dispatch, Q12 as optional partner sample, and Q14/Q15 as Digitizing-only, one free trial per account with account deduplication |
 | 1 | `identity_kind`, realm routing and denials, `manager_client_assignments`, Admin client-assignment screen, Unassigned queue |
 | 3–4 | Manager scoping on all quote and order queries |
 | 5 | Planner and assignment board with scoped visibility; deliverable requirements; assignment history |

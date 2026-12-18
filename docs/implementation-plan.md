@@ -18,7 +18,7 @@
 - Treat every new project as a Quote Request first; only accepted quotations become Orders.
 - Confirm business decisions: whether customers can have multiple company members; who counts as Support/Quote Staff; quote terms (currency is settled: USD for customers); file limits; patch shipping fields; who may approve delivery.
 - Confirm the Supabase project/environment and credentials owner. Do not change production.
-- Settled: turnaround is quoted per request (digitizing typically under 24 hours); business time zone is US Central; customer quotes and orders are in USD; patches are outsourced to a manufacturing partner (one per order, can vary, not paid through the platform, cost recorded in PKR and visible to Admin only); Managers price quotes in USD and the client user is notified for final approval; Free trial is a Digitizing-only pricing mode set by Manager or Admin. Resolve the remaining details in platform-spec.md §10: Q11 (ship direct vs receive-and-check), Q12 (samples), Q14–Q15 (free trial scope and limits) and whether turnaround counts clock or business hours (Q6).
+- Settled: turnaround is quoted per request (digitizing typically under 24 hours) in **business hours**; business time zone is US Central; customer quotes and orders are in USD; patches are outsourced to a manufacturing partner (one per order, can vary, not paid through the platform, cost recorded in PKR and visible to Admin only); Managers price quotes in USD and the client user is notified for final approval; patches receive mandatory Meridian QC before dispatch with a separate shipping line that can be set "On us" by Owner or Manager; free trial is a Digitizing-only pricing mode — the first design of a new account is free by default, a Manager or Admin may also mark a Digitizing line free after talking with the client user, and there is one free trial per account with account deduplication to prevent extra-account claims. Q11/Q14/Q15/Q6 are settled; Q12 (optional partner sample) stays at its default.
 
 **Exit gate:** Existing code map, agreed scope and unresolved commercial decisions listed explicitly; every business concept has one named source of truth; duplicate/legacy paths have an explicit consolidation plan without blocking safe foundation work.
 
@@ -28,6 +28,7 @@
 - Create local/staging configuration, environment validation and migration process.
 - Implement profiles, trusted system roles, customer accounts/memberships, staff profiles and skills.
 - Implement signup, email confirmation, login/logout, password reset and server-side route protection.
+- Implement account deduplication and one-free-trial-per-account enforcement: detect duplicate company/contact signups, flag or reject attempts to unlock a second trial, and store a trial-used marker on the customer account.
 - Establish RLS baseline, private Storage policy design and controlled initial Admin provisioning.
 - Build shared authenticated app layout, navigation and authorization helpers.
 - Add `identity_kind` (`customer` or `staff`) and realm routing so each surface (`/portal/`, `/production/`, `/manager/`, `/admin/`) accepts only its own role and identity kind.
@@ -55,8 +56,8 @@
 - Customer Portal: overview, quote requests, request details, additional information/files, received quote, accept/decline/clarification, notifications and account profile.
 - Manager/Support: quote inbox, filtering, request details, missing-information workflow, call/email contact log and follow-up, all scoped to Admin-assigned clients.
 - Add quote-management capability and enforce it for staff who set/send commercial prices.
-- Build manual quote editor: line items or a flat project price in USD, a per-line pricing mode dropdown (Priced, or Free trial for Digitizing lines only; settable only by Manager or Admin), optional discount/fees/shipping/tax, turnaround, terms and expiry.
-- Show the Manager whether the client has had a free trial before (advisory), and track free-trial-to-paid conversion.
+- Build manual quote editor: line items or a flat project price in USD, a per-line pricing mode dropdown (Priced, or Free trial for Digitizing lines only; settable only by Manager or Admin), optional discount/fees/shipping/tax, turnaround, terms and expiry. Free trial is allowed only when the account has not used its one trial, and the first design of a new account defaults to free for Digitizing lines.
+- Show the Manager whether the client has had a free trial before (advisory), and track free-trial-to-paid conversion. The Manager sees a warning when a client has already used a trial and cannot grant a second trial.
 - Support sends a versioned quote; sent versions are immutable; updates create new versions.
 - Customer receives notification and can accept/decline/request clarification on the exact version.
 

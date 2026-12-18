@@ -167,7 +167,8 @@ Additional surface-isolation and Manager-scope tests:
 - Digitizer and customer cannot read partner identity, partner orders or handoff packs by any path; handoff packs contain no customer identity or price.
 - Partner cost lives in an Admin-only table. Manager, Support, Digitizer and customer cannot read it by UI, API, view, search, export or direct database access.
 - Only a Manager (with quote capability) or Admin can set a quote line's pricing mode. Customer, Digitizer and Support without quote capability cannot, including through request payloads.
-- A Patches or Vector line cannot be saved as Free trial (Free trial is Digitizing only, subject to Q14), enforced by the server and by a database constraint. A trial line must total $0.00 and a priced line must total more than $0.00.
+- A Patches or Vector line cannot be saved as Free trial (Free trial is Digitizing only), enforced by the server and by a database constraint. A trial line must total $0.00 and a priced line must total more than $0.00.
+- Only one free trial per account is allowed. A second trial on the same account is rejected. Creating an extra account for the same company or contact cannot unlock another trial; duplicate signup attempts are detected and rejected or flagged.
 - Digitizers cannot see pricing mode on any job, packet or file metadata.
 - A quote cannot be sent in a currency other than USD.
 
