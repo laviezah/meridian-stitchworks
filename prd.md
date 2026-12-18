@@ -8,7 +8,7 @@ The current product is one integrated application: preserve the established publ
 
 Customers submit category-specific details and artwork. Authorized support staff review the request, contact the customer when needed, record the discussion, set the price manually and send an immutable quote version. Only acceptance of that sent version creates one official Order. Production jobs follow from confirmed order items. No automated/customer-entered final pricing, payment gateway or production promise is implied.
 
-The three CRM planning documents are authoritative for the new authenticated workflow, data model, security and implementation phases. This PRD remains relevant for the public website, service content, SEO and design, where it does not conflict with that scope. The shared domain services, versioned form contract and one database per environment are the only business write path/source of truth; legacy forms and estimator components must delegate to them. Bracketed or otherwise unconfirmed prices, turnaround times, MOQs, capabilities and competitor references in this older PRD/service catalog are not approved customer promises and must not be hard-coded or published as guarantees.
+The active documents indexed in `docs/README.md` are authoritative for the authenticated workflow, data model, security, notifications, production operations and implementation phases. This PRD remains relevant for public website, service content, SEO and design only, where it does not conflict with those documents. The shared domain services, versioned form contract and one database per environment are the only business write path/source of truth; legacy forms and estimator components must delegate to them. Bracketed or otherwise unconfirmed prices, turnaround times, MOQs, capabilities and competitor references in this older PRD/service catalog are not approved customer promises and must not be hard-coded or published as guarantees.
 
 ## 1. Product overview
 
@@ -17,7 +17,7 @@ The three CRM planning documents are authoritative for the new authenticated wor
 - Version: 1.0.0
 
 ### 1.2 Product summary
-Meridian Stitchworks is a premium B2B embroidery digitizing, custom patch manufacturing, and apparel decoration brand serving commercial apparel decorators, uniform suppliers, promotional product companies, and clothing brands across the United States. The platform is engineered with Astro 5 and TailwindCSS to deliver high-performance static rendering, accessible user journeys, and technical authority.
+Meridian Stitchworks is a premium B2B embroidery digitizing, custom patches and artwork-preparation brand serving commercial apparel decorators, uniform suppliers, promotional product companies, and clothing brands across the United States. The public website is built with Astro 5 and TailwindCSS for high-performance rendering, accessible user journeys and technical authority. Authenticated workspaces use server-side sessions and the shared Supabase data/services defined in the active technical specifications.
 
 This release expands the current 22-page implementation into a complete, canonical 29-page commercial and educational architecture. It establishes canonical URLs, introduces seven missing decision-stage routes (How It Works, Portfolio, Pricing, and three categorized Resource Hubs), upgrades the central quoting engine into a specialized 3-workflow tabbed experience, and integrates American industrial craft heritage standards while maintaining strict compliance with honest hybrid fulfillment disclosures.
 
@@ -33,15 +33,15 @@ By pairing exact commercial search intent targeting with specialized trade quoti
 - Maintain total compliance with project trade rules through transparent Pakistan–US hybrid fulfillment disclosure and zero fabricated claims.
 
 ### 2.2 User goals
-- Enable commercial embroidery shop owners to quickly submit vector or raster artwork and receive machine-calibrated digitizing files (DST, PES, EXP, EMB) within 24 hours.
+- Enable commercial embroidery shop owners to submit artwork and receive digitized files in the formats agreed in their accepted quote. Turnaround is quoted per line after artwork review and measured in business hours; any typical internal timing is not a customer guarantee.
 - Enable promotional decorators and brand managers to configure patch orders with exact technical options (embroidered, woven, PVC, chenille; merrowed vs. laser cut; velcro, iron-on, adhesive backings) across volume tiers.
-- Enable apparel decorators to evaluate transparent digitizing brackets and patch pricing matrices without hidden stitch fees.
-- Provide trade buyers with complete visibility into the 4-stage B2B production pipeline and machine hoop tolerances before ordering.
+- Enable apparel decorators to understand the quote-first process and request an itemized USD quote. Publish public rates or patch matrices only after the Owner approves current prices and terms.
+- Explain the actual quote → customer approval → production/preparation → review → delivery journey, including the outsourced patch manufacturing and Meridian receiving/QC steps. Publish only verified machine and production capabilities.
 - Provide decorators with access to 30 technical guides covering digitizing best practices, stitch densities, and patch durability.
 
 ### 2.3 Non-goals
 - Full self-service e-commerce checkout with live credit card processing (transactions are handled via B2B trade invoicing and proof approvals).
-- Client-authenticated portal with database-backed order history (inquiries are captured and routed directly to commercial sales).
+- Online payment checkout or card processing in the first release. The authenticated Customer Portal, database-backed request/quote/order history and staff workspaces are in scope as defined by `docs/platform-spec.md`; this website PRD does not restate their detailed behavior.
 - Generic automated consumer retail apparel customization.
 - Public deployment, DNS modification, or third-party paid tool integrations without explicit authorization.
 
@@ -55,13 +55,16 @@ By pairing exact commercial search intent targeting with specialized trade quoti
 - Independent apparel brand founders.
 
 ### 3.2 Basic persona details
-- **Commercial Shop Owner Dave**: 48-year-old owner of an Ohio embroidery house running 16 Tajima and Barudan embroidery heads. Dave requires reliable 24-hour turnaround, center-out cap sequencing, and exact DST files calibrated to fabric substrate to eliminate thread breaks and machine downtime.
-- **Promotional Products Distributor Sarah**: 36-year-old promotional distributor in Texas supplying corporate clients, public safety departments, and clubs. Sarah needs volume patch discount tiers (50 to 1,000+ units), clear border/backing selections, and turnkey sample proofing.
-- **Workwear Brand Founder Marcus**: 29-year-old apparel brand creator in North Carolina building rugged industrial workwear. Marcus seeks high stitch density, authentic American craft heritage styling, and direct garment embroidery with DTF transfer integration.
+- **Commercial Shop Owner Dave**: A representative B2B shop owner seeking dependable digitizing, clear machine-format compatibility, artwork-specific turnaround and reliable communication. Any named equipment, stitch tolerances or turnaround shown on public pages must reflect verified Meridian capability and must not be a guarantee.
+- **Promotional Products Distributor Sarah**: A representative B2B buyer comparing patch construction, sizes, quantities, borders, backings and proofs. Any published MOQ, volume discount or sample availability must be confirmed by the Owner and current partner capability.
+- **Workwear Brand Founder Marcus**: A representative brand buyer seeking suitable artwork preparation for decoration methods such as embroidery, screen printing, DTF or DTG. Scope and capabilities are confirmed per quote; the platform does not imply these physical decoration services are all produced in-house.
 
 ### 3.3 Role-based access
-- **Anonymous Visitor / B2B Trade Buyer**: Full access to explore all 29 commercial and educational pages, view portfolio items, examine pricing tables, read technical resources, and submit quotation inquiries through the interactive quoting engine.
-- **Meridian Commercial Operations / Sales**: Receives structured quotation submissions, validates artwork specifications, prepares digital stitch simulations, and issues commercial B2B invoices.
+- **Anonymous Visitor / B2B Trade Buyer**: Can explore the public commercial and educational pages and submit a Quote Request through the quote-first entry flow.
+- **Customer**: Uses the authenticated portal for their company's quote requests, sent quotes, accepted orders, messages, proofs, approved files and customer-safe progress.
+- **Production Staff**: Uses the Production workspace for only assigned jobs and permitted files; skills are Digitizing, Vector Artwork and Patch Preparation.
+- **Manager / Support**: Handles only Admin-assigned customer accounts, manual USD quotations, customer communication, production planning, review and patch partner fulfilment as permitted.
+- **Admin / Owner**: Oversees all customers and records, role grants, client assignments, settings, audit and Admin-only partner costs. Detailed permissions are defined in `docs/security.md`.
 
 ## 4. Functional requirements
 
@@ -81,9 +84,9 @@ By pairing exact commercial search intent targeting with specialized trade quoti
   - Submission Confirmation: Show the real request reference generated after the server has durably saved the request, a clear confirmation, and the next step. Do not generate a simulated reference, promise an unapproved response time, calculate a final price or create an Order at quote-request submission.
 
 - **Supporting Decision Pages** (Priority: High)
-  - How It Works (`/how-it-works/`): Interactive 4-stage B2B production workflow (Artwork Intake & Digitizing -> Technical Machine Simulation & Proofing -> Physical Production / Sample Run -> Rapid Global Delivery & Quality Guarantee), machine hoop calibration specs (Tajima, Barudan, Brother, Melco), and transparent hybrid Pakistan–US fulfillment disclosure.
-  - Portfolio (`/portfolio/`): Filterable gallery with category pill filters (All, Digitizing, Patches, Chenille, PVC, Vector Art), displaying 12 real-spec project cards detailing stitch count, dimensions, machines, and turnaround times.
-  - Pricing (`/pricing/`): Transparent flat-rate digitizing brackets ($12-$35), custom patch volume discount matrices, vector art redrawing tiers ($15-$30), and contract trade account perks.
+  - How It Works (`/how-it-works/`): Explain the verified quote-first customer journey, in-house Digitizing/Vector/Patch Preparation, applicable proof gates, outsourced patch manufacturing, mandatory receiving/QC at Meridian, and truthful Pakistan–US fulfilment. Do not imply in-house patch manufacturing or delivery guarantees.
+  - Portfolio (`/portfolio/`): Filterable gallery with verified, permission-cleared work or clearly labelled illustrative examples. Technical metadata (stitch count, dimensions, machines, turnaround) appears only when verified for the displayed project; no fabricated portfolio entries.
+  - Pricing (`/pricing/`): Explain the quote-first process and factors used to prepare a manual itemized USD quote. Static rates, patch MOQs/volume matrices, discounts or trade terms may be shown only after explicit Owner approval of the exact current values.
 
 - **Resource Hub Architecture** (Priority: High)
   - Main Resource Directory (`/resources/`): Search and category overview indexing all 30 planned educational and technical articles.
@@ -105,7 +108,7 @@ By pairing exact commercial search intent targeting with specialized trade quoti
 - Educational Discovery: User lands on a resource article cluster, learns technical differences between patch borders or puff densities, and transitions to `/how-it-works/` or `/portfolio/` before quoting.
 
 ### 5.2 Core experience
-- **Service Discovery**: User reviews technical specifications, stitch tolerances, and turnaround guarantees on a dedicated commercial service route.
+- **Service Discovery**: User reviews verified service descriptions, supported file formats and clear quote expectations. Do not publish unsupported tolerances, guaranteed turnaround or unverified capabilities.
 - **Workflow Selection**: User arrives at `/get-a-quote/`. The form selects Digitizing, Vector Artwork or Patches from the service CTA/query parameter, and allows simple switching between those three categories.
 - **Specification Configuration**: User completes only the questions relevant to the selected Digitizing, Vector Artwork or Patches category, with plain-language help and “Not sure — please advise” choices.
 - **Artwork Upload**: User uploads one or more files and sees clear file names, sizes, upload progress and recovery guidance.
@@ -151,7 +154,7 @@ A commercial embroidery shop operator experiencing frequent thread breaks on str
 - Astro static route generator consuming data collections from `src/lib/site-data.ts` and `src/lib/articles-data.json`.
 
 ### 8.2 Data storage & privacy
-- Fully static client-side generation without persistence of sensitive personal data in client bundles.
+- Public marketing and resource pages may use Astro static generation where appropriate. Authenticated workspaces use the server/session and canonical Supabase database/services defined in `docs/architecture.md`; private customer, staff, quote and artwork data must never be shipped in public/client bundles. Store artwork in private Storage and authorize every access.
 - Transparent privacy policy (`/privacy-policy/`) detailing artwork confidentiality and inquiry handling.
 - Zero client-side storage of confidential artwork files.
 
@@ -167,14 +170,17 @@ A commercial embroidery shop operator experiencing frequent thread breaks on str
 ## 9. Milestones & sequencing
 
 ### 9.1 Project estimate
-- Medium: 3 to 4 engineering days for complete implementation, QA, and validation.
+- The original 3–4 day estimate is historical and is not a valid estimate for the integrated customer, staff, database, security and notification scope. Use `docs/implementation-plan.md` for current phases and do not infer a delivery date from this older estimate.
 
 ### 9.2 Team size & composition
 - 1 Senior Frontend / Astro Engineer.
 - 1 SEO / Technical Content Specialist.
 - 1 Quality Assurance & Compliance Reviewer.
 
-### 9.3 Suggested phases
+### 9.3 Historical public-site phase outline
+
+The following phases are retained as a record of the original public-site work only. They are not a plan for the integrated platform. Use `docs/implementation-plan.md` as the single current implementation sequence.
+
 - **Phase 1**: Routing & Canonical URL Alignment (0.5 day)
   - Invert redirects in `astro.config.mjs`, create `/get-a-quote/` and `/terms-and-conditions/`, update header, footer, mobile nav, and service page CTA links.
 - **Phase 2**: Quoting Engine Overhaul (1.0 day)
@@ -208,12 +214,12 @@ A commercial embroidery shop operator experiencing frequent thread breaks on str
 
 ### 10.3. Tabbed Multi-Workflow Quoting Form
 - **ID**: GH-003
-- **Description**: As a commercial B2B customer, I want to switch between Embroidery Digitizing, Custom Patches, and Printing & Apparel tabs on the quote form so that I provide relevant technical parameters for my specific production job.
+- **Description**: As a commercial B2B customer, I want to switch between Digitizing, Vector Artwork and Patches on the quote form so that I provide relevant technical parameters for my specific request.
 - **Acceptance criteria**:
   - Three distinct tabs are visible and accessible via keyboard navigation.
   - Switching to Embroidery Digitizing reveals fields for technique, placement, fabric type, machine format (DST, PES, EXP, EMB), and turnaround.
   - Switching to Custom Patches reveals fields for patch type, border style, backing type, and quantity tiers.
-  - Switching to Printing & Apparel reveals fields for decoration method, blank sourcing, print locations, and quantity.
+  - Switching to Vector Artwork reveals fields for raster-to-vector, cleanup/recreation, conversion, separations or DTF/DTG preparation as task/intended-use choices. There is no fourth top-level Printing & Apparel category in MVP.
   - Selecting any tab preserves entered contact details and uploaded artwork.
 
 ### 10.4. Interactive Artwork Uploader
@@ -226,12 +232,12 @@ A commercial embroidery shop operator experiencing frequent thread breaks on str
 
 ### 10.5. How It Works Production Workflow Page
 - **ID**: GH-005
-- **Description**: As an embroidery shop owner, I want to inspect Meridian's 4-stage production process and machine calibration specs so that I can verify file quality and stitch reliability before placing an order.
+- **Description**: As an embroidery shop owner, I want to understand Meridian's real quote-first workflow, production preparation, customer approvals and delivery path before submitting a Quote Request.
 - **Acceptance criteria**:
   - Route `/how-it-works/` is accessible and renders with valid layout, header, and footer.
-  - Displays the 4 stages: Artwork Intake, Machine Simulation & Proofing, Production/Sample Run, and Global Delivery.
-  - Lists supported machine formats and calibration tolerances for Tajima, Barudan, Brother, and Melco.
-  - Explicitly details the Pakistan–US hybrid fulfillment model in compliance with AGENTS.md.
+  - Describes the quote request, manual quote and customer approval, in-house preparation/review, and delivery flow. Patches are made by an external partner, received and quality checked at Meridian before dispatch.
+  - Lists only verified supported formats and production capabilities; machine calibration tolerances are published only when documented and approved.
+  - Discloses the actual Pakistan–US fulfilment arrangement without unsupported factory, location or delivery-guarantee claims.
 
 ### 10.6. Filterable B2B Portfolio Gallery
 - **ID**: GH-006
@@ -239,17 +245,16 @@ A commercial embroidery shop operator experiencing frequent thread breaks on str
 - **Acceptance criteria**:
   - Route `/portfolio/` is accessible and displays category filter buttons.
   - Clicking a category filter updates the displayed cards without full page reload.
-  - Each portfolio card displays stitch count, dimensions, equipment used, and turnaround time.
-  - Contains at least 12 detailed case cards populated from verified site data.
+  - Each card displays stitch count, dimensions, equipment or turnaround only when verified for that actual project.
+  - Uses real, permission-cleared case work; do not fabricate a minimum number of portfolio examples to fill the gallery.
 
 ### 10.7. Transparent B2B Pricing Page
 - **ID**: GH-007
-- **Description**: As an apparel decorator, I want to view flat-rate digitizing brackets and patch volume discount tiers so that I can estimate project costs accurately.
+- **Description**: As an apparel decorator, I want to understand Meridian's quote process and submit the design details needed for a current, itemized USD quote.
 - **Acceptance criteria**:
   - Route `/pricing/` is accessible with single H1 and unique SEO metadata.
-  - Displays digitizing flat rates (Left Chest/Hat: $15, Medium: $25, Jacket Back: $45-$65).
-  - Displays patch volume discount tables for 50, 100, 250, 500, and 1,000+ units.
-  - Displays vector art conversion rates ($15-$30).
+  - Explains that authorized staff review the artwork and requirements, set the price manually in USD and send a versioned quote.
+  - Displays static rates, patch volume tiers, MOQs, discounts or trade terms only after the Owner approves the exact current public values; otherwise provides a Request a Quote CTA.
   - Includes a direct CTA button leading to `/get-a-quote/`.
 
 ### 10.8. Resource Directory & Category Hubs
@@ -275,5 +280,5 @@ A commercial embroidery shop operator experiencing frequent thread breaks on str
 - **Description**: As a site owner, I want all 29 pages to pass strict automated SEO and build checks with zero errors so that the site launches in an indexable, production-ready state.
 - **Acceptance criteria**:
   - `npm run check` runs with 0 errors and 0 warnings.
-  - `npm run build` builds all 29 static HTML pages + 2 redirects in `dist/`.
+  - `npm run build` produces the expected public routes and redirects; protected workspaces use the server/session model specified in `docs/architecture.md` and `docs/security.md`.
   - `npm run test:seo` and `node scripts/verify-seo.mjs` validate that every page has exact 1 H1, unique title and description, canonical URL, and valid Schema.org JSON-LD.

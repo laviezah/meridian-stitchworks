@@ -3,7 +3,9 @@
 *Decoration-art services for US shops: embroiderers, screen printers, promo distributors, and uniform/sportswear companies.*
 *Prepared for Moiz Jamil (MJ), Karachi. Draft for MJ's review. Nothing here is final until MJ fills in the bracketed items.*
 
-**Convention:** Anything in `[BRACKETS – MJ to set]` is a decision MJ still has to make. Turnaround times marked "(proposed)" are starting suggestions only, not promises.
+**Convention:** Anything in `[BRACKETS – MJ to set]` is a decision still to be made. Turnaround times marked "(proposed)" are suggestions only, not promises.
+
+> **Status: Historical, unapproved business reference — not an active specification.** Do not use this file as the live quote-form schema, price list, MOQ/discount authority, turnaround promise, free-trial policy or proof of service capability. Bracketed values, example prices, proposed timeframes, format support, inclusions, sample terms and the “free first order” wording are not approved for customer publication or implementation. The current three-category request flow, manual USD quotes, Digitizing-only trial entitlement, per-line business-hours turnaround and outsourced Patch workflow are governed by `docs/platform-spec.md`; technical data and form-schema ownership are governed by `docs/architecture.md`. Confirm any customer-facing price, MOQ, delivery term or capability with the Owner before publishing.
 
 ---
 

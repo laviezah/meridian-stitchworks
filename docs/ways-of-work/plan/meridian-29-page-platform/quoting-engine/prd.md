@@ -1,5 +1,8 @@
 # Feature PRD: Tabbed 3-Workflow B2B Quoting Engine
 
+> **HISTORICAL / SUPERSEDED — NOT AN ACTIVE IMPLEMENTATION SPECIFICATION.** Retained for the original public-site and content planning context only. The current integrated platform replaces earlier descriptions of a simulated/static quote form, a fourth Printing & Apparel category, fixed pricing, guaranteed turnaround, non-persistent submissions, and missing authenticated workspaces. Do not implement business or workflow requirements from this document. Follow `docs/README.md` for document authority; use `docs/platform-spec.md`, `docs/architecture.md`, `docs/security.md`, `docs/notifications.md`, `docs/production-workflow.md` and `docs/implementation-plan.md` for current requirements.
+
+
 ## 1. Feature Name
 Tabbed Multi-Workflow Commercial Quoting Engine (`QuoteForm.astro` & `/get-a-quote/`)
 

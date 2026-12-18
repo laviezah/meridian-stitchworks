@@ -1,6 +1,6 @@
 # Meridian Stitchworks — Platform Specification (All Surfaces)
 
-**Status:** Draft for review. Extends and, where noted, supersedes [architecture.md](architecture.md) and [security.md](security.md).
+**Status:** Current product/business specification for review. It owns user-facing behavior and settled business decisions. [architecture.md](architecture.md) owns canonical data and technical design; [security.md](security.md) owns access enforcement. This document does not override either document's authority.
 **Covers:** Quotation → Order → Production → Delivery, across four surfaces: **Customer (Users)**, **Digitizer (production staff)**, **Manager**, **Admin**.
 **Companion docs:** [production-workflow.md](production-workflow.md) (how Digitizers work and how to make them efficient), [security.md](security.md) (enforcement rules), [implementation-plan.md](implementation-plan.md) (phases and gates).
 
@@ -119,11 +119,13 @@ The commercial and status model in architecture.md (§5, §7) is unchanged. In b
 8. For Digitizing and Vector Artwork: Digitizers produce and submit, the Manager reviews, and approved work goes to the customer. For Patches: Digitizers prepare artwork and the proof, the customer approves the proof, and the Manager hands the order to the manufacturing partner and tracks it through receiving, quality check and shipping (see §7.5).
 9. Order completes. Admin sees all of it throughout.
 
-**Turnaround is quoted per request.** There is no fixed turnaround table. The Manager sets the turnaround on each quote line after seeing the artwork (digitizing is typically under 24 hours). The turnaround the customer accepts becomes the order item's turnaround, and each production job's due time defaults from it. The Manager can adjust a job's due time, with the reason recorded. For Patches the quoted turnaround covers preparation, partner lead time and shipping.
+**Turnaround is quoted per quote line/design.** There is no fixed turnaround table and no guaranteed standard duration. After reviewing the artwork, the Manager sets the turnaround for each quote line. Digitizing is typically completed in under 24 hours, but that is an operational observation—not a customer promise or guaranteed SLA. The exact accepted turnaround is copied to the corresponding order item; production-job due times default from it, and any Manager override is recorded with a reason. Patch-line turnaround includes in-house preparation, partner lead time, Meridian receiving/QC and dispatch planning.
 
-**Business clock.** The business time zone is US Central time (America/Chicago). Quote expiry, turnaround and job due times are stored in UTC and shown in Central time by default, so staff in different locations read the same deadline. Turnaround and reminders count **business hours**, not clock hours.
+**Business clock.** The business time zone is US Central time (`America/Chicago`). Quote expiry, turnaround and job due times are stored in UTC and shown in Central time by default, so staff in different locations read the same deadline. Turnaround and reminders count **business hours**, not clock hours, using the Admin-configured business days, hours and holiday calendar. A blocked job pauses its own business-hours clock only while the recorded blocking condition is active.
 
-**Currency and pricing.** All customer quotes and orders are in USD. The Manager sets the price; the system then notifies the customer user to review and give final approval (accept, decline or ask for clarification) on that exact quote version. There is no second internal approval step. Each quote line has one **pricing mode**, chosen in the same dropdown as the price: **Priced**, or **Free trial** (Digitizing lines only, see M16). Only a Manager or Admin can set it.
+**Currency and pricing.** All customer-facing quote lines, totals and shipping lines are in USD. An authorized Manager sets and sends the price; the system then notifies the customer user to review and give final approval (accept, decline or ask for clarification) on that exact immutable quote version. There is no second internal approval step. The line-pricing dropdown offers **Priced** or **Free trial** only to a Manager with quote capability or Admin/Owner. Free trial is allowed only on Digitizing service lines—not Vector Artwork, Patches or shipping—and is always $0.00. Customers cannot request or choose a free trial on the form; Digitizers never see the pricing mode.
+
+**Shipping rule:** Shipping is a separate USD line in the quote. The Manager or Admin/Owner may set it to a chargeable amount or choose **On us**. When covered, the customer-facing line is $0.00 and labelled “On us”; no duplicate shipping charge may be added later during partner fulfilment or dispatch. The partner's manufacturing cost remains a separate PKR record visible only to Admin/Owner.
 
 ## 7. Requirements
 
@@ -196,11 +198,11 @@ Priority: **P0** cannot ship without it. **P1** fast follow. **P2** design for i
 | M7 | P0 | Review queue: approve or return for revision with reason codes | Approving publishes only approved deliverables to the customer |
 | M8 | P0 | Digitizer clarification inbox and customer messaging | Clarification answers can be relayed to the Digitizer; customer-visible messages stay separate from internal notes |
 | M13 | P0 | Turnaround on each quote line; accepted turnaround sets the job due-time default | Given an accepted quote with a stated turnaround, when jobs are created, then each job's due time is prefilled from it; manual changes are logged with a reason |
-| M14 | P0 | Partner order management for Patches (see §7.5) | Manager can create, send-record, track, receive, QC and dispatch a partner order for an assigned client's patch item |
+| M14 | P0 | Partner order management for Patches (see §7.5) | Manager can create, send-record, track, receive, QC and dispatch one partner order for an assigned confirmed Patch order; that partner covers the order's approved design items |
 | M15 | P0 | Handoff pack builder for the manufacturing partner | Pack contains only approved specs and artwork; no customer name, contact or price |
-| M16 | P0 | **Free trial** pricing mode on Digitizing quote lines, selected in the same dropdown as price. Only the first design of a new account is free by default; a Manager or Admin can also mark a Digitizing line Free trial after talking with the client user. A trial line is a $0.00 line that still goes through quote send, customer approval, order and production. Patch and Vector lines can only be Priced | Given a Digitizing line, when a Manager or Admin picks Free trial, then the line total is $0.00 and the customer sees "Free trial". Given a Patch or Vector line, then Free trial is not offered and the API and database reject it. Customers and Digitizers cannot set or see an editable pricing mode, and customers cannot request a trial through the quote request form. A second free trial on the same account is rejected |
-| M17 | P0 | Trial visibility for the Manager: show if this client account has had a free trial before, and trial-to-paid conversion | Advisory information only; it does not block the Manager. Counts come from canonical order records. The Manager sees a warning when a client has already used a trial and cannot grant a second trial |
-| M19 | P0 | Trial eligibility and account deduplication: enforce one free trial per account and block extra-account claims | A new account can claim one trial only; creating a second account for the same company or contact cannot unlock another; duplicate signup attempts are detected and rejected or flagged |
+| M16 | P0 | **Free trial** pricing mode on Digitizing quote lines, selected in the same dropdown as the price. The first eligible design for a verified new customer identity receives the automatic welcome trial by default. An authorized Manager or Admin/Owner may also grant a discretionary free Digitizing line after discussing it with the client; the reason is mandatory and audited. If a request has multiple design items, the automatic welcome trial applies to one eligible design only. Every trial line is $0.00 and still follows quote send, exact customer approval, order and production. Vector, Patch and shipping lines can only be Priced/chargeable as appropriate. | Only a Manager with quote capability or Admin/Owner can set the mode. A trial service line totals exactly $0.00 and is labelled "Free trial" on the sent quote; attempts to apply it to Vector, Patch or shipping lines are rejected by the server and database. Customers cannot request a trial through the form. Digitizers never see pricing mode. The automatic welcome entitlement can be redeemed once per verified business identity; any discretionary grant requires an actor, reason and audit event. |
+| M17 | P0 | Trial visibility for the Manager: show prior automatic or discretionary free-trial history and trial-to-paid conversion | Show an advisory warning before a new discretionary grant. The warning does not block an authorized Manager/Admin override after discussion with the client; a reason is mandatory and audited. Conversion reporting is derived from canonical quote/order records. |
+| M19 | P0 | Trial eligibility and duplicate-account protection | The automatic welcome trial is one per verified canonical business identity, not one per login/email. Compare transparent business identity signals (business/legal name, verified work email/domain, verified phone and billing/shipping address); do not rely on one shared signal alone or hidden device fingerprinting. Potential duplicates are flagged for Admin review and linking/merging. Once accounts are confirmed as the same business identity, a second account cannot reset the automatic entitlement. Legitimate separate businesses can be kept separate after review. Manager/Admin discretionary grants remain possible only with the reason and audit described in M16–M17. |
 | M18 | P0 | Quotes and orders are in USD; Manager prices each line in USD; sending notifies the client user for final approval | A quote cannot be sent in another currency; the customer notification is created after the version is saved |
 | M9 | P1 | Assignment suggestions (skills, workload, availability, familiarity with the client's designs) | Suggestion is advice only; Manager confirms |
 | M10 | P1 | Late-work and at-risk alerts (due-time thresholds) | Manager is notified at configured points before a job is late |
@@ -232,12 +234,12 @@ Priority: **P0** cannot ship without it. **P1** fast follow. **P2** design for i
 
 Patches are manufactured by an outside partner. The platform's job is to prepare the order well, track it, and give the customer honest progress.
 
-**Flow for each patch order item**
+**Flow for each confirmed Patch order (one partner per order, covering its approved design items)**
 
 1. **Prepare (Digitizers, `patch_prep`).** Artwork clean-up or vectorising, patch digitizing where the construction needs it, and a mockup/proof. This is a normal production job and follows production-workflow.md.
 2. **Customer proof approval.** Manager publishes the proof; the customer approves or requests changes (C5). A change loops back to step 1.
-3. **Handoff pack.** After approval, the system assembles a production-ready pack from approved outputs and the order item's specs: construction, size, shape, quantity per design, backing, border, colours and Pantone references, artwork. It contains no customer name, contact details or price.
-4. **Partner order (Manager).** Manager records the partner, partner reference or PO number, agreed lead time, and when and how the pack was sent. Admin separately records the partner cost in PKR. In this version the pack is sent outside the platform (for example by email) and recorded here. The partner can differ from order to order; no payment is made through the platform.
+3. **Handoff pack.** After all required design proofs are approved, the system assembles one order-level pack containing approved outputs and every design item's specs: construction, size, shape, quantity, backing, border, colours and Pantone references, and artwork. It contains no customer name, contact details or price.
+4. **Partner order (Manager).** Manager records the partner, partner reference or PO number, agreed lead time, and when and how the pack was sent. Admin/Owner separately records the partner cost in PKR; Managers never see it. In this version the pack is sent outside the platform (for example by email) and recorded here. Exactly one partner is selected for a confirmed Patch order, covering all of its approved design items. A different partner may be selected for a different Patch order; no payment is made through the platform.
 5. **Tracking.** Partner confirmation, in production, shipped, tracking details.
 6. **Receiving and quality check (Manager).** Quantity count, quality result and photos. Outcomes: accepted, partially accepted, or rejected with a partner issue record and remake/refund decision handled by the Manager.
 7. **Dispatch to customer.** Carrier, tracking and ship-to recorded. Customer sees tracking and "delivered".
@@ -249,7 +251,7 @@ Patches are manufactured by an outside partner. The platform's job is to prepare
 | Req | P | Requirement | Acceptance criteria |
 |-----|---|-------------|---------------------|
 | V1 | P0 | Partner directory (name, contact, capabilities, typical lead time, notes); Admin-managed, Manager-readable for assigned clients' work | Digitizers and customers cannot read it |
-| V2 | P0 | Partner order per patch order item, with the statuses above | Cannot reach `sent` before an approved customer proof and an approved prep job |
+| V2 | P0 | One partner order per confirmed Patch order, with the statuses above | Cannot reach `sent` until every required design item has an approved prep job and customer proof; that order's design items use the same selected partner |
 | V3 | P0 | Handoff pack generated from approved outputs; recorded when sent | Pack excludes customer identity and price; sending is logged with actor and time |
 | V4 | P0 | Receiving and QC record with quantity, result and photos | Failed QC opens an issue and does not mark the order item delivered |
 | V5 | P0 | Dispatch and tracking record visible to the customer in customer-safe wording | Customer sees carrier, tracking and status; never partner identity or cost |
@@ -276,13 +278,13 @@ These are additions to architecture.md §6. Exact columns are confirmed in Phase
 | `design_lineage` | Links related items across orders for the same customer account, for reuse |
 | `assignment_rules` (P2) | Admin-defined routing rules |
 | `partners` | Outsourced manufacturing partners; Admin-managed |
-| `partner_orders` | One per patch order item sent out: partner, reference/PO, lead time, status, reason fields; Manager-visible by client assignment. Holds no cost |
-| `partner_order_costs` | Partner cost in PKR per partner order; **Admin-only** table, separate so Manager policies never touch it |
-| `quote_version_items.pricing_mode` | `priced` or `free_trial`; `free_trial` allowed only on Digitizing lines (server check plus database constraint), amount must be 0 for a trial and above 0 for priced; copied onto `order_items` |
+| `partner_orders` | One per confirmed Patch order: selected partner, reference/PO, agreed lead time, status and reason fields; Manager-visible by client assignment. Holds no cost. A different Patch order may use a different partner |
+| `partner_order_costs` | Partner cost in PKR per partner order; entered and readable by **Admin/Owner only**, separate so Manager/Support policies never touch it; no partner payments |
+| `quote_version_items.pricing_mode` | `priced` or `free_trial`; `free_trial` allowed only on Digitizing service lines (server check plus database constraint), amount must be 0 for a trial and above 0 for priced; copied onto `order_items`; discretionary grant actor/reason is audited |
 | `partner_handoffs` | The generated handoff pack (immutable snapshot of approved specs and files), when and how sent, by whom |
 | `receiving_checks` | Quantity, QC result, photos, issue/remake notes |
 | `shipments` | Carrier, tracking, ship-to, dispatched and delivered times; customer-visible subset |
-| `order_items.turnaround` / job `due_at` | Accepted turnaround (snapshot from the quote version) and the job due time derived from it |
+| `order_items.turnaround` / job `due_at` | Accepted per-line turnaround (snapshot from the quote version) and the job due time derived from it using the US Central business calendar; timestamps remain UTC |
 
 Row access for Manager-scoped tables uses an active `manager_client_assignments` row for the parent customer account. This check is applied to every child table (items, quote versions, orders, jobs, files, messages, interactions), not only the top-level request.
 
@@ -319,14 +321,14 @@ Baselines are measured first; the targets below are proposals to confirm after t
 | Q3 | Should Digitizers see the customer's company name? Default: customer code only. | Business | No |
 | Q4 | Which services need a customer proof gate? Default: Patches on; Digitizing off. | Business | No |
 | Q5 | Revision policy: how many free revisions, and who decides when a revision becomes billable? | Business | No (workflow supports either) |
-| Q6 | ~~Service turnaround targets.~~ **Resolved:** turnaround is quoted per request after seeing the design; digitizing is typically under 24 hours. No fixed table. Time zone is **US Central**. **Resolved:** turnaround counts **business hours**, not clock hours. | Business | No |
+| Q6 | ~~Service turnaround targets.~~ **Resolved:** turnaround is quoted separately per quote line after seeing the artwork; digitizing is typically under 24 hours as an operational observation, not a guarantee. No fixed table. Time zone is **US Central**. Turnaround counts **business hours**, not clock hours, using the Admin-configured calendar. | Business | No |
 | Q7 | ~~In-house or partner factory?~~ **Resolved:** patches are outsourced to a manufacturing partner. Remaining detail in Q10–Q13 below. | Business | No |
 | Q10 | ~~How many partners?~~ **Resolved:** one partner per patch order, and it can be a different partner on different orders. Partners are not paid through the platform. | Business | No |
 | Q11 | ~~Where do finished patches ship: partner direct, or via Meridian for a quality check first?~~ **Resolved:** via Meridian — patches are received, quality checked at Meridian, then shipped with carrier/tracking. The shipping charge is shown to the customer as a separate line and can be set "On us" by Owner or Manager. | Business | No |
 | Q12 | Does the partner ever send a physical or digital sample before production, and who approves it? Default: customer approves the digital proof; partner sample is optional. | Business | No |
 | Q13 | ~~Who may see partner cost?~~ **Resolved:** Admin only. Managers see and set the USD order price only. | Business | No |
 | Q14 | ~~Is Free trial available for Vector Artwork lines too?~~ **Resolved:** No. Free trial is Digitizing only; Vector Artwork lines are always Priced. | Business | No |
-| Q15 | ~~Any limits on free trials (one per client, a size cap, a delivery restriction)?~~ **Resolved:** One free trial per account — the first design of a new account is free. A Manager or Admin may also mark a Digitizing line Free trial after talking with the client user; otherwise it is paid. No size cap or delivery restriction. Account deduplication prevents creating extra accounts to claim the trial (M19). | Business | No |
+| Q15 | ~~Any limits on free trials (one per client, a size cap, a delivery restriction)?~~ **Resolved:** One automatic welcome trial for the first eligible Digitizing design per verified business identity; no size cap or delivery restriction. A Manager or Admin/Owner may make a separate discretionary free-trial grant after discussing it with the client, even when a prior trial exists; the Manager sees an advisory prior-trial warning, and every discretionary grant requires a reason and audit. Verified duplicate accounts share the same automatic welcome entitlement; possible duplicates are reviewed by Admin (M16, M17, M19). | Business | No |
 | Q8 | ~~Currency.~~ **Resolved:** customers in USD, partner cost in PKR (internal only). Still open: quote terms, file size limits, who approves final delivery. | Business | No (already listed in implementation-plan Phase 0) |
 | Q9 | Can one person hold both Manager and Digitizer roles? Default: no, to keep the realms separate. | Business | No |
 
@@ -336,7 +338,7 @@ This work maps onto the existing implementation plan and adds to it. It does not
 
 | Plan phase | Adds from this spec |
 |------------|---------------------|
-| 0 | Confirm exact columns for §8; record Q6 as business hours, Q11 as receive-and-check with mandatory Meridian QC before dispatch, Q12 as optional partner sample, and Q14/Q15 as Digitizing-only, one free trial per account with account deduplication |
+| 0 | Confirm exact columns for §8; record Q6 as per-quote-line business hours, Q10 as one partner per confirmed Patch order (partner may vary between orders), Q11 as receive-and-check with mandatory Meridian QC before dispatch, Q12 as optional partner sample, and Q14/Q15 as Digitizing-only welcome-trial entitlement plus audited discretionary grants with Admin-reviewed duplicate identity handling |
 | 1 | `identity_kind`, realm routing and denials, `manager_client_assignments`, Admin client-assignment screen, Unassigned queue |
 | 3–4 | Manager scoping on all quote and order queries |
 | 5 | Planner and assignment board with scoped visibility; deliverable requirements; assignment history |

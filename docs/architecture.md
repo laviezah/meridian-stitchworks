@@ -1,7 +1,7 @@
 # Meridian Stitchworks — Integrated Platform Architecture
 
 **Purpose:** Extend the existing Meridian Stitchworks website into one secure, database-backed customer, quote, order and production platform.
-**Scope:** Customer, Support/Manager, Admin, Digitizer, Vector Artist and Patch Production surfaces.
+**Scope:** One integrated application with Customer, Manager, Admin/Owner and Production workspaces. Production staff may hold `digitizing`, `vector_art` and `patch_prep` skills; there is no in-house patch-manufacturing role.
 **Priority:** Make the complete quote-to-order-to-delivery journey reliable. The other workspaces are part of the same system, not separate products.
 **Read with:** [platform-spec.md](platform-spec.md) (all surfaces, requirements, access model) and [production-workflow.md](production-workflow.md) (Digitizer workflow). Where this document says a Manager sees "all" operational records, platform-spec.md §5 applies: a Manager sees only the clients Admin has assigned to them.
 
@@ -17,9 +17,10 @@
 - An official Order is created only after the customer accepts a specific sent quote version.
 - Production jobs are created from confirmed order items and assigned to qualified staff.
 - **Patches are manufactured by an outside partner, not in-house.** In-house staff prepare artwork, digitizing and proofs; the Manager runs the partner order, receiving/quality check and shipping (platform-spec.md §7.5). Customers see patch items labelled as partner-manufactured.
-- **Turnaround is quoted per request**, set on each quote line by the Manager after seeing the design; the accepted turnaround drives job due-time defaults. The business time zone is US Central (America/Chicago); timestamps are stored in UTC.
+- **Turnaround is quoted per quote line/design**, set by the Manager after reviewing the artwork. The accepted line-level turnaround is copied to the corresponding order item and provides the default for its jobs. It is measured in business hours on the Admin-configured US Central business calendar (`America/Chicago`); timestamps are stored in UTC.
 - **Currency and money.** All customer quotes and orders are in USD. Outsourced patch cost is recorded in PKR in an Admin-only table, as a record only; partners are not paid through the platform. Managers never see partner cost.
-- **Pricing mode.** Each quote line is either **Priced** or **Free trial**, chosen in the same dropdown as the price. Only a Manager or Admin can set it. Free trial applies to Digitizing lines only, never Patches. Customers cannot request or set it. The Manager sets the USD price, then the client user is notified to give final approval on that quote version.
+- **Pricing mode.** Each quote line is either **Priced** or **Free trial**, chosen in the price dropdown by an authorized Manager or Admin/Owner. Free trial is available only for Digitizing—not Vector Artwork or Patches—and is never customer-selectable. The first eligible Digitizing design for a verified new customer identity receives the automatic welcome trial by default; an authorized Manager or Admin may also grant a discretionary free Digitizing line after discussing it with the client, with a reason and audit event. Every free-trial line is USD $0.00 and follows the normal immutable quote, customer-acceptance, order and production flow. Digitizers never see pricing mode.
+- **Shipping.** Customer shipping is a separate USD quote line. The Manager or Admin/Owner may mark it **On us**; then the customer's shipping charge is $0.00 and the accepted quote shows the covered line. Do not add the same shipping amount again to the total or at dispatch. Customer shipping charges are distinct from internal partner/manufacturing costs, which remain PKR and Admin-only.
 - One shared source of truth for customers, requests, quotes, orders, jobs, files, status and activity.
 - No online payment processing is required for the first release.
 
@@ -37,8 +38,11 @@ There is one authoritative source for each kind of business information. No work
 | Confirmed order | One `orders` record referencing the accepted quote version | The accepted quote version remains the commercial authority. The order records fulfilment state and an immutable acceptance snapshot/reference; do not create independently editable duplicate prices. |
 | Production work | `production_jobs`, linked to order items | Jobs are the authoritative work units; never treat a dashboard card or employee queue as a separate job record. |
 | Assignment | `job_assignments` history with one clearly identified current active assignment per job | Assignment changes are transactional and preserve history. |
+| Patch partner fulfilment | One `partner_orders` row per confirmed Patch order | Exactly one selected partner covers every approved design item in that order; another order may use a different partner. |
 | File metadata/version/visibility | `stored_files` records; private Storage object holds the bytes | The database record controls ownership, parent, purpose, version and visibility. Do not create public duplicate copies. |
 | Workflow state | Persisted request, quote, order and job status fields changed only through validated domain transitions | UI badges, customer progress and dashboard counts are derived views, not separate status stores. |
+| Trial entitlement and grant history | Canonical customer identity grouping plus immutable trial/grant audit records linked to quote lines | One automatic welcome trial per verified business identity; discretionary Manager/Admin grants require a reason and remain auditable. |
+| Customer shipping terms | Shipping line and coverage flag in the immutable quote version, copied to the accepted order snapshot | One USD line; `On us` means customer charge $0.00; do not create a second charge during fulfilment. |
 | Activity and notifications | Append-only activity events and notification delivery records | Email/in-app messages report an event; they do not become the business record. Failed notification delivery must not roll back a saved business action. |
 
 Implementation rules:
@@ -46,7 +50,8 @@ Implementation rules:
 - Use one Supabase PostgreSQL database per environment (local/development, staging and production are isolated environments, not competing sources within an environment). All four workspaces in an environment use that same database.
 - Use one shared domain/service layer for each write operation: quote submission, clarification, quote drafting/sending/versioning, quote acceptance/order conversion, job creation, assignment, submission, review and delivery. Every UI calls these same operations.
 - Define shared typed contracts and validation schemas once and reuse them in browser forms and server operations. Server validation is authoritative; database constraints and RLS remain the final data/security enforcement.
-- Define category values, status values, transition rules, permission capabilities and customer-facing labels centrally. Do not independently re-create enums or transition logic in components, API handlers and dashboards.
+- Define category values, status values, transition rules, permission capabilities, pricing modes and customer-facing labels centrally. Do not independently re-create enums or transition logic in components, API handlers and dashboards.
+- Resolve duplicate customer identities through transparent business/contact signals and an Admin-reviewed identity group. Do not use hidden device fingerprinting. Keep legitimate separate businesses distinct; record duplicate resolution and account merges.
 - Use database constraints, foreign keys, unique indexes and transactions to prevent duplicate requests/orders/jobs and invalid relationships. Idempotency keys protect retryable create/accept actions.
 - Calculate dashboard counters, queue totals and progress from canonical records. Do not persist separate editable copies of counts or statuses. Add caching only with an explicit invalidation strategy and no change to the authoritative source.
 - Existing quote forms, estimator, portal and staff workspaces must call the same quote/order services. Retire parallel email-only, in-memory or local-storage submission paths once the unified path is verified.
@@ -241,7 +246,7 @@ Use UUID keys, foreign keys, constraints, timestamps, indexes for queue/search f
 | quote_requests | Parent intake record; one selected category, customer, contact preference, deadline and project-level notes |
 | quote_request_items | One or more design/service items; each stores validated category-specific specifications and its own design files |
 | quote_request_interactions | Internal call/email/follow-up records; separate from customer-visible messages |
-| quotes / quote_versions / quote_version_items | One logical offer per request; each immutable version owns a snapshot of its line items, prices, currency, scope, turnaround, terms and expiry |
+| quotes / quote_versions / quote_version_items | One logical offer per request; each immutable version owns a snapshot of service and separate shipping lines, prices, pricing mode/grant provenance, currency, scope, per-line turnaround, terms and expiry |
 | orders / order_items | Created only after quote acceptance; accepted commercial scope snapshot |
 | production_jobs | Internal tasks linked to order items |
 | job_assignments | Current and historical accountable assignee, assigner and dates |
@@ -259,12 +264,15 @@ Use UUID keys, foreign keys, constraints, timestamps, indexes for queue/search f
 | job_time_entries | Time per job for planning and standard times |
 | proofs, proof_decisions | Customer-visible proof versions and the customer's decision |
 | design_lineage | Links related items across orders for one customer account to support reuse |
-| partners, partner_orders, partner_handoffs | Outsourced patch manufacturing: partner directory, one partner order per patch order item, immutable handoff pack record; Manager-visible by client assignment, never visible to customers or Digitizers |
+| partners, partner_orders, partner_handoffs | Outsourced patch manufacturing: Admin-managed partner directory, one partner order per confirmed Patch order (one selected partner covers its design items), immutable handoff pack record; Manager-visible by client assignment, never visible to customers or Digitizers |
 | receiving_checks, shipments | Receiving QC and dispatch/tracking for outsourced patches; customer sees a safe subset of shipments only |
-| partner_order_costs | Partner cost in PKR per partner order; Admin-only; no payments |
-| quote_version_items.pricing_mode | `priced` or `free_trial`; Free trial only on Digitizing lines, $0.00 total; copied onto order items |
+| partner_order_costs | Partner cost in PKR per partner order; entered and readable by Admin/Owner only; no payments |
+| customer_identity_groups | Admin-reviewed grouping of accounts verified to represent the same business identity; prevents duplicate automatic welcome-trial claims |
+| trial_grants | Immutable automatic or discretionary trial-grant/redemption record linked to the quote line, actor, identity group and reason; automatic welcome grant is unique per verified business identity |
+| quote_version_items.pricing_mode | `priced` or `free_trial`; Free trial only on Digitizing service lines, USD $0.00 total; copied onto order items; discretionary grants require actor/reason audit |
 
 Cardinalities:
+- Customer identity group → one or more customer accounts after Admin-reviewed duplicate resolution; automatic welcome-trial eligibility is unique at the group level.
 - Customer account → many members and quote requests.
 - Quote request → one or more design items, multiple interactions and files, and zero or one logical quote in MVP.
 - Quote request item → one or more related quote-version items when the offer is split into commercial lines.

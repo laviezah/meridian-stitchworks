@@ -9,7 +9,7 @@ Recipients: **Customer** = the client user(s) of the customer company. **Manager
 
 1. **A notification reports an event; it is never the record.** The business action is saved first. Then a notification is queued. If sending fails, the business action stays saved (architecture.md §9).
 2. **Every notification says three things:** what happened, the reference (request, quote, order or job), and the single next action, if there is one.
-3. **Customers always know the next step.** Every step that waits on the customer sends a message that names what is needed. Every step that waits on us sends a short confirmation that we have it.
+3. **Customers are updated at every meaningful customer-visible step.** Every step that waits on the customer sends a message that names what is needed. Every outward-facing progress milestone sends an in-app update (and email where marked in the catalog). Purely internal production transitions are not exposed as noisy status changes, but the customer must never be left without a confirmation when a request, quote, order, proof, file or shipment moves into a customer-relevant state.
 4. **Staff see only their own side.** A Manager is notified only for assigned clients. A Digitizer is notified only for their own jobs. Admin gets exceptions and oversight, not a copy of everything.
 5. **Quiet by default.** Staff and customers need action items, not noise. FYI-level items are in-app milestones, not emails. Admin gets a daily digest rather than a stream.
 6. **Notifications never leak.** Content is limited to what that recipient is allowed to see (§4).
@@ -48,7 +48,7 @@ Legend: **A** Action, **M** Milestone, **I** Info, **S** Security. "—" means n
 |---|-------|----------|---------|-------|-----------|
 | 7 | Quote request submitted | **A→I** email + in-app: "Request received, reference, price will follow after review" | A: new request in inbox | If no Manager is assigned: A (see #8) | — |
 | 8 | New client or request with no Manager assigned | — | — | **A**: "Client awaiting Manager assignment" | — |
-| 9 | Admin assigns or changes Manager | — | New Manager: A (client and open items). Previous Manager: I ("no longer assigned") | — | — |
+| 9 | Admin assigns or changes Manager | **M**: "Your request is with our team for review" (no staff name) | New Manager: A (client and open items). Previous Manager: I ("no longer assigned") | I (assignment recorded) | — |
 | 10 | Manager asks the customer for more information | **A** email + in-app: the question and where to reply or upload | — | — | — |
 | 11 | Customer replies or uploads | I (receipt) | A (batched: several uploads in a short window become one notice) | — | — |
 | 12 | Customer has not replied after the reminder interval | A: reminder email + in-app | M: "Still waiting on customer" | — | — |
@@ -72,7 +72,8 @@ Legend: **A** Action, **M** Milestone, **I** Info, **S** Security. "—" means n
 
 | # | Event | Customer | Manager | Admin | Digitizer |
 |---|-------|----------|---------|-------|-----------|
-| 23 | Jobs exist but none assigned after the threshold (business hours) | — | A: "Jobs awaiting assignment" | A if still unassigned after a second threshold | — |
+| 23 | Jobs created and work scheduled | **M**: "Your order is scheduled for production"; show only customer-safe order progress | I (planning saved) | D (in digest) | — |
+| 23a | Jobs exist but none assigned after the threshold (business hours) | — | A: "Jobs awaiting assignment" | A if still unassigned after a second threshold | — |
 | 24 | Job assigned | — | — | — | **A**: job reference, type, due time, customer code; no price |
 | 25 | Job reassigned or unassigned | — | — | — | Previous Digitizer: I ("removed from this job"). New Digitizer: as #24 |
 | 26 | First job on the order starts | **M** in-app (email optional in preferences): "Work has started" | — | — | — |
@@ -112,7 +113,7 @@ Legend: **A** Action, **M** Milestone, **I** Info, **S** Security. "—" means n
 | 45 | Patches received at Meridian | **M** in-app: "Arrived for quality check" | **A**: quality check due | — | — |
 | 46 | Quality check passed | **M** in-app: "Passed quality check, shipping soon" | I | — | — |
 | 47 | Quality check failed or partial | — (the Manager decides what to tell the customer, with a one-click prompt) | **A** | **A** | — |
-| 48 | Shipped | **A→M** email + in-app: carrier, tracking, and the shipping charge shown as its own line (or "On us") | I | — | — |
+| 48 | Shipped | **A→M** email + in-app: carrier and tracking; reference the already accepted shipping line and show "On us" when covered—never add or imply a second charge | I | — | — |
 | 49 | Shipment exception or stuck in transit | — (Manager decides) | A | — | — |
 | 50 | Delivered | **M** email + in-app | I | D (in digest) | — |
 | 51 | Received or shipped with no partner cost (PKR) recorded | — | — | **M**: cost reminder | — |

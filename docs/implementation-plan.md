@@ -18,7 +18,7 @@
 - Treat every new project as a Quote Request first; only accepted quotations become Orders.
 - Confirm business decisions: whether customers can have multiple company members; who counts as Support/Quote Staff; quote terms (currency is settled: USD for customers); file limits; patch shipping fields; who may approve delivery.
 - Confirm the Supabase project/environment and credentials owner. Do not change production.
-- Settled: turnaround is quoted per request (digitizing typically under 24 hours) in **business hours**; business time zone is US Central; customer quotes and orders are in USD; patches are outsourced to a manufacturing partner (one per order, can vary, not paid through the platform, cost recorded in PKR and visible to Admin only); Managers price quotes in USD and the client user is notified for final approval; patches receive mandatory Meridian QC before dispatch with a separate shipping line that can be set "On us" by Owner or Manager; free trial is a Digitizing-only pricing mode — the first design of a new account is free by default, a Manager or Admin may also mark a Digitizing line free after talking with the client user, and there is one free trial per account with account deduplication to prevent extra-account claims. Q11/Q14/Q15/Q6 are settled; Q12 (optional partner sample) stays at its default.
+- Settled: turnaround is quoted separately on each quote line after artwork review; digitizing is typically under 24 hours but this is not a promise, and all turnaround/reminder calculations use **business hours** on the Admin-configured US Central (`America/Chicago`) calendar with UTC storage; customer quote/order/shipping amounts are USD; patches are outsourced with one partner per confirmed Patch order (partner may vary between orders), partner payments remain outside the platform, partner cost is PKR and Admin/Owner-only; mandatory receiving and QC at Meridian precede customer dispatch; shipping is a separate USD quote line that Manager or Admin/Owner may mark **On us** ($0.00 customer charge, never charged again); Manager sends the immutable quote version directly to the client for final approval with no second internal approval; Free trial is Digitizing-only, the first eligible design gets one automatic welcome trial per verified business identity, and Manager/Admin may issue a separately audited discretionary free Digitizing line after discussing it with the client. Duplicate accounts do not reset the automatic welcome entitlement; potential duplicates receive transparent, Admin-reviewed identity resolution. Q11/Q14/Q15/Q6 are settled; Q12 (optional partner sample) remains optional.
 
 **Exit gate:** Existing code map, agreed scope and unresolved commercial decisions listed explicitly; every business concept has one named source of truth; duplicate/legacy paths have an explicit consolidation plan without blocking safe foundation work.
 
@@ -28,7 +28,7 @@
 - Create local/staging configuration, environment validation and migration process.
 - Implement profiles, trusted system roles, customer accounts/memberships, staff profiles and skills.
 - Implement signup, email confirmation, login/logout, password reset and server-side route protection.
-- Implement account deduplication and one-free-trial-per-account enforcement: detect duplicate company/contact signups, flag or reject attempts to unlock a second trial, and store a trial-used marker on the customer account.
+- Implement transparent customer-identity grouping for welcome-trial eligibility. Use verified business/contact signals (business/legal name, work email/domain, phone, billing/shipping address), avoid relying on a single shared value or hidden device fingerprinting, and route uncertain duplicate matches to Admin review. A confirmed identity group shares one automatic welcome-trial entitlement across accounts. Keep discretionary Manager/Admin grants separate, reasoned and audited.
 - Establish RLS baseline, private Storage policy design and controlled initial Admin provisioning.
 - Build shared authenticated app layout, navigation and authorization helpers.
 - Add `identity_kind` (`customer` or `staff`) and realm routing so each surface (`/portal/`, `/production/`, `/manager/`, `/admin/`) accepts only its own role and identity kind.
@@ -56,8 +56,9 @@
 - Customer Portal: overview, quote requests, request details, additional information/files, received quote, accept/decline/clarification, notifications and account profile.
 - Manager/Support: quote inbox, filtering, request details, missing-information workflow, call/email contact log and follow-up, all scoped to Admin-assigned clients.
 - Add quote-management capability and enforce it for staff who set/send commercial prices.
-- Build manual quote editor: line items or a flat project price in USD, a per-line pricing mode dropdown (Priced, or Free trial for Digitizing lines only; settable only by Manager or Admin), optional discount/fees/shipping/tax, turnaround, terms and expiry. Free trial is allowed only when the account has not used its one trial, and the first design of a new account defaults to free for Digitizing lines.
-- Show the Manager whether the client has had a free trial before (advisory), and track free-trial-to-paid conversion. The Manager sees a warning when a client has already used a trial and cannot grant a second trial.
+- Build the manual USD quote editor with immutable line items/versions, per-line turnaround, terms and expiry. The price dropdown offers Priced or Free trial only on Digitizing service lines and only to a Manager with quote capability or Admin/Owner. The first eligible Digitizing design receives the automatic welcome trial; other designs are priced unless an authorized Manager/Admin explicitly grants a discretionary trial after discussion and records the reason. Vector, Patch and shipping lines cannot be Free trial.
+- Add a separate USD shipping line. Manager or Admin/Owner can select a charge or **On us**; On us persists a $0.00 customer charge in the quote version and accepted order snapshot, with no duplicate fulfilment charge.
+- Show Managers prior welcome/discretionary trial history and an advisory warning; the warning does not block a Manager/Admin discretionary override after discussion, but every override requires a reason and audit record. Track free-trial-to-paid conversion from canonical quote/order records.
 - Support sends a versioned quote; sent versions are immutable; updates create new versions.
 - Customer receives notification and can accept/decline/request clarification on the exact version.
 
@@ -77,7 +78,7 @@
 ## Phase 5 — Production planning, job engine and assignment
 
 - Manager creates one or more production jobs from confirmed order items.
-- Support job types for digitizing, vector artwork and patch work.
+- Support production job skills for `digitizing`, `vector_art` and `patch_prep`; outsourced partner manufacturing remains a Manager-run workflow, not a staff production skill.
 - Add dependencies where work must occur in sequence (e.g. vector preparation before patch proof/production); avoid unnecessary dependencies when work can run in parallel.
 - Add priority, deadline, instructions, required input/output files and status.
 - Match active staff skills and workload; assign/reassign and preserve history.
@@ -85,13 +86,13 @@
 - Define required deliverable slots per job (pre-filled from the order item's requested formats), job due time, priority and estimated effort.
 - Manager clarification inbox for Digitizer questions.
 - Show Digitizer name, skills, availability and workload to Managers for assignment, without exposing other clients' work.
-- Carry the accepted quote line turnaround onto order items and prefill job due times from it, with logged manual overrides.
+- Carry each accepted quote line's turnaround onto its matching order item and prefill linked job due times using the US Central business calendar; store timestamps in UTC and log all manual overrides with a reason.
 
 **Exit gate:** Manager can plan and assign multi-job orders to qualified specialists without losing job/assignment history or exposing quotes.
 
 ## Phase 6 — Production role surfaces
 
-- Build shared Production shell and dedicated Digitizer, Vector Artist and Patch Production views.
+- Build one shared Production shell with skill-specific Digitizing, Vector Artwork and Patch Preparation (`patch_prep`) queues. Patch manufacturing/partner tracking is a Manager function, not a Production role.
 - Each employee sees My Jobs, job details, required specs, permitted input files, instructions, due dates and revision requests.
 - Implement assigned → in progress → submitted for review transitions.
 - Upload immutable work-file versions, proofs and completion submissions.
@@ -110,13 +111,13 @@
 - Manager reviews submissions, approves or requests a revision with instructions.
 - Only approved customer deliverables become downloadable in the Customer Portal.
 - Add separate customer messages and internal job comments.
-- Add customer-safe order progress and completion history.
+- Add customer-safe order progress, completion history and customer notifications for every meaningful customer-visible lifecycle milestone and every action required from the customer. Keep purely internal production steps internal; notify the assigned Manager and Admin/Owner when their queues, approvals, exceptions or oversight require action.
 - Complete Admin workspace: staff/user lifecycle, roles/capabilities, skills, service form options, approved configuration, business oversight, reports and audit.
 - Admin can view all operational records but sensitive actions are logged.
 - Admin overview across all clients, Managers, Digitizers and the three categories; assignment history; audit and security event viewer.
 - Customer proof gate for Patches (approve or request changes before production); optional gate for Digitizing sew-out, off by default and controlled by Admin.
 - Customer change request on delivered work, linked to the order item.
-- Outsourced patch flow in the Manager workspace (platform-spec.md §7.5): partner directory (Admin-managed), partner order per patch item, handoff pack generator, send/confirm/ship tracking, receiving and quality check, dispatch with customer-safe tracking, partner cost in PKR in an Admin-only table, and "partner-manufactured" labelling in the portal.
+- Outsourced patch flow in the Manager workspace (platform-spec.md §7.5): partner directory (Admin-managed), one partner order per confirmed Patch order, consolidated handoff pack generator, send/confirm/ship tracking, receiving and quality check, dispatch with customer-safe tracking, partner cost in PKR in an Admin-only table, and "partner-manufactured" labelling in the portal.
 
 **Exit gate:** Full customer-to-production delivery works; every role has its dedicated surface; Admin can manage people/access without bypassing audit.
 
@@ -124,11 +125,11 @@
 
 - Run public-site SEO, route, accessibility and build checks.
 - Test all quote form categories, file uploads and persistence.
-- Test quote versioning, manual pricing, acceptance, idempotent order conversion and job creation.
+- Test immutable quote versioning, USD service/shipping lines, `On us` shipping, Digitizing-only Free trial rules (automatic entitlement, duplicate identity handling and audited discretionary override), business-hours turnaround and reminders, acceptance, idempotent order conversion and job creation.
 - Test assignments, dependencies, production submissions, revisions, review and delivery.
 - Run database RLS, API authorization and Storage tests, including cross-customer and cross-role denials, cross-surface denials, and Manager client-scope denials (security.md §9).
 - Run the production-workflow tests in production-workflow.md §11.
-- Test duplicate submissions, concurrent actions, email failures, removed assignments, disabled users and file version preservation.
+- Test duplicate submissions and identity groups, concurrent actions, notification/email failures and retries, customer milestone coverage, removed assignments, disabled users, partner cost isolation, Manager client scoping, no duplicate shipping charge and file-version preservation.
 - Confirm backup/restore, environment separation, secret handling and logs.
 - Produce a factual report of verified functionality, failed tests and remaining blockers.
 
@@ -140,6 +141,7 @@
 - Confirm the public quote form, authenticated portal and any existing estimator all create requests through the same server/domain operation.
 - Confirm category fields, allowed options and validation rules come from the shared contract and are revalidated by the server.
 - Confirm one sent quote version is the only commercial offer presented for that version; revisions create a new immutable version.
+- Confirm each confirmed Patch order has exactly one selected partner order covering all its approved design items, with a consolidated handoff pack that excludes customer identity and price; another Patch order may select a different partner.
 - Confirm concurrent acceptance/retry creates one order linked to exactly one accepted quote version.
 - Confirm every workspace displays status and counts from the same canonical records; no local-only status change survives refresh or disagrees with another workspace.
 - Confirm assignments, file versions and activity are recorded once and shared across authorized workspaces.
@@ -157,17 +159,18 @@
 5. Authorized support enters a manual price and sends a quote version with terms and turnaround.
 6. Customer views and accepts the exact version.
 7. One official Order is created.
-8. Manager creates production jobs and assigns qualified Digitizer, Vector Artist or Patch Production staff.
+8. Manager creates production jobs and assigns qualified Production staff with the `digitizing`, `vector_art` or `patch_prep` skill. The Manager separately runs outsourced patch procurement and fulfilment.
 9. Employees submit versioned work; Manager reviews, approves or requests revisions.
 10. Customer sees accurate progress and securely downloads approved deliverables.
-11. Admin manages users, permissions and platform oversight.
-12. Automated tests prove every role can perform allowed actions and is denied unauthorized records/files/actions.
+11. Customer receives in-app/email notices for each customer-facing milestone and every required customer action, without exposure to internal job steps, staff-only notes, partner identity or cost.
+12. Admin/Owner manages users, permissions, client assignments, Admin-only partner costs and platform oversight.
+13. Automated tests prove every role can perform allowed actions and is denied unauthorized records/files/actions.
 
 ## Local-agent rules
 
 - Read AGENTS.md and all planning docs (architecture.md, security.md, this plan, platform-spec.md and production-workflow.md) before implementation.
 - Inspect current code and working tree before every phase; preserve unrelated changes.
-- Do not invent business prices, turnaround promises, patch MOQs or unsupported service options.
+- Do not invent business prices, fixed turnaround promises, patch MOQs or unsupported service options. Quote turnaround per line in business hours; "typically under 24 hours" for digitizing is not a guarantee.
 - Do not create an Order when a Quote Request is submitted.
 - Do not display a final price until authorized staff sends an official quote.
 - Do not build separate order systems, database per role, mock persistence or frontend-only authorization. Enforce one source of truth for records, schemas, status transitions, prices, assignments and dashboard data.

@@ -1,25 +1,58 @@
 # Meridian Stitchworks — Documentation Index
 
-Start with the platform spec, then read the supporting docs for the area you are building.
+This repository describes **one integrated application**: the public B2B website plus the authenticated Customer, Manager, Admin/Owner and Production workspaces. The active documents below form one specification set; they do not define separate applications or competing data stores.
 
-| Doc | What it answers |
-|-----|-----------------|
-| [platform-spec.md](platform-spec.md) | What the platform does for each surface (Customer, Digitizer, Manager, Admin), who can see what, requirements with acceptance criteria, open questions |
-| [architecture.md](architecture.md) | Technical architecture, quote-to-order business workflow, category forms, data model, status ownership |
-| [production-workflow.md](production-workflow.md) | How Digitizers (Digitizing, Vector Artwork, Patches) work, review, revise, and how to keep them efficient |
-| [security.md](security.md) | Roles, data boundaries, Manager client scoping, RLS, file security, mandatory tests |
-| [implementation-plan.md](implementation-plan.md) | Phases, exit gates, acceptance path |
-| [ways-of-work/](ways-of-work/plan/meridian-29-page-platform/) | Public website (29-page) epic, PRDs and plan |
+## Start here
 
-## The four surfaces at a glance
+| Document | Authority |
+|---|---|
+| [platform-spec.md](platform-spec.md) | **Product and business authority:** user journeys, surfaces, business rules, accepted decisions, requirements and acceptance criteria. |
+| [architecture.md](architecture.md) | **Technical authority:** canonical data model, source of truth, domain operations, transactions, statuses and application integration. |
+| [security.md](security.md) | **Security authority:** identity realms, permission boundaries, Manager scoping, RLS, Storage and denial tests. |
+| [notifications.md](notifications.md) | **Notification authority:** customer milestones, staff/admin recipients, channels, reminders, privacy and delivery reliability. |
+| [production-workflow.md](production-workflow.md) | **Production-process authority:** Digitizer queues, job packets, skills, submissions, revisions, proof preparation and the outsourced patch handoff boundary. |
+| [implementation-plan.md](implementation-plan.md) | **Delivery authority:** implementation sequence, exit gates, end-to-end checks and release controls. |
+| [../prd.md](../prd.md) | **Public website and acquisition authority:** marketing pages, content, SEO, navigation, accessibility and lead-entry points. Authenticated workflow details defer to the platform spec. |
 
-| Surface | Route | Sees |
-|---------|-------|------|
-| Customer (Users) | `/portal/` | Own company only |
-| Digitizer (production staff) | `/production/` | Own assigned jobs only; no prices; customer code by default |
-| Manager | `/manager/` | Only clients Admin has assigned to them |
-| Admin | `/admin/` | Everything, including all Digitizing, Vector and Patch work |
+## Roles and workspaces
 
-## Precedence
+| Workspace | Route | Scope |
+|---|---|---|
+| Customer | `/portal/` | The user's own customer company and permitted customer-facing records. |
+| Production | `/production/` | Only the jobs actively assigned to the signed-in production employee; no prices, customer contact details or partner data. |
+| Manager | `/manager/` | Only customer accounts assigned by Admin; quote capability is separately granted. |
+| Admin / Owner | `/admin/` | All business records, staff and settings; Admin-only partner costs and client assignment control. |
 
-If two docs disagree, platform-spec.md §4–§5 (surface isolation and Manager scoping) wins over broader wording in architecture.md or security.md.
+Production skills are `digitizing`, `vector_art` and `patch_prep`. Patch manufacturing is outsourced; there is no in-house Patch Production role or partner login in the first release.
+
+## One source of truth
+
+- One Supabase PostgreSQL database per environment is authoritative for business records.
+- One shared, versioned service/form contract defines category fields and options; frontend and server validation use it.
+- One domain operation owns each business write; every workspace calls the same operation.
+- Quotes, accepted orders, jobs, files, statuses, assignments, activity and notification delivery each have one canonical record/source as defined in [architecture.md](architecture.md).
+- Dashboards, counters, badges and customer progress are derived views, not editable duplicate state.
+- Immutable quote/order snapshots preserve history and point to the exact source version; they are not independently editable copies.
+- [service-catalog.md](../service-catalog.md) is an **unapproved historical business reference**, not the runtime form schema, price authority, turnaround promise or service-capability approval.
+
+## Precedence and conflict handling
+
+Authority is specific to the subject; no document overrides all the others:
+
+1. **Business behavior and settled decisions:** `platform-spec.md`.
+2. **Data ownership, canonical records, domain operations and technical design:** `architecture.md`.
+3. **Permissions, identity separation and enforcement:** `security.md` (mandatory even when a feature description is broader).
+4. **Notification recipients, customer milestones and delivery timing:** `notifications.md`.
+5. **Production task execution:** `production-workflow.md`.
+6. **Build order and release gates:** `implementation-plan.md`.
+7. **Public-page content and SEO:** root `prd.md`, subject to the business-truth rules in `AGENTS.md`.
+
+A lower-level plan, old issue, sample, service-catalog entry or user-interface label cannot create a second business rule. If an unresolved decision is found, record it in the platform spec's open-questions section and keep the implementation blocked only where the decision is genuinely required.
+
+## Historical planning documents
+
+The original `docs/ways-of-work/plan/meridian-29-page-platform/` feature plans describe an earlier static, simulated quote-form concept. They are retained for history and any still-useful public content ideas only. They are **superseded for quoting, customer identity, data persistence, roles, pricing, turnaround, order creation and fulfilment** by the current documents indexed above. Do not implement their simulated reference numbers, fourth quote category, fixed prices or guaranteed turnaround statements.
+
+## Usability standard
+
+Every workspace must be simple for people who are not comfortable with complex software: plain words, readable text, large touch targets, short guided forms, one obvious next action, clear status text, preserved entered data, and no reliance on hover or colour alone. Apply the accessibility and acceptance requirements in [architecture.md](architecture.md) and [implementation-plan.md](implementation-plan.md) to every role—not only customers.

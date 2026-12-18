@@ -1,5 +1,8 @@
 # Epic PRD: Meridian Stitchworks 29-Page Commercial & Technical B2B Platform
 
+> **HISTORICAL / SUPERSEDED — NOT AN ACTIVE IMPLEMENTATION SPECIFICATION.** Retained for the original public-site and content planning context only. The current integrated platform replaces earlier descriptions of a simulated/static quote form, a fourth Printing & Apparel category, fixed pricing, guaranteed turnaround, non-persistent submissions, and missing authenticated workspaces. Do not implement business or workflow requirements from this document. Follow `docs/README.md` for document authority; use `docs/platform-spec.md`, `docs/architecture.md`, `docs/security.md`, `docs/notifications.md`, `docs/production-workflow.md` and `docs/implementation-plan.md` for current requirements.
+
+
 ## 1. Epic Name
 **Meridian Stitchworks: Complete 29-Page B2B Customer Acquisition Platform & Multi-Workflow Quoting Engine**
 

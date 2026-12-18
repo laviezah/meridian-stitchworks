@@ -45,7 +45,7 @@ For each order item the Manager creates one or more jobs and fills in:
 | Field | Notes |
 |-------|-------|
 | Job type | Digitizing, Vector Artwork or Patch preparation |
-| Priority and due time | Rush is a flag with a due time, not a vague label. Due time is prefilled from the turnaround quoted and accepted for that order item. Turnaround is quoted per request after the Manager sees the design (digitizing is typically under 24 hours), so there is no fixed default table. A Manager can change a due time; the change and reason are logged |
+| Priority and due time | Rush is a flag with a due time, not a vague label. Due time is prefilled from the turnaround quoted and accepted for the matching quote line/design. Turnaround is quoted per quote line after the Manager reviews the artwork (digitizing is typically under 24 hours as an operational observation, not a promise); calculate it in business hours using the Admin-configured US Central business calendar, including approved working hours/holidays, with no fixed default table. Store instants in UTC and display deadlines in America/Chicago. A Manager can change a due time; the change and reason are logged |
 | Instructions | Manager's notes for the Digitizer, separate from the customer's notes |
 | Estimated effort | Minutes, defaulting from the standard time for that job type once data exists |
 | Required deliverables | Slots the Digitizer must fill (see §6). Pre-filled from the order item's requested formats |
@@ -173,7 +173,7 @@ For Digitizing, an Admin setting can require customer approval of the sew-out im
 After the prep job and customer proof are approved, the Manager takes over. Digitizers have no part in these steps and cannot see them.
 
 1. **Handoff pack** is generated from approved outputs and specs. It excludes customer name, contact details and price.
-2. **Partner order** is recorded with partner, reference or PO number and agreed lead time. The pack is sent outside the platform in this version and the send is logged. Partner cost (PKR) is recorded separately by Admin and is never visible to Managers.
+2. **One partner order per confirmed Patch order** is recorded with the selected partner, reference or PO number and agreed lead time; that partner fulfils the order's approved design items. A different Patch order may use a different partner. The pack is sent outside the platform in this version and the send is logged. Partner cost (PKR) is recorded separately by Admin/Owner and is never visible to Managers.
 3. **Tracking:** partner confirmed, in production, shipped.
 4. **Receiving and quality check:** quantity count, result and photos. A failed check opens an issue and a remake or refund decision; the order item is not marked delivered.
 5. **Dispatch** to the customer with carrier and tracking.
@@ -193,7 +193,7 @@ If the partner needs a change to the artwork or a spec is unclear, the Manager c
 | **Assignment suggestions** | Manager picks faster and balances load | Suggestion only; Manager confirms. Considers skill, availability, workload, and familiarity with the client's earlier designs |
 | **Availability and capacity** | Prevents assigning to someone off shift or already full | Based on declared hours and leave, and estimated minutes of open jobs |
 | **Dependency auto-release** | Removes manual hand-offs between vector, digitizing and patch steps | Follows the dependency rules in §7.1 |
-| **At-risk alerts** | Late work is caught early | Thresholds set by Manager; alerts go to Manager, not to customers |
+| **At-risk alerts** | Late work is caught early | Admin-configured business-hours thresholds; alerts go to the assigned Manager and assigned Digitizer as appropriate, not to customers |
 | **Time entries per job** | Builds real standard times, improves estimates and planning | Per job only; visible to Manager and Admin |
 | **Variants in one job** | One setup for several sizes or formats | Manager decides when to split |
 

@@ -1,8 +1,8 @@
 # Meridian Stitchworks — Security and Access Rules
 
-**Status:** Mandatory implementation requirements  
+**Status:** Mandatory implementation requirements. Security and access rules are not overridden by broad feature wording.
 **Goal:** Protect customer information, commercial quotes, production work and private artwork across every workspace. UI hiding is never security.
-**Read with:** [platform-spec.md](platform-spec.md) §4–§5 for surface isolation and Manager client scoping, which take precedence over any broader wording below.
+**Read with:** [platform-spec.md](platform-spec.md) §4–§5 for product roles and Manager client scope. This document is authoritative for enforcement; broader feature wording never weakens these controls.
 
 ## 1. System roles and capabilities
 
@@ -22,7 +22,7 @@ No public signup can choose an internal role. Public signup creates only a custo
 
 ## 2. Main data boundaries
 
-| Information | Customer | Support | Manager | Production | Admin |
+| Information | Customer | Support | Manager | Production | Admin/Owner |
 |---|---|---|---|---|---|
 | Own customer account | Own only | Assigned clients only | Assigned clients only | No general access | All |
 | Quote request details/files | Own only | Assigned/authorized | Assigned clients only | Only job-required subset after conversion | All |
@@ -33,8 +33,9 @@ No public signup can choose an internal role. Public signup creates only a custo
 | Working files | No | As needed, assigned clients only | Assigned clients only | Assigned jobs only | Yes |
 | Approved customer deliverables | Own only | Assigned clients only | Assigned clients only | No general customer access | Yes |
 | Manufacturing partner identity, partner orders, handoff packs | Progress only ("partner-manufactured"); never partner name | No | Assigned clients only | Never | Yes |
-| Partner cost (PKR) | Never | No | **Never** | Never | **Admin only** |
+| Partner cost (PKR) | Never | Never | Never | Never | Admin/Owner only |
 | Pricing mode (Priced / Free trial) | Own sent quotes only | Authorized quote work, assigned clients only | Assigned clients only, with quote capability; can set | Never | Yes |
+| Shipping quote line (USD / On us) | Own sent quotes only | Authorized quote work, assigned clients only | Assigned clients only; an authorized Manager can set | Never | Yes |
 | Staff/role administration | No | No | No | No | Yes |
 | System configuration/audit | No | No | No | No | Yes |
 
@@ -166,11 +167,12 @@ Additional surface-isolation and Manager-scope tests:
 - Digitizer cannot see prices, customer contact details or other customers through tables, views, search, exports or file metadata.
 - Digitizer and customer cannot read partner identity, partner orders or handoff packs by any path; handoff packs contain no customer identity or price.
 - Partner cost lives in an Admin-only table. Manager, Support, Digitizer and customer cannot read it by UI, API, view, search, export or direct database access.
-- Only a Manager (with quote capability) or Admin can set a quote line's pricing mode. Customer, Digitizer and Support without quote capability cannot, including through request payloads.
-- A Patches or Vector line cannot be saved as Free trial (Free trial is Digitizing only), enforced by the server and by a database constraint. A trial line must total $0.00 and a priced line must total more than $0.00.
-- Only one free trial per account is allowed. A second trial on the same account is rejected. Creating an extra account for the same company or contact cannot unlock another trial; duplicate signup attempts are detected and rejected or flagged.
+- Only a Manager (with quote capability) or Admin/Owner can set a quote line's pricing mode. Customer, Digitizer and Support without quote capability cannot, including through request payloads.
+- A Patches, Vector Artwork or shipping line cannot be saved as Free trial (Free trial is Digitizing service lines only), enforced by the server and by a database constraint. A trial line must total USD $0.00 and a priced line must have a valid positive amount.
+- The automatic welcome trial can be redeemed only once per verified canonical business identity, even if another account is created. Duplicate candidates are evaluated using transparent business/contact signals and Admin review; do not use hidden device fingerprinting or reject a legitimate separate business on a single shared field. An authorized Manager/Admin discretionary free-trial grant remains possible after a prior trial, but must include a reason and an audit event. Server and database rules must distinguish the automatic welcome entitlement from an explicitly authorized discretionary grant.
 - Digitizers cannot see pricing mode on any job, packet or file metadata.
-- A quote cannot be sent in a currency other than USD.
+- A quote cannot be sent in a currency other than USD. Shipping is a separate USD line; `On us` must persist a $0.00 customer charge and cannot be charged again during dispatch.
+- Duplicate-account detection must use disclosed business/contact identity signals and Admin-reviewed identity grouping; it must not rely on hidden fingerprinting or a single shared contact field.
 
 Run RLS, API authorization, Storage policy and role-based end-to-end tests for both allowed and denied access.
 

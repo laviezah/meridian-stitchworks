@@ -1,5 +1,8 @@
 # Implementation Plan: Meridian Stitchworks 29-Page Architecture & Quoting Engine
 
+> **HISTORICAL / SUPERSEDED — NOT AN ACTIVE IMPLEMENTATION SPECIFICATION.** Retained for the original public-site and content planning context only. The current integrated platform replaces earlier descriptions of a simulated/static quote form, a fourth Printing & Apparel category, fixed pricing, guaranteed turnaround, non-persistent submissions, and missing authenticated workspaces. Do not implement business or workflow requirements from this document. Follow `docs/README.md` for document authority; use `docs/platform-spec.md`, `docs/architecture.md`, `docs/security.md`, `docs/notifications.md`, `docs/production-workflow.md` and `docs/implementation-plan.md` for current requirements.
+
+
 ## Overview
 Expand the Meridian Stitchworks Astro 5 + TailwindCSS website from 22 routes into a complete, canonical 29-page production platform. This includes inverting quotation and terms URLs, constructing 7 missing supporting and hub pages, upgrading the quote form to a 3-tab specialized B2B engine, and infusing American craft heritage badges while maintaining strict compliance with hybrid fulfillment transparency.
 
