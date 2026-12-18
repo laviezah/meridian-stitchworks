@@ -1,5 +1,15 @@
 # PRD: Meridian Stitchworks 29-Page B2B Commercial Platform
 
+## Current scope authority — 18 December 2026
+
+This PRD began as a public marketing and lead-generation website specification. Its earlier statement that a database-backed customer portal was a non-goal is **superseded** by the integrated CRM scope in `docs/architecture.md`, `docs/security.md` and `docs/implementation-plan.md`.
+
+The current product is one integrated application: preserve the established public website and add authenticated Customer, Support/Manager, Admin and Production workspaces. Every project starts as a **Quote Request**, never directly as an Order. MVP has exactly three top-level quote categories: **Digitizing, Vector Artwork and Patches**. Printing, screen-printing, DTF/DTG and related artwork preparation are captured as relevant Vector Artwork task or intended-use options—not as an extra top-level category unless the owner later approves a separate workflow.
+
+Customers submit category-specific details and artwork. Authorized support staff review the request, contact the customer when needed, record the discussion, set the price manually and send an immutable quote version. Only acceptance of that sent version creates one official Order. Production jobs follow from confirmed order items. No automated/customer-entered final pricing, payment gateway or production promise is implied.
+
+The three CRM planning documents are authoritative for the new authenticated workflow, data model, security and implementation phases. This PRD remains relevant for the public website, service content, SEO and design, where it does not conflict with that scope. The shared domain services, versioned form contract and one database per environment are the only business write path/source of truth; legacy forms and estimator components must delegate to them. Bracketed or otherwise unconfirmed prices, turnaround times, MOQs, capabilities and competitor references in this older PRD/service catalog are not approved customer promises and must not be hard-coded or published as guarantees.
+
 ## 1. Product overview
 
 ### 1.1 Document title and version
@@ -61,12 +71,14 @@ By pairing exact commercial search intent targeting with specialized trade quoti
   - Update all internal links across navigation headers, footers, mobile drawers, and in-page CTA buttons to use canonical URLs.
   - Update `@astrojs/sitemap` filter to index canonical pages and omit legacy redirect routes.
 
-- **Tabbed 3-Workflow Quoting Engine** (Priority: Critical)
-  - Tab 1 (Embroidery Digitizing): Captures embroidery technique (3D Puff, Left Chest, Cap/Hat, Flat, Jacket Back, Chenille), garment placement, fabric substrate (Pique, Twill, Fleece, Structured Canvas), output machine format (DST, PES, EXP, EMB), and turnaround urgency (Standard 24h vs. Rush 8h-12h).
-  - Tab 2 (Custom Patches): Captures patch construction (Embroidered, Woven, PVC, Chenille), border finishing (Merrowed vs. Laser/Hot-Cut), backing style (Iron-on, Hook & Loop Velcro, Sew-on, Adhesive), and quantity volume brackets (50, 100, 250, 500, 1000+ units).
-  - Tab 3 (Printing & Apparel): Captures decoration process (Screen Print, DTF Transfer, Direct Garment Embroidery), blank garment sourcing (Customer Supplied vs. Meridian Sourced), print/stitch locations, and quantity requirements.
-  - Shared Input Module: Drag-and-drop artwork uploader (supporting vector AI, EPS, PDF, SVG, and high-res PNG/JPG) with real-time file size and name preview, design dimension fields (width and height in inches), special production notes, and B2B contact info (Contact Name, Business/Shop Name, Work Email, Phone).
-  - Client-Side Validation & Feedback: Interactive submission state displaying simulated quote reference number, confirmation details, and expected follow-up timeframe.
+- **Unified 3-Category Quote Request Engine** (Priority: Critical)
+  - Category 1 (Embroidery Digitizing): Captures digitizing type/technique, placement, fabric/substrate, final dimensions and units, required machine output formats, and requested turnaround preference. Category-specific conditional questions are defined in docs/architecture.md.
+  - Category 2 (Vector Artwork): Captures task (raster-to-vector, cleanup, recreation, conversion, separations, DTF/DTG preparation), intended use, dimensions/application and requested output formats.
+  - Category 3 (Custom Patches): Captures patch construction, dimensions, shape, per-design quantities, compatible border and backing, colours/materials, proof/sample requirements and delivery details needed for a meaningful quote.
+  - Shared Input Module: Accessible multi-file artwork/reference uploader (AI, EPS, PDF, SVG, PNG/JPG and other approved types) with file name/size/progress feedback, project-level notes/deadline and B2B contact information. Support multiple design items within one category request, with each design's specifications and files kept distinct.
+  - The selected category determines the visible form. Do not show unrelated questions or create a fourth top-level Printing & Apparel category in MVP; screen printing, DTF/DTG and related tasks are options under Vector Artwork where applicable.
+  - The customer submits a request for quotation, not an order and not a price calculation. Authorized support reviews it, contacts the customer when needed, manually sets the price and sends a versioned quotation. Only customer acceptance creates the official order.
+  - Submission Confirmation: Show the real request reference generated after the server has durably saved the request, a clear confirmation, and the next step. Do not generate a simulated reference, promise an unapproved response time, calculate a final price or create an Order at quote-request submission.
 
 - **Supporting Decision Pages** (Priority: High)
   - How It Works (`/how-it-works/`): Interactive 4-stage B2B production workflow (Artwork Intake & Digitizing -> Technical Machine Simulation & Proofing -> Physical Production / Sample Run -> Rapid Global Delivery & Quality Guarantee), machine hoop calibration specs (Tajima, Barudan, Brother, Melco), and transparent hybrid Pakistan–US fulfillment disclosure.
@@ -94,13 +106,13 @@ By pairing exact commercial search intent targeting with specialized trade quoti
 
 ### 5.2 Core experience
 - **Service Discovery**: User reviews technical specifications, stitch tolerances, and turnaround guarantees on a dedicated commercial service route.
-- **Workflow Selection**: User arrives at `/get-a-quote/`. The form automatically selects the appropriate tab based on URL query parameters or allows one-click switching between Digitizing, Patches, and Apparel.
-- **Specification Configuration**: User configures precise technical parameters (fabric type, machine format, border finish, backing, quantity) using accessible controls.
-- **Artwork Upload**: User drags artwork onto the upload target and receives immediate visual feedback of file readiness.
-- **Inquiry Submission**: User submits contact information and receives an instant confirmation card with reference ID and expected response timeline.
+- **Workflow Selection**: User arrives at `/get-a-quote/`. The form selects Digitizing, Vector Artwork or Patches from the service CTA/query parameter, and allows simple switching between those three categories.
+- **Specification Configuration**: User completes only the questions relevant to the selected Digitizing, Vector Artwork or Patches category, with plain-language help and “Not sure — please advise” choices.
+- **Artwork Upload**: User uploads one or more files and sees clear file names, sizes, upload progress and recovery guidance.
+- **Authentication and Submission**: User signs up or signs in before final submission; selected category, entered answers and pending uploads are preserved across authentication. The server saves one quote request and returns its real reference. No price or order is created at this step.
 
 ### 5.3 Advanced features & edge cases
-- Deep Linking: Support URL parameter preselection (e.g., `?tab=patches` or `?tab=apparel`) to open the correct tab directly from external service pages.
+- Deep Linking: Support URL parameter preselection (e.g., `?category=digitizing`, `?category=vector`, or `?category=patches`) to open the correct form directly from existing service pages. Legacy parameters may be mapped to the correct category during migration but must not create a second workflow.
 - Client-Side Drag-and-Drop: Accessible keyboard-supported file upload fallback for non-mouse users.
 - Large File Notice: Guidance for artwork files exceeding upload limits with alternative submission instructions.
 - Missing Input Handling: Inline accessible validation messages highlighting missing required fields without clearing filled data.

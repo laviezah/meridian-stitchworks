@@ -1,120 +1,182 @@
 # Meridian Stitchworks — Security and Access Rules
 
 **Status:** Mandatory implementation requirements  
-**Goal:** Enforce least privilege across the browser, server, database and file storage. A hidden button or frontend route guard is never sufficient security.
+**Goal:** Protect customer information, commercial quotes, production work and private artwork across every workspace. UI hiding is never security.
+**Read with:** [platform-spec.md](platform-spec.md) §4–§5 for surface isolation and Manager client scoping, which take precedence over any broader wording below.
 
-## 1. Roles and capabilities
+## 1. System roles and capabilities
 
-| System role | Allowed scope |
+| Role | Scope |
 |---|---|
-| Customer | Own customer account, orders, quote versions, customer-visible messages and approved deliverables |
-| Manager | Operational customer/order/quote access, production planning, assignments and quality review |
-| Production staff | Assigned jobs, required specifications, permitted work files and own submissions |
-| Admin | Platform administration, staff/role management and full business oversight |
+| Customer | Own company account, submitted quote requests, received quotes, accepted orders, customer messages and approved deliverables |
+| Support / Quote Staff | Assigned quote requests, customer contact log, clarification, manual quote drafting and sending when granted quote permissions |
+| Manager | Operational requests, quotes, orders, production planning, assignments and quality review **for clients Admin has assigned to them only** |
+| Production Staff | Assigned jobs, required specifications/files, own submissions and revisions |
+| Admin | Staff, role grants, client-to-Manager assignments, system configuration, business-wide oversight (all clients, orders and jobs in all categories) and audit |
 
-Production skills are separate from roles: digitizing, vector_art, patch_production and any later approved skill. A production employee may have multiple skills. Account membership roles (owner/admin/member) apply inside a customer company and do not grant system administration.
+Digitizing, vector_art and patch_prep are staff skills/capabilities, not separate databases. Patch manufacturing is outsourced, so there is no in-house patch production role. Support/quote preparation is a permission capability that can be granted to approved support or manager accounts. Customer-company membership roles do not grant internal system privileges.
 
-No public signup can choose Admin, Manager or Production roles. Customer signup always creates a customer identity. Staff accounts are created/invited by an authorized Admin.
+Every account has an immutable `identity_kind` of `customer` or `staff`. Customer and staff realms never overlap: a staff login cannot be a customer-company member, and a customer login can never reach `/production/`, `/manager/` or `/admin/`.
 
-## 2. Enforcement model
+No public signup can choose an internal role. Public signup creates only a customer identity and customer-account membership through a controlled flow. Staff accounts and internal role grants are Admin-provisioned. Never trust user-editable metadata for roles.
 
-Every protected operation must pass all relevant layers:
+## 2. Main data boundaries
 
-1. **Authentication:** server verifies the Supabase Auth identity from the request's cookie session.
-2. **Application authorization:** server checks the user's current system role, account membership, job assignment and requested action.
-3. **Database authorization:** PostgreSQL RLS restricts rows even if a query is made outside the intended UI.
-4. **Storage authorization:** private Storage policies restrict upload, listing, download and deletion independently.
+| Information | Customer | Support | Manager | Production | Admin |
+|---|---|---|---|---|---|
+| Own customer account | Own only | Assigned clients only | Assigned clients only | No general access | All |
+| Quote request details/files | Own only | Assigned/authorized | Assigned clients only | Only job-required subset after conversion | All |
+| Call logs and internal notes | No | Assigned clients only | Assigned clients only | No | Yes |
+| Draft/sent quote amounts | Own sent quotes only | Authorized quote work, assigned clients only | Assigned clients only, with quote capability | No | Yes |
+| Confirmed orders | Own only | Assigned clients only | Assigned clients only | Only necessary assigned-job context | All |
+| Job assignments | No internal details | Limited as granted | Assigned clients' jobs | Own active assignments | All |
+| Working files | No | As needed, assigned clients only | Assigned clients only | Assigned jobs only | Yes |
+| Approved customer deliverables | Own only | Assigned clients only | Assigned clients only | No general customer access | Yes |
+| Manufacturing partner identity, partner orders, handoff packs | Progress only ("partner-manufactured"); never partner name | No | Assigned clients only | Never | Yes |
+| Partner cost (PKR) | Never | No | **Never** | Never | **Admin only** |
+| Pricing mode (Priced / Free trial) | Own sent quotes only | Authorized quote work, assigned clients only | Assigned clients only, with quote capability; can set | Never | Yes |
+| Staff/role administration | No | No | No | No | Yes |
+| System configuration/audit | No | No | No | No | Yes |
 
-Use the current Astro-compatible Supabase SSR pattern with cookie-based sessions and PKCE. Verify identity with the current recommended verified-claims or user lookup method (e.g. getClaims/getUser). Never trust getSession's embedded user object as proof of identity in server authorization.
+Customers can see the request they submitted and the quote versions sent to them, not quote drafts or internal discussions. Customer company members see only records allowed by their account membership and customer permissions.
 
-Use trusted server-managed role data or trusted app_metadata claims. Never authorize using user-editable user_metadata. Role changes must take effect safely: refresh/revoke affected sessions or perform authoritative server/database checks for sensitive actions.
+## 3. One source of truth and enforcement model
 
-## 3. Required access boundaries
+The application has one authoritative business database per environment and one canonical domain operation for each business write. Customer, Support/Manager, Admin and Production workspaces must not create parallel records or independently implement business rules.
 
-| Data/action | Customer | Manager | Production | Admin |
-|---|---|---|---|---|
-| Own account and orders | Own only | All operational accounts | No general access | All |
-| Quote amounts and quote actions | Own quotes | Create/manage | No access | All |
-| Production jobs | Customer-safe progress only | All operational jobs | Assigned jobs only | All |
-| Internal instructions/comments | No | Yes | Assigned job only | Yes |
-| Customer source artwork | Own project files | Operational access | Only files needed for assigned job | Yes |
-| Working files | No, unless approved for customer | Yes | Assigned job only | Yes |
-| Final deliverables | Own approved files | Yes | No general customer access | Yes |
-| Staff accounts and permissions | No | No | No | Yes |
-| System configuration | No | No | No | Yes |
+- Identity comes from Supabase Auth; account membership and trusted role/capability records determine access.
+- The shared server/domain layer validates each command and performs authorized state transitions.
+- PostgreSQL constraints, transactions and RLS are authoritative for persistence and data isolation.
+- Shared typed schemas define form input contracts; the server re-validates all input before persistence.
+- Status, ownership, prices, assignments and approval state cannot be authored by browser state or trusted from request payloads.
+- Dashboard counters and customer-facing progress are derived from canonical request, quote, order and job records.
+- Email, in-app notifications and activity summaries are downstream effects; notification failure must not create or mutate business records.
+- Immutable acceptance snapshots are retained only for traceability and must link to the exact accepted quote version; they are not independently editable commercial data.
 
-Managers may assign jobs only to active staff whose recorded skills match the job type. Production staff cannot assign, reassign, approve their own final work or access other employees' jobs unless explicitly authorized.
+Every protected operation must pass:
+1. Server-verified authentication from the cookie session.
+2. Server-side authorization for role, capability, account membership, ownership and job assignment.
+3. PostgreSQL RLS for all exposed business records.
+4. Supabase Storage policies for private object access.
 
-## 4. Database and RLS requirements
+Use the current Astro-compatible Supabase SSR/session pattern. Verify identity with the currently recommended verified-claims or user lookup method. Do not use client-only route guards or trust an unverified session object.
 
-- Enable RLS on every exposed application table. Default to deny; grant only required SQL privileges and policies.
-- Customer policies must verify membership in the order's customer account, not merely that a user is authenticated.
-- Production policies must verify an active assignment to the specific job. Access to related order data must be limited to the fields/files necessary to perform that job.
-- Manager/Admin policies must use trusted roles and narrowly scoped operations.
-- Use both USING and WITH CHECK for updates so users cannot move records to another account, change ownership, self-assign roles or forge an assignment.
-- Derive customer user IDs, account ownership, staff IDs and actor IDs from the verified server identity, never from trusted-looking request fields.
-- Separate internal and customer-visible messages/events. Do not expose internal notes through customer queries.
-- Keep commercial pricing/quotes out of production access. Use restricted views or server endpoints if a screen needs a subset of data. Verify views are security-invoker where supported, or otherwise prevent them bypassing RLS.
-- Avoid SECURITY DEFINER functions. If one is demonstrably necessary, isolate it in a non-exposed schema, set a safe search_path, validate auth.uid() inside it, revoke default PUBLIC execution, grant only required callers and test it specifically.
+Use trusted server-managed role assignments or trusted app metadata. Never authorize from user_metadata. Role revocation/deactivation must immediately prevent new operations and revoke/refresh sessions as appropriate.
 
-## 5. Authentication and session requirements
+## 4. Required permission rules
 
-- Email/password signup, email confirmation, sign-in, sign-out, password reset and callback handling.
-- Secure cookie-based SSR sessions; production cookies must be Secure, HttpOnly where appropriate and SameSite configured for the flow.
-- Protect every private page and server action on the server. Unauthenticated requests redirect to login; authenticated users without permission receive a safe 403/redirect.
-- Admin and Manager accounts must use MFA before production access is enabled. Require MFA for all internal staff where feasible.
-- Rate-limit authentication and public submission endpoints. Configure CAPTCHA/bot protection if abuse is observed or provider settings require it.
-- Do not log passwords, tokens, secrets, signed URLs or sensitive artwork contents.
-- Disable/deactivate accounts and revoke their sessions when staff access is removed.
+- Customer can create a quote request only for an account where they are an authorized member.
+- Customer cannot set an account ID, user ID, role, price, quote status, order status, assignee or approval status through request payloads.
+- Customer can view only their own account's quote requests and quote versions sent to them.
+- Customer can accept/decline only a currently sent, unexpired quote version belonging to their account. Acceptance must be a server transaction and idempotent.
+- Support can view only requests they are assigned or explicitly permitted to manage. They can record contact interactions and prepare/send quotes only with the quote-management capability.
+- Support cannot grant system roles, alter security settings or override Admin controls.
+- Manager can manage operational requests/orders, confirm accepted quotes, create jobs, assign qualified active staff and perform quality review, **only for customer accounts with an active Admin-made assignment to that Manager**.
+- Production staff can view/update only active assigned jobs and the fields/files required for those jobs. They cannot see quoted amounts, other customers' records, other employees' jobs or internal CRM reports.
+- Production staff cannot self-assign, reassign or approve their own final submissions.
+- Admin-only operations must be protected server-side and by database policy.
 
-## 6. File security
+### 4.1 Surface isolation and Manager client scoping
 
-Use private Supabase Storage only. Store object keys and metadata in stored_files; do not store public URLs.
+- **Realm separation.** Customer, Production, Manager and Admin are separate realms. Each route group requires the matching role and `identity_kind`, checked on the server for pages, APIs and file access. Cross-realm requests are denied, not redirected into data.
+- **Manager scope.** A Manager may access a customer account's records only while an active `manager_client_assignments` row links them to it. The check applies to the request and to every child record (items, quote versions, orders, jobs, files, messages, interactions, notes). Search, counts, exports, notifications and signed file links obey the same scope.
+- **Assignment is Admin-only.** Only Admin can create, change or end assignments. A Manager cannot assign clients to themselves or others, and cannot widen their own scope.
+- **Immediate effect.** Ending an assignment removes the Manager's access to that client at once, including open file links. Jobs and history remain; only access changes.
+- **Unassigned clients** are visible only to Admin.
+- **Digitizer isolation.** A Digitizer sees only jobs actively assigned to them, using a packet built from an allow-listed set of order-item fields. By default they see a customer code, not the customer's company or contact details. They never see prices, quote totals, terms, other customers or other Digitizers' jobs.
+- **No Digitizer-to-customer channel.** Digitizer questions go to the Manager as internal clarifications.
+- **Admin.** Reads all records through Admin views. No impersonation. Edits use the same domain operations and are audited.
+- **Scope checks without SECURITY DEFINER.** Implement the assignment check with RLS policies (for example an EXISTS on the caller's own active assignment rows) so it respects the rules in §5.
 
-- Validate size, extension and actual MIME/content; never trust the browser-provided filename or MIME type.
-- Use generated object names, safe account/order/job paths and immutable versioned uploads.
-- Enforce upload and download policies on storage.objects and the associated file metadata.
-- Issue short-lived signed URLs only after a server-side authorization check.
-- Customer can download only their own approved final deliverables and permitted proofs.
-- Production staff can access only source/working files for currently assigned jobs.
-- Manager/Admin can access files required for their work.
-- Prevent overwrite/delete of original artwork and prior versions. Deletion must be privileged and audited.
-- Define upload limits and allowed formats from actual service requirements; do not silently inherit the old email-attachment implementation as the permanent storage design.
+## 5. Database and RLS requirements
 
-## 7. Server and application safeguards
+- Enable RLS on every exposed application table. Default deny; add only required policies and SQL grants.
+- Customer policies must check customer_account_membership against the parent quote_request/order, not merely auth.uid() being non-null. Apply the same parent-ownership check to child design items, quote-version items, attachments, interactions exposed to customers and other nested records; internal interactions remain staff-only.
+- Support policies must check the quote-management capability and assigned/authorized request scope.
+- Admin policies must check trusted role grants. Manager policies must check trusted role grants **and** an active `manager_client_assignments` row for the parent customer account, on every table that holds customer-owned data.
+- Production policies must check an active job assignment and restrict related order data to necessary fields.
+- Use USING and WITH CHECK for updates to prevent ownership/account reassignment, role escalation and forged assignments.
+- Never let clients directly change authoritative status, price, assignment, owner or accepted quote references without a server-validated transition. All workspaces must invoke the same domain transition; do not implement role-specific shortcuts that bypass it.
+- Keep private contact logs, internal job comments and audit events separate from customer-visible messages.
+- Do not expose quote totals to production users through tables, views, search, exports or APIs.
+- Ensure views do not bypass RLS; use security-invoker views where supported or keep sensitive views private.
+- Avoid SECURITY DEFINER. If genuinely required, isolate it in a non-exposed schema, use safe search_path, validate auth.uid(), revoke default PUBLIC execution, grant narrowly and test it.
 
-- Validate all input at server boundaries with shared schemas; validate service-specific order specifications.
-- Enforce state transitions in domain services/database operations, not in UI code.
-- Use database transactions for quote acceptance, order confirmation, job creation and assignment changes.
-- Use idempotency protection for order submissions and production-job creation.
-- Protect cookie-authenticated state-changing requests against CSRF; use same-origin checks and appropriate CSRF protections.
-- Use restrictive CORS, secure headers, safe output rendering and parameterized database operations.
-- Keep secrets server-only. Never expose service_role/secret keys or privileged credentials in browser bundles, PUBLIC_* variables, source control or logs.
-- Separate customer-visible notifications from internal notifications.
-- Record important changes in append-only activity/audit events: role changes, quote issue/acceptance, status transitions, assignments, file submissions, reviews and delivery.
-- Return safe errors to users; retain useful redacted server-side diagnostics.
+## 6. Authentication and session requirements
 
-## 8. Required security verification
+- Email/password signup, email confirmation, login, logout and password reset.
+- Customer signup does not grant staff access.
+- Staff invitation and role assignment are Admin-controlled.
+- Use secure cookie-based SSR sessions and protect every private route/API on the server.
+- Require MFA for Admin and Manager; require it for internal staff where feasible.
+- Rate-limit login, signup and quote-request submission; add bot protection when needed.
+- Disable staff and revoke sessions when access is removed.
+- Never log passwords, tokens, secret keys, signed URLs or artwork contents.
 
-Do not declare security complete until automated tests prove:
+## 7. File security
 
-- Customer A cannot read, update, list or download Customer B's records/files, including by guessing UUIDs.
-- Customer members can access only their own account records and only permitted actions.
-- A customer cannot set their own role, account membership, quote acceptance, order status or staff assignment.
-- Production staff cannot access unassigned jobs, quote amounts, other workers' files or internal admin routes.
-- Removing an assignment or disabling a user removes access.
-- Manager cannot create assignments for inactive or unqualified staff.
-- Manager/Admin access is denied when their role is missing or revoked.
-- Direct API/REST/Storage access enforces the same boundaries as the UI.
-- Invalid transitions, duplicate submissions and duplicate job creation are rejected safely.
-- Private files cannot be downloaded without an authorized short-lived grant.
+Use private Storage buckets only; persist object keys and metadata, not public URLs.
 
-Run database RLS tests, API authorization tests, storage policy tests and browser end-to-end tests. Include both allowed and denied cases.
+- Check extension, actual content/MIME and file size on the server.
+- Generate safe object names; do not use user filenames as storage paths.
+- Store files with parent record, purpose, visibility, version, uploader and timestamp.
+- Never overwrite original artwork or older file versions.
+- Customers upload only to their quote request/account and download only their own permitted files and approved deliverables.
+- Production staff access only files for currently assigned jobs.
+- Support/Manager/Admin access is based on their actual work permissions.
+- Use short-lived signed URLs after server authorization; protect list, upload, update and delete separately.
+- Deletion and visibility changes require authorized actions and audit records.
 
-## 9. Operations
+## 8. Application safeguards
 
-- Use separate development/staging and production Supabase projects.
-- Keep credentials in local ignored env files and deployment secret settings; provide only placeholder names in env examples.
-- Use reviewed, forward-only migrations. Back up and verify restore procedures before production data changes.
-- Do not run production migrations, change production secrets, deploy or modify DNS without explicit authorization.
-- Re-check current Supabase docs and package changelogs before implementation because SSR and auth packages evolve.
+- Validate shared and category-specific request schemas server-side.
+- Revalidate quote amounts and all authoritative data on the server.
+- Use transactions for quote send/versioning, quote acceptance/order conversion, job creation and assignment.
+- Enforce idempotency for quote submissions, acceptance, order creation and job creation.
+- Protect cookie-authenticated mutations against CSRF; apply same-origin checks, appropriate CSRF controls and restrictive CORS.
+- Use parameterized queries, safe rendering and secure headers.
+- Keep Supabase service-role/secret keys server-only; never place them in browser bundles or PUBLIC_* variables.
+- Persist requests before sending emails; notification failure must not erase a request or quote.
+- Separate customer notifications from internal alerts.
+- Record actor, action, record, timestamp and relevant change metadata for quote prices, quote versions, acceptance, conversion, assignment, submission, review, role changes and delivery.
+
+## 9. Mandatory security tests
+
+Prove with automated tests that:
+- Customer A cannot read/change Customer B's quote requests, quotes, orders or files, including guessed IDs.
+- Customer cannot set price, accept a different customer's quote, forge order ownership or self-grant a role.
+- Customer can only accept/decline a valid sent quote version that belongs to them.
+- Support without quote permission cannot view/set/send prices; support cannot administer roles.
+- Production staff cannot access unassigned jobs, quote amounts, other workers' files or staff/admin routes.
+- Assignment removal or staff deactivation removes access.
+- Manager cannot assign jobs to inactive or unqualified staff.
+- Production staff cannot approve their own submissions.
+- Direct API, database and Storage access enforce the same permissions as the UI.
+- Invalid transitions, duplicate requests, concurrent quote acceptance and duplicate job creation are safely rejected.
+- Private objects cannot be downloaded without a valid authorized short-lived grant.
+
+Additional surface-isolation and Manager-scope tests:
+- Customer cannot open `/production/`, `/manager/` or `/admin/`; Digitizer cannot open `/portal/`, `/manager/` or `/admin/`; Manager cannot open `/portal/`, `/production/` or `/admin/`; each by page, API and direct database access.
+- A staff identity cannot be added as a customer-company member, and a customer identity cannot be given a staff role.
+- Manager A cannot read, search, count, export or download any record, file or message of a client not assigned to A, including by guessed IDs and through child records.
+- Manager cannot create, change or end an assignment, or widen their own scope.
+- Ending an assignment removes access immediately, including previously issued file links; open jobs and history remain intact.
+- A new customer's request appears for Admin only until assigned.
+- Admin can read every client, order and job in all three categories, and every Admin change appears in the audit trail.
+- Digitizer cannot see prices, customer contact details or other customers through tables, views, search, exports or file metadata.
+- Digitizer and customer cannot read partner identity, partner orders or handoff packs by any path; handoff packs contain no customer identity or price.
+- Partner cost lives in an Admin-only table. Manager, Support, Digitizer and customer cannot read it by UI, API, view, search, export or direct database access.
+- Only a Manager (with quote capability) or Admin can set a quote line's pricing mode. Customer, Digitizer and Support without quote capability cannot, including through request payloads.
+- A Patches or Vector line cannot be saved as Free trial (Free trial is Digitizing only, subject to Q14), enforced by the server and by a database constraint. A trial line must total $0.00 and a priced line must total more than $0.00.
+- Digitizers cannot see pricing mode on any job, packet or file metadata.
+- A quote cannot be sent in a currency other than USD.
+
+Run RLS, API authorization, Storage policy and role-based end-to-end tests for both allowed and denied access.
+
+## 10. Environments and operations
+
+- Separate local/development, staging and production Supabase projects.
+- Keep credentials in ignored local env files and deployment secret settings. Use placeholders only in env examples.
+- Use reviewed forward-only migrations; back up and test restore before production data changes.
+- No production migration, secret rotation, deployment or DNS change without explicit authorization.
+- Re-check current official Supabase/Astro guidance and package versions before implementation.

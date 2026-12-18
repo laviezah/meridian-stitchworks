@@ -1,141 +1,345 @@
-# Meridian Stitchworks — Application Architecture
+# Meridian Stitchworks — Integrated Platform Architecture
 
-**Status:** Planning baseline  
-**Scope:** Extend the established Meridian Stitchworks application into one integrated customer, operations and production platform.  
-**Authority:** This document supersedes the older PRD statements that exclude a customer-authenticated portal. Public website and SEO requirements remain in force.
+**Purpose:** Extend the existing Meridian Stitchworks website into one secure, database-backed customer, quote, order and production platform.
+**Scope:** Customer, Support/Manager, Admin, Digitizer, Vector Artist and Patch Production surfaces.
+**Priority:** Make the complete quote-to-order-to-delivery journey reliable. The other workspaces are part of the same system, not separate products.
+**Read with:** [platform-spec.md](platform-spec.md) (all surfaces, requirements, access model) and [production-workflow.md](production-workflow.md) (Digitizer workflow). Where this document says a Manager sees "all" operational records, platform-spec.md §5 applies: a Manager sees only the clients Admin has assigned to them.
 
-## 1. Core decisions
+## 1. Non-negotiable decisions
 
-- Keep the existing Astro 5 + Node standalone application, React 19 and Tailwind design system.
-- Add the CRM inside this application. Do not create a separate frontend, backend or database per workspace.
-- Use one Supabase project for PostgreSQL, Auth and private file Storage.
-- Keep public marketing pages prerendered where practical. Render authenticated workspaces and private data per request. Confirm the supported Astro 5 hybrid/server configuration before changing the current build mode.
-- Use shared business services and domain records behind four workspaces: Customer, Admin, Manager and Production.
-- Keep the existing public website working; no unrelated redesign or refactor.
+- Keep the existing Astro 5 + Node standalone app, React 19, Tailwind and public website.
+- Plug the CRM into this application. Do not create a separate CRM app, duplicate backend or database per role.
+- Use one Supabase project for PostgreSQL, Auth and private Storage; verify current Astro/Supabase SSR docs and package compatibility before implementation.
+- Every new customer project starts as a **Quote Request**. It is not an Order yet. The primary CTA is “Request a Quote”; any legacy “Place an Order” CTA must enter this same quote-first flow and must never create an Order directly.
+- A customer chooses exactly one category per request in the first release: **Digitizing, Vector Artwork or Patches**. The form switches to that category's fields. Multiple categories require separate requests for MVP.
+- The customer supplies project information and artwork; they do not set or receive a final price at submission.
+- Support/Manager reviews the request, contacts the customer when needed, records the interaction and manually sets the official quoted price.
+- An official Order is created only after the customer accepts a specific sent quote version.
+- Production jobs are created from confirmed order items and assigned to qualified staff.
+- **Patches are manufactured by an outside partner, not in-house.** In-house staff prepare artwork, digitizing and proofs; the Manager runs the partner order, receiving/quality check and shipping (platform-spec.md §7.5). Customers see patch items labelled as partner-manufactured.
+- **Turnaround is quoted per request**, set on each quote line by the Manager after seeing the design; the accepted turnaround drives job due-time defaults. The business time zone is US Central (America/Chicago); timestamps are stored in UTC.
+- **Currency and money.** All customer quotes and orders are in USD. Outsourced patch cost is recorded in PKR in an Admin-only table, as a record only; partners are not paid through the platform. Managers never see partner cost.
+- **Pricing mode.** Each quote line is either **Priced** or **Free trial**, chosen in the same dropdown as the price. Only a Manager or Admin can set it. Free trial applies to Digitizing lines only, never Patches. Customers cannot request or set it. The Manager sets the USD price, then the client user is notified to give final approval on that quote version.
+- One shared source of truth for customers, requests, quotes, orders, jobs, files, status and activity.
+- No online payment processing is required for the first release.
 
-## 2. Workspaces and routes
+## 1.1 One source of truth — mandatory
 
-| Workspace | Route area | Main responsibility |
+There is one authoritative source for each kind of business information. No workspace, form, API or integration may maintain a competing version.
+
+| Information | Authoritative source | Rules |
 |---|---|---|
-| Public website | Existing routes | Marketing, services, pricing, portfolio and public quote entry |
-| Customer | /portal/ | Own account, orders, quotes, messages, proofs and deliverables |
-| Admin | /admin/ | Staff, roles, configuration, oversight and reports |
-| Manager | /manager/ | Customer requests, quotes, order operations, job planning, assignments and review |
-| Production | /production/ | Assigned jobs, instructions, work files, progress and submissions |
+| Customer and staff identity | Supabase Auth user + trusted profile/membership records | Never trust browser-supplied user, account or role IDs. |
+| Customer/account ownership | Customer account and membership records | All quote requests and orders belong to an authorized account. |
+| Service categories, option values and form schema | One shared, versioned code-level service/form contract (one canonical module) | Frontend rendering and server validation import the same contract. Database constraints enforce its invariants; service-catalog.md and PRD are explanatory references, not independently maintained runtime schemas. No duplicate option arrays or form definitions. |
+| Quote request and specifications | `quote_requests` and `quote_request_items` | A submitted request is the canonical customer statement of requested work. Keep submitted answers and files traceable; corrections are recorded, not silently substituted. |
+| Official price and commercial terms | The latest explicitly sent/accepted immutable `quote_version` | Drafts are not official offers. Never maintain a second editable price on the request or in a dashboard. |
+| Confirmed order | One `orders` record referencing the accepted quote version | The accepted quote version remains the commercial authority. The order records fulfilment state and an immutable acceptance snapshot/reference; do not create independently editable duplicate prices. |
+| Production work | `production_jobs`, linked to order items | Jobs are the authoritative work units; never treat a dashboard card or employee queue as a separate job record. |
+| Assignment | `job_assignments` history with one clearly identified current active assignment per job | Assignment changes are transactional and preserve history. |
+| File metadata/version/visibility | `stored_files` records; private Storage object holds the bytes | The database record controls ownership, parent, purpose, version and visibility. Do not create public duplicate copies. |
+| Workflow state | Persisted request, quote, order and job status fields changed only through validated domain transitions | UI badges, customer progress and dashboard counts are derived views, not separate status stores. |
+| Activity and notifications | Append-only activity events and notification delivery records | Email/in-app messages report an event; they do not become the business record. Failed notification delivery must not roll back a saved business action. |
 
-Auth routes: /auth/signup/, /auth/login/, /auth/callback/, /auth/forgot-password/ and /auth/reset-password/.
+Implementation rules:
 
-All application routes must be excluded from the public sitemap and use noindex. Protect them on the server; hiding links is not access control.
+- Use one Supabase PostgreSQL database per environment (local/development, staging and production are isolated environments, not competing sources within an environment). All four workspaces in an environment use that same database.
+- Use one shared domain/service layer for each write operation: quote submission, clarification, quote drafting/sending/versioning, quote acceptance/order conversion, job creation, assignment, submission, review and delivery. Every UI calls these same operations.
+- Define shared typed contracts and validation schemas once and reuse them in browser forms and server operations. Server validation is authoritative; database constraints and RLS remain the final data/security enforcement.
+- Define category values, status values, transition rules, permission capabilities and customer-facing labels centrally. Do not independently re-create enums or transition logic in components, API handlers and dashboards.
+- Use database constraints, foreign keys, unique indexes and transactions to prevent duplicate requests/orders/jobs and invalid relationships. Idempotency keys protect retryable create/accept actions.
+- Calculate dashboard counters, queue totals and progress from canonical records. Do not persist separate editable copies of counts or statuses. Add caching only with an explicit invalidation strategy and no change to the authoritative source.
+- Existing quote forms, estimator, portal and staff workspaces must call the same quote/order services. Retire parallel email-only, in-memory or local-storage submission paths once the unified path is verified.
+- Any deliberate immutable snapshot (for example, the accepted quote snapshot on an order) is historical evidence linked to its source, not a second editable source. Its provenance and source version must remain explicit.
 
-Production should have dedicated views for digitizing, vector artwork and patch production. These views share a production shell and job engine. Skills are capabilities attached to staff, not separate databases or necessarily separate system roles.
-
-## 3. Application layers
-
-| Layer | Responsibility |
-|---|---|
-| Astro routes/layouts | Public pages, server-rendered private pages and request boundaries |
-| React components | Interactive dashboards, tables, forms, job boards and upload interfaces |
-| Server actions/API | Authentication-aware commands, validation and authorization |
-| Domain services | Orders, quotes, production jobs, assignments, files and notifications |
-| Supabase | Identity, PostgreSQL, Row Level Security and private Storage |
-
-UI components must not implement authoritative business rules. A browser may display an estimate, but the server validates and stores the official quote. A user ID, account ID, price, role, assignment or status supplied by the browser is never trusted without server-side verification.
-
-## 4. Existing code integration
+## 2. Existing application integration
 
 | Existing code | Direction |
 |---|---|
-| BaseLayout, Header, Footer, MobileNav | Preserve for the public website |
-| QuoteForm.astro | Reuse service fields and presentation; connect submission to persistent order/quote services |
-| src/pages/api/quote.ts | Replace temporary/email-only intake with authenticated, validated and persistent processing; retain public lead capture only if explicitly required |
-| src/meridian-2/utils/pricing.ts | Preserve calculations; establish one shared server-validated pricing/quote path |
-| EstimatorAndOrderSection.tsx | Reuse estimator UI; submit through the same backend as the quote form |
-| Existing service/catalogue data | Reuse as the source for service options; do not duplicate catalogues in dashboard components |
+| Astro 5 + Node adapter | Retain as the application/server |
+| React 19 + Tailwind | Reuse for interactive private workspaces |
+| BaseLayout, Header, Footer, MobileNav | Preserve for public marketing pages |
+| QuoteForm.astro | Reuse useful layout/validation, replace competing submission behaviour with the single quote-request flow |
+| src/pages/api/quote.ts | Replace email-only/temporary intake with durable authenticated request creation and notifications |
+| src/meridian-2/components/EstimatorAndOrderSection.tsx | Retain relevant specification/estimator UI; no estimated price is presented as the official quote |
+| src/meridian-2/utils/pricing.ts | Reuse calculations only as internal assistance if approved; final quote remains staff-set and server-persisted |
+| service-catalog.md | Existing descriptive business reference for services and draft options; it is not a second runtime form schema or price authority. Phase 0 reconciles approved offerings into the single shared versioned service/form contract. |
+| Existing pages and SEO | Preserve public URLs, content, canonical links and indexing |
 
-Before changing files, inspect their current contents and preserve all unrelated working-tree changes. Existing quote routes and estimator flows must not remain as competing submission systems.
+Do not start by rebuilding the public website. Inspect current code and preserve all pre-existing working-tree changes.
 
-## 5. Core data model
+## 3. Workspaces and screens
 
-Use UUID primary keys, foreign keys, timestamps and database constraints. Use migrations as the only repeatable schema history. Final names and columns are to be confirmed against the real workflows during Phase 0.
+### Public website
+Existing service, pricing, portfolio and resource pages. Every relevant CTA goes to the single quote-request journey, preserving the chosen category/service through signup/login.
 
-| Entity | Purpose and key relationship |
+### Customer Portal — /portal/
+- Overview: quote requests needing attention, quotes awaiting acceptance, active orders, completed work.
+- New Quote Request: choose Digitizing, Vector Artwork or Patches; show only the chosen category form.
+- Quote Requests: submitted, under review, awaiting information and quote preparation.
+- Quotes: see official price, scope, turnaround, conditions, expiry and accept/decline/request clarification.
+- Orders: confirmed, active and completed orders with customer-safe progress.
+- Order Details: specifications, approved proofs, customer-visible messages and final deliverables.
+- Files: source artwork and files the customer is permitted to view/download.
+- Company Profile and Account Members: contact details and authorized users belonging to the same customer company.
+- Notifications and Account Settings.
+
+Customers see only their own account's records. Internal call notes, staff notes, quote drafts, staff assignments and working files remain private.
+
+### Support / Manager Workspace — /manager/
+**Scope rule:** every screen, list, search, count and download in this workspace is limited to the customer accounts Admin has manually assigned to the signed-in Manager (platform-spec.md §5.3). Unassigned clients are visible only to Admin. Support/quote staff is a capability on a Manager account and is scoped the same way.
+- Operations Overview: new quote requests, requests needing contact, quotes awaiting customer action, accepted quotes, confirmed orders, jobs awaiting assignment, jobs in progress, review queue and overdue work.
+- Quote Inbox: filter by category, status, date, customer and assigned support person.
+- Quote Request Review: inspect submission, artwork and service details; ask for missing information.
+- Customer Contact Log: record call/email date, contact outcome, summary, next action and follow-up date. This is a CRM log, not a phone-system integration.
+- Quote Editor: add one or more line items, manually set USD amounts or choose the Free trial pricing mode (Digitizing lines only), optional discount/fees/shipping/tax where applicable, turnaround, terms and expiry. Save draft, send, version and resend. Sending notifies the client user for final approval.
+- Customer/Account Records: contacts, requests, quotes, orders and communication history.
+- Order Desk: confirmed orders, specifications and customer-visible status.
+- Production Planner: create/split jobs, define dependencies, priority and due dates.
+- Assignment Board: assign/reassign to active staff with matching skills and visible workload.
+- Quality Review: inspect submissions, approve or request revision.
+- Customer Communication: send customer-visible clarification and update messages; keep internal notes separate.
+
+Support pricing permission belongs to an explicitly authorized support/quote-management capability. It can be assigned to approved staff; it does not require a separate backend or separate application.
+
+### Admin Workspace — /admin/
+- Business Overview and reports.
+- Customer accounts and membership oversight.
+- Staff invitations, deactivation and account access.
+- Role/permission administration.
+- Staff skills and production capabilities.
+- Service categories and form-option configuration.
+- Approved pricing rules/defaults (optional; staff-set quote remains authoritative).
+- All quote requests, quotes, orders and production overview, across every client and all three categories (Digitizing, Vector Artwork, Patches).
+- Client assignments: assign, change and end Manager-to-client assignments (primary and cover); Unassigned clients queue for new customers awaiting a Manager.
+- Audit history and security events.
+- System configuration.
+
+Admin is the only role that grants/revokes system roles and controls platform configuration. Manager operates the business but cannot grant Admin or change security policy.
+
+Admin is also the only role that sees every client, every order and every production job across all three categories, and the only role that assigns clients to Managers. Admin reads through Admin views and does not impersonate customers or Digitizers.
+
+### Production Workspaces — /production/
+"Digitizer" is the everyday name for any production employee, covering the `digitizing`, `vector_art` and `patch_prep` skills. See [production-workflow.md](production-workflow.md) for the queue, job packet, submission and review design. Customers and Digitizers never share a surface: a Digitizer cannot open the Customer portal, and a customer cannot open Production.
+A shared production application shell with separate work queues and relevant tools:
+- Digitizer: assigned digitizing jobs, garment/placement/fabric/size/machine-format/thread details, artwork, instructions, output files and sew-out submissions.
+- Vector Artist: assigned redraw/conversion/separation jobs, intended output/use, colors/Pantone, dimensions, artwork, instructions and editable vector submissions.
+- Patch Preparation: assigned patch prep jobs (artwork clean-up, patch digitizing where needed, proof/mockup and production-ready spec content), construction, dimensions, shape, quantity, border/backing/colors and submissions. Manufacturing is outsourced; partner orders, receiving and shipping are handled in the Manager workspace and are not visible here.
+
+Shared production screens: My Jobs, Job Details, Instructions, permitted Files, Progress, Submit Work, Revisions and Notifications. A staff member may have multiple skills, but only authorized assigned jobs are visible. Production staff do not see quote amounts or customer financial terms.
+
+## 4. Category-specific Quote Request forms
+
+Keep the form short, progressive and conditional. Ask only for information relevant to the selected category. Every field should be required only when needed to estimate/produce that service. Offer “Not sure / please advise” for technical details the customer may not know. Store the answers in a validated service-specific schema. Require signup/sign-in before final submission so the request and files belong to a verified customer account; preserve the selected category and entered answers through authentication. The customer may start browsing the form before signing in, but no quote request is persisted under an anonymous or client-supplied identity.
+
+The three top-level categories are fixed for MVP: Digitizing, Vector Artwork and Patches. Existing printing, screen-printing, DTF/DTG and apparel-art options belong under the relevant Vector Artwork task/intended-use choices; they are not a fourth top-level quote category. A quote request covers one category. The customer can submit another request for another category.
+
+### Shared fields (all categories)
+- Contact name, company/shop name, work email and phone (prefill from account; allow correction where permitted).
+- Project name or customer PO/reference (optional).
+- One or more design/service items within the selected category. Each distinct design is a separate item with its own specifications; customers can add another item without repeating the shared project/contact details.
+- Artwork/reference files (multiple files; allow a photo/sketch where useful; files can be linked to the whole request or a specific design item).
+- Target deadline and time zone; rush request is a preference, not a promise.
+- Project notes and preferred contact method/time.
+- Customer account and submitting user are derived from the authenticated session, never typed as trusted IDs.
+
+### A. Digitizing
+Create one design item per distinct logo/artwork. If the same design needs more than one size or machine output, capture those variants under that item rather than asking the customer to submit duplicate requests.
+
+Required or conditionally required per design item:
+- Digitizing request type: left chest/logo, cap/hat, mid-size, jacket back, 3D puff, small lettering, appliqué, chain stitch or custom.
+- Final design width and height plus unit (inches/mm); allow one dimension where the customer does not know the other and ask whether proportions must be preserved.
+- Placement: left chest, cap front/side/back, sleeve, jacket back, bag, etc.
+- Garment/substrate: polo/pique, twill cap, fleece, towel, performance knit, canvas, other/not sure.
+- Required machine file format(s): DST, PES, EXP, JEF, VP3, XXX, EMB/source or other.
+- Deadline/rush preference.
+
+Conditional/optional:
+- If cap: structured/unstructured, flat/curved bill, target panel/area.
+- If 3D puff: areas/letters that should be raised.
+- If appliqué: appliqué fabric and colours.
+- Thread brand/colour numbers or Pantone references; offer “recommend for me”.
+- Machine brand/model and needle/colour constraints if known.
+- Smallest lettering/text requirements and exact text.
+- Additional notes and reference photos.
+
+### B. Vector Artwork
+Allow one or more design items in the same request. Repeat the design-specific fields and artwork association for each item.
+
+Required or conditionally required per design item:
+- Task: raster-to-vector redraw, artwork cleanup, existing vector conversion, logo recreation, screen-print color separations/spot-colour preparation, DTF/DTG print-ready preparation or other.
+- Intended use: screen printing, DTF, DTG, embroidery, patches, vinyl/cutting or general scalable artwork.
+- Desired final output format(s): AI, EPS, PDF, SVG and/or PNG preview.
+- Final artwork size or intended application.
+- Upload best available source artwork.
+
+Conditional/optional:
+- Number of print colours/screens.
+- Pantone/PMS colour references and garment/material colour (especially for separations/underbase).
+- Fonts supplied, font files or exact text to reproduce.
+- Printer/RIP software where relevant to DTF/DTG.
+- Required editable layers, spot colours or other output instructions.
+- Notes and deadline.
+
+Do not ask customers to determine technical complexity or promise a price from an automated complexity selector. Staff reviews the supplied artwork and decides the price.
+
+### C. Patches
+Create one design item per distinct patch design. Record quantity against each design item so a quote can contain different designs, specifications and quantities without losing the breakdown.
+
+Required or conditionally required per design item:
+- Patch construction: embroidered, woven, PVC/rubber, leather (embossed/debossed), chenille, sublimated or printed.
+- Final width and height plus unit; shape (standard/custom) and shape reference.
+- Quantity per design; number of different designs and quantity breakdown for each.
+- Backing: sew-on, heat-seal/iron-on, hook-and-loop/Velcro, adhesive or advice required.
+- Border/edge: merrow, hot-cut, laser-cut or not sure (show only compatible options).
+- Artwork/reference files and target use/product.
+
+Conditional/optional:
+- Thread/ink/PVC/leather colours and Pantone references.
+- Patch material, finish, thickness/texture or special construction notes.
+- Digital proof/mockup and/or physical sample request.
+- Ship-to country, state/region, postal code and shipping address when needed for a meaningful physical-product quote.
+- Required in-hand delivery date.
+- Notes and deadline.
+
+Minimum quantities, manufacturing feasibility, production lead time, shipping and any partner/factory constraints must be confirmed by staff; do not hard-code unverified promises or imply every construction option is always available.
+
+### Form behaviour
+- Category selector: Digitizing / Vector Artwork / Patches.
+- Switching categories changes only category-specific questions; keep shared contact details and any compatible uploads. Warn before discarding incompatible/unsaved answers.
+- Validate inline and server-side. Save draft only if the user is signed in and chooses to save.
+- Display a clear request reference and “Quote request received — price will follow after review” confirmation.
+- Do not calculate, display or imply a final quote at submission.
+- Preserve the selected category if signup/login is required before submission.
+- One quote request covers one category in MVP. Customer may submit another request for another category.
+
+## 5. Quote-to-order business workflow
+
+1. Customer submits a category-specific Quote Request with details and artwork.
+2. System saves the request and files; status is Submitted. It appears in the Support/Manager Quote Inbox.
+3. Support reviews the request, checks the artwork/specifications and records any call/email interaction.
+4. Support may ask the customer for missing information; request becomes Awaiting Customer Information. Customer replies/upload additional files in the portal.
+5. Authorized support/manager prepares the official quote manually: line descriptions, quantities, unit/flat prices, adjustments, currency, turnaround, terms and expiry.
+6. Support sends a specific quote version. The sent version is immutable; amendments create a new version.
+7. Customer views and accepts, declines or requests clarification on that exact version.
+8. On acceptance, one transaction creates a confirmed Order and snapshots the accepted quote's scope/amounts into its order items. Unique constraints/idempotency prevent duplicate orders.
+9. Manager creates one or multiple production jobs for each order item, adding dependencies where needed.
+10. Manager assigns jobs to qualified production staff. Employees complete work and submit versioned files.
+11. Manager reviews; approve or return for revision with instructions.
+12. Only approved customer deliverables are published to the portal. Order progress and completion are updated; all actions are recorded.
+
+## 6. Core data model
+
+Use UUID keys, foreign keys, constraints, timestamps, indexes for queue/search fields and migrations as the schema source of truth. Confirm exact columns in Phase 0.
+
+| Entity | Purpose |
 |---|---|
-| profiles | One profile per Auth user |
-| roles / user_role_assignments | Trusted system roles; one user may hold more than one authorized role |
-| customer_accounts | A customer business/company |
-| customer_account_memberships | Links users to customer accounts and their account-level permissions |
-| staff_profiles / staff_skills | Employee record and skills such as digitizing, vector art and patch production |
-| orders | One customer project/request; belongs to a customer account |
-| order_items | One or more requested services/specifications per order |
-| quotes / quote_items | Versioned commercial offer and its line items, linked to an order |
-| production_jobs | Internal tasks created from order items; one item may require multiple jobs |
-| job_assignments | Assignment history; records who assigned/reassigned a job and to whom |
-| job_dependencies | Optional job sequencing, e.g. vector cleanup before patch production |
-| stored_files | Private Storage object metadata, purpose, owner, parent record and version |
-| order_messages | Customer-visible communication |
-| job_comments | Internal production discussion |
-| activity_events | Append-only business events and audit timeline |
-| notifications | In-app notification state and recipient |
+| profiles | Auth-linked user profile |
+| system_roles / user_role_assignments | Trusted Admin, Manager, Support and Production role grants |
+| customer_accounts / customer_account_memberships | Customer company and its authorized users |
+| staff_profiles / staff_skills | Staff details, active state and capabilities |
+| quote_requests | Parent intake record; one selected category, customer, contact preference, deadline and project-level notes |
+| quote_request_items | One or more design/service items; each stores validated category-specific specifications and its own design files |
+| quote_request_interactions | Internal call/email/follow-up records; separate from customer-visible messages |
+| quotes / quote_versions / quote_version_items | One logical offer per request; each immutable version owns a snapshot of its line items, prices, currency, scope, turnaround, terms and expiry |
+| orders / order_items | Created only after quote acceptance; accepted commercial scope snapshot |
+| production_jobs | Internal tasks linked to order items |
+| job_assignments | Current and historical accountable assignee, assigner and dates |
+| job_dependencies | Required upstream job(s) before downstream work |
+| stored_files | Private Storage object metadata, purpose, parent, visibility and version |
+| customer_messages | Customer-visible communication |
+| job_comments | Internal production comments |
+| activity_events | Append-only business/audit events |
+| notifications | In-app/email notification delivery state |
+| profiles.identity_kind | `customer` or `staff`; set at creation, never user-editable; keeps customer and staff realms separate |
+| manager_client_assignments | Admin-made Manager ↔ customer-account assignment (primary/cover, status, who/when/why); drives all Manager visibility |
+| staff_availability | Working hours, leave and capacity for assignment |
+| job_deliverable_requirements, job_checklists, job_checklist_results | Required output slots and self-QA per job type |
+| job_clarifications, job_revision_requests | Digitizer questions to Manager; structured revision feedback with reason codes |
+| job_time_entries | Time per job for planning and standard times |
+| proofs, proof_decisions | Customer-visible proof versions and the customer's decision |
+| design_lineage | Links related items across orders for one customer account to support reuse |
+| partners, partner_orders, partner_handoffs | Outsourced patch manufacturing: partner directory, one partner order per patch order item, immutable handoff pack record; Manager-visible by client assignment, never visible to customers or Digitizers |
+| receiving_checks, shipments | Receiving QC and dispatch/tracking for outsourced patches; customer sees a safe subset of shipments only |
+| partner_order_costs | Partner cost in PKR per partner order; Admin-only; no payments |
+| quote_version_items.pricing_mode | `priced` or `free_trial`; Free trial only on Digitizing lines, $0.00 total; copied onto order items |
 
-Relationship rules:
-- One customer account has many members and orders.
-- One order has many order items and quote versions.
-- One order item can produce multiple production jobs.
-- A production job can have multiple historical assignments; MVP should have one active accountable assignee unless a real workflow requires a team assignment.
-- Jobs may depend on other jobs. Block downstream work until required dependencies are approved.
-- Files belong to an order or job and have immutable versions. Never overwrite the only copy of source artwork or a previous submission.
-- Customer account membership is distinct from system role assignment.
+Cardinalities:
+- Customer account → many members and quote requests.
+- Quote request → one or more design items, multiple interactions and files, and zero or one logical quote in MVP.
+- Quote request item → one or more related quote-version items when the offer is split into commercial lines.
+- Quote → multiple immutable quote versions; each version → its own line items. Never edit a sent version or reuse mutable line items across versions.
+- At most one quote version can be accepted for a quote; the accepted quote → at most one official order.
+- Order → one or more order items.
+- Order item → one or more production jobs.
+- Job → assignment history, dependencies, comments, file versions and reviews.
 
-Do not create separate order tables for digitizing, vector art and patches. Use a controlled service type plus validated service-specific specifications. Preserve existing Printing & Apparel quote entry as a service option only to the extent the real operational workflow is supported; do not silently promise unsupported production routing.
+The initial intake is a quote_request, not an order. Do not create an order before quote acceptance. A quote acceptance creates exactly one order; production jobs are only created from confirmed order items.
 
-## 6. Source-of-truth workflow
+## 7. Status ownership
 
-**Order:** A customer project/request and its customer-visible lifecycle.  
-**Quote:** A versioned commercial offer attached to an order.  
-**Production job:** An internal unit of work created from an order item.  
-**Assignment:** The current and historical ownership of a production job.
+- Quote request: submitted → under_review → awaiting_customer_information → ready_to_quote → quote_sent → converted_to_order. Also allow closed/declined/expired where appropriate.
+- Quote version: draft → sent → accepted / declined / expired / superseded. Sent versions cannot be edited.
+- Order: confirmed → in_production → quality_check → ready_for_delivery → completed. Allow on_hold/cancelled with authorized reasons.
+- Production job: queued → assigned → in_progress → submitted_for_review → approved. Allow blocked, revision_requested and cancelled.
+- Customer-visible order progress is derived from order/job events. Do not expose internal job comments, staff-only statuses or assignment details unless deliberately published.
 
-Recommended independent state machines:
+## 8. Shared application layers
 
-- Order: submitted → under_review → awaiting_customer_approval → confirmed → in_production → quality_check → ready_for_delivery → completed. Allow documented on_hold and cancelled transitions.
-- Quote: draft → sent → accepted / declined / expired / superseded. A sent version is immutable; changes create a new version.
-- Production job: queued → assigned → in_progress → submitted_for_review → approved. Allow revision_requested, blocked and cancelled.
+| Layer | Responsibility |
+|---|---|
+| Astro routes/layouts | Public site and server-rendered private routes |
+| React workspace components | Interactive role-specific screens |
+| Server API/domain actions | Authentication, validation, authorization and transactions |
+| Domain services | Quote intake, manual quote preparation, acceptance/conversion, jobs, assignments and files |
+| Supabase | Auth, PostgreSQL/RLS and private Storage |
 
-A customer quote acceptance does not itself duplicate the order or create jobs twice. It confirms the existing order. The Manager starts production by creating jobs from accepted order items. That command must be transactional and idempotent.
+UI only collects and displays. Server/domain services own business rules. Database constraints and RLS are the final enforcement boundary. No sensitive business rule may exist only in a React component.
 
-Customer-visible order status is derived from the order and its jobs; it is not copied into every job. Internal job states and comments must not leak into customer views.
+## 9. Integration and reliability rules
 
-## 7. Key integration flows
+- Existing public CTAs, quote form and estimator route into one quote-request service.
+- Do not leave the old email-only API or in-memory estimator as parallel sources of quote/order data.
+- Persist the request before sending notification email; email failure must not lose the request.
+- Use transactional/idempotent quote acceptance and order creation.
+- Use transactional/idempotent production job creation.
+- Use immutable file versions; source artwork must never be overwritten by a later submission.
+- Keep internal notes, customer messages and audit events separate.
+- MVP excludes payment gateway, live phone integration and automated price promises.
 
-1. Website CTA carries the selected service into signup/login and preserves it through authentication.
-2. Customer submits an order and source artwork. The server creates the order, items, files and activity event in one controlled flow.
-3. Manager reviews the request and creates/sends a quote version.
-4. Customer accepts or declines the exact quote version.
-5. Manager confirms and plans production; jobs are created from order items with dependencies.
-6. Manager assigns each job to a qualified staff member.
-7. Employee updates only assigned jobs and uploads versioned work.
-8. Manager reviews, requests revisions or approves the job.
-9. Approved final deliverables become visible to the customer.
-10. Notifications and activity events follow the committed database change.
-
-## 8. Delivery boundaries
-
-- MVP does not require online payment processing.
-- Quotes and commercial amounts are visible to the customer and authorized office staff only; production staff do not need quote values.
-- No separate database or duplicated customer/order records for each workspace.
-- No production job can be created from an unaccepted quote unless an authorized, audited exception is explicitly designed.
-- No public file URLs for customer artwork, work-in-progress or deliverables.
-
-## 9. Reference documentation
+## 10. Related documents
 
 - Security and access rules: [security.md](security.md)
-- Ordered implementation and acceptance gates: [implementation-plan.md](implementation-plan.md)
-- Existing project guidance: [../AGENTS.md](../AGENTS.md)
-- Existing public-site specification: [../prd.md](../prd.md)
+- Phases and acceptance gates: [implementation-plan.md](implementation-plan.md)
+- Full platform specification, all four surfaces: [platform-spec.md](platform-spec.md)
+- Digitizer and production workflow: [production-workflow.md](production-workflow.md)
+- Existing business service and intake reference: [../service-catalog.md](../service-catalog.md)
+- Existing project rules: [../AGENTS.md](../AGENTS.md)
+- Existing public site PRD (older scope; new quote-led CRM requirements above supersede its portal non-goal): [../prd.md](../prd.md)
 
-Supabase implementation references (re-check current docs and package changelogs before coding):
-- Astro SSR/Auth: https://supabase.com/docs/guides/auth/quickstarts/astrojs
-- Password and email confirmation: https://supabase.com/docs/guides/auth/passwords
-- Row Level Security: https://supabase.com/docs/guides/database/postgres/row-level-security
-- Storage access control: https://supabase.com/docs/guides/storage/security/access-control
-- Custom claims/RBAC: https://supabase.com/docs/guides/api/custom-claims-and-role-based-access-control-rbac
+Re-check official Supabase/Astro documentation and package versions before implementation:
+- https://supabase.com/docs/guides/auth/quickstarts/astrojs
+- https://supabase.com/docs/guides/auth/passwords
+- https://supabase.com/docs/guides/database/postgres/row-level-security
+- https://supabase.com/docs/guides/storage/security/access-control
+
+
+## 11. Usability and accessibility standard
+
+Design every public and private screen for busy trade customers and staff who may have little experience with complex software. Prefer clarity and confidence over density or clever interactions.
+
+- Use plain, familiar words. Avoid unexplained production, software or CRM jargon; explain necessary technical fields with short examples.
+- Give each screen one clear primary task and one obvious primary action. Keep navigation predictable and role-specific; do not expose irrelevant modules.
+- Use readable text, strong contrast, generous spacing and large controls. Target at least 44×44 CSS px for interactive targets; prefer 48px for primary touch controls.
+- Do not communicate status by colour alone. Pair colour with clear text and, where useful, an icon.
+- Use short, guided forms with progressive disclosure. Ask only relevant category questions; distinguish required and optional fields; include “Not sure — please advise” where customers may not know technical answers.
+- Use clear field labels, examples, inline error messages and preserve entered data on validation errors. Confirm before destructive actions. Avoid resetting forms after submission failure.
+- Show the user where they are, what has happened and what to do next. Confirm successful actions with a human-readable reference and next step.
+- Provide save/resume for longer quote requests, visible upload progress, clear file names/sizes and easy replace/remove actions.
+- Use consistent layouts, terms, status labels and interaction patterns across Customer, Support/Manager, Admin and Production workspaces.
+- Make common tasks easy to find: submit a quote, answer a clarification, send a quote, assign a job, submit production work and review a submission.
+- Ensure responsive operation on desktop, tablet and mobile; keyboard navigation, visible focus, semantic labels and screen-reader announcements; avoid hover-only interactions.
+- Keep dashboards focused on actionable queues and exceptions. Avoid excessive charts, counters, nested menus, dense tables and unnecessary notifications.
+- Test representative workflows with actual customers and staff, including people who are less comfortable with software. Observe task completion and confusion; simplify before adding features.
+
+**Usability acceptance:** A first-time user should be able to identify the next action without training. Core flows must be usable at common desktop/tablet/mobile widths, with keyboard access, readable contrast, non-colour status cues, and no loss of entered information on recoverable errors.

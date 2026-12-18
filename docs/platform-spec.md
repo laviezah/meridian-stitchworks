@@ -1,0 +1,345 @@
+# Meridian Stitchworks — Platform Specification (All Surfaces)
+
+**Status:** Draft for review. Extends and, where noted, supersedes [architecture.md](architecture.md) and [security.md](security.md).
+**Covers:** Quotation → Order → Production → Delivery, across four surfaces: **Customer (Users)**, **Digitizer (production staff)**, **Manager**, **Admin**.
+**Companion docs:** [production-workflow.md](production-workflow.md) (how Digitizers work and how to make them efficient), [security.md](security.md) (enforcement rules), [implementation-plan.md](implementation-plan.md) (phases and gates).
+
+---
+
+## 1. Problem statement
+
+Meridian Stitchworks sells three kinds of work: **Digitizing**, **Vector Artwork** and **Patches**. Today the quote-to-delivery journey is spread across email, files and memory. That makes it slow to quote, easy to lose artwork or revisions, and hard to see who is working on what. As volume grows, three problems get worse:
+
+1. Customers cannot see where their project stands without asking.
+2. Digitizers lose time on missing information, unclear instructions, rework and waiting for assignments.
+3. There is no safe way to share work between people. Customers, production staff, managers and the owner each need a different view, and nobody should see more than their job requires.
+
+The platform is one application, one database and four surfaces. This spec defines each surface, who can see what, and the production workflow that keeps Digitizers fast.
+
+## 2. Goals
+
+| # | Goal | How we will know |
+|---|------|------------------|
+| G1 | Every project follows one path: Quote Request → sent Quote version → accepted Order → Production Jobs → approved Delivery | No Order exists without an accepted quote version; no Job exists without a confirmed Order item |
+| G2 | Four surfaces are strictly separated. A Customer never enters production areas. A Digitizer never sees customer-facing or commercial areas | Automated denial tests pass at UI, API, database (RLS) and Storage level |
+| G3 | A Manager sees only the clients an Admin has manually assigned to them | A Manager querying an unassigned client's records gets nothing, by ID or by search |
+| G4 | Only Admin can see everything: all clients, all orders, all Digitizing, Vector and Patch work, all staff | Admin overview matches canonical records exactly; every sensitive Admin action is audited |
+| G5 | Digitizers spend their time producing, not chasing | Lower rework and idle time (see §9; baselines measured before targets are set) |
+
+## 3. Non-goals (this version)
+
+- **Online payments.** Quotes are accepted in the platform; invoicing and payment stay outside it. Reason: unchanged from architecture.md; separate compliance work.
+- **Automated pricing.** Official prices are always set manually by an authorized Manager. Any estimator is internal assistance only.
+- **Multi-category requests.** One request covers one category. Reason: keeps specs, jobs and assignments clean.
+- **Direct Digitizer-to-customer contact.** Digitizers raise questions to their Manager. Reason: protects customer identity and keeps one voice to the customer.
+- **A phone-system integration or a separate CRM product.** The contact log is a record, not a dialer.
+- **Auto-assigning clients to Managers.** Client-to-Manager assignment is a manual Admin decision (§5.3).
+- **Embedded embroidery software.** Digitizers produce files in their own tools and upload them. The platform manages the job, not the stitch editor.
+- **A partner/vendor login.** In this version the manufacturing partner does not sign in. Handoff and updates happen outside the platform and are recorded by the Manager. A vendor portal is a P2 consideration.
+- **In-house patch manufacturing.** Patch making is outsourced; the platform tracks it, it does not schedule factory machines.
+- **Paying partners.** Partners are not paid through the platform. Their cost is recorded in PKR as an internal record only. All customer quotes and orders are in USD.
+
+## 4. Surfaces and who uses them
+
+| Surface | Route | People | One-line purpose |
+|---------|-------|--------|------------------|
+| Customer portal | `/portal/` | Customer company members ("Users") | Request quotes, accept quotes, follow orders, download approved files |
+| Production workspace | `/production/` | **Digitizers** — staff who produce Digitizing and Vector Artwork, and prepare artwork, proofs and handoff material for Patches | Do assigned jobs and submit work |
+| Manager workspace | `/manager/` | Managers (and Support/quote staff as a capability) | Run the assigned clients: quote, plan, assign, review, communicate |
+| Admin workspace | `/admin/` | Admin / owner | Control people, access, client assignments and see everything |
+
+**"Digitizer" means any production employee.** The word covers three skills: `digitizing`, `vector_art`, `patch_prep`. One person can hold several skills. They are skills, not separate systems or separate logins. The Production workspace shows a lane for each skill a person holds.
+
+**Patches are manufactured by an outside partner, not in-house.** Digitizers with `patch_prep` do the in-house part only: artwork clean-up, patch digitizing where the construction needs it, mockup/proof and the production-ready handoff material. The partner order, receiving, quality check and shipping are run by the Manager from the Manager workspace (see §7.5). Digitizers never see the partner's identity or cost.
+
+**Support / Quote staff** is a permission capability granted to a Manager account by Admin. It is not a fifth surface. It is scoped exactly like a Manager.
+
+### 4.1 Surface isolation rules (hard rules)
+
+1. **One identity, one realm.** Every account has an `identity_kind` of `customer` or `staff`. It is set at creation and cannot be changed by the user. A staff member cannot also be a customer-company member under the same login. Staff who need to buy services use a separate customer account with a different email.
+2. **Customer realm and production realm never overlap.** A customer cannot open `/production/`, `/manager/` or `/admin/`. A Digitizer cannot open `/portal/`, `/manager/` or `/admin/`. A Manager cannot open `/portal/`, `/production/` or `/admin/`. Each denial is enforced on the server and in the database, not only by hidden menus.
+3. **Managers do not enter the Digitizer's screens.** A Manager sees job status and submissions from the Manager workspace. They do not use the Production workspace.
+4. **Admin is the only cross-surface role.** Admin reads everything, but through Admin views. Admin does not impersonate a customer or a Digitizer. Admin changes to business records go through the same domain operations as everyone else and are audited.
+5. **Roles come only from trusted server records.** Never from user-editable metadata. A public signup can create only a customer identity.
+
+## 5. Access model
+
+### 5.1 Who sees what
+
+| Information | Customer | Digitizer | Manager | Admin |
+|-------------|----------|-----------|---------|-------|
+| Own company account | Own only | No | **Assigned clients only** | All |
+| Quote requests, specs, uploaded artwork | Own only | Only the fields and files a currently assigned job needs | **Assigned clients only** | All |
+| Quote drafts and prices | No (sees only quote versions sent to them) | **Never** | **Assigned clients only**, with quote capability | All |
+| Orders and order history | Own only (customer-safe progress) | Only context needed for their active job | **Assigned clients only** | All |
+| Production jobs and queues | No | **Own active assigned jobs only** | Jobs for assigned clients' orders | All, across all three categories |
+| Digitizer workload and skills | No | Own only | Name, skills, availability and workload only, for assigning | All, plus performance reports |
+| Working files and drafts | No | Assigned jobs only | Assigned clients only | All |
+| Approved deliverables | Own only | No | Assigned clients only | All |
+| Internal notes and contact logs | No | No | Assigned clients only | All |
+| Customer-visible messages | Own thread | No | Assigned clients only | All |
+| Job comments and clarifications | No | Own jobs | Assigned clients' jobs | All |
+| Manufacturing partner identity, partner orders and handoff packs | No (sees only "partner-manufactured" and progress) | **Never** (sees only the prep job packet) | Assigned clients only | All |
+| Partner cost (PKR) | **Never** | **Never** | **Never** | **Admin only** |
+| Pricing mode on a quote line (Priced or Free trial) | Sees it on quote versions sent to them | **Never** | Assigned clients, with quote capability; only Manager or Admin can set it | All |
+| Staff, roles, skills, client-to-Manager assignments | No | No | No (can see own assignments) | All, Admin-only to change |
+| System configuration and audit trail | No | No | No | All |
+
+### 5.2 Customer identity is minimized for Digitizers
+
+By default a Digitizer sees a **customer code** (for example `C-0142`) and the job packet, not the customer's company name, contact details or commercial terms. Admin can switch this per policy if staff need the name (see Open Question Q3). Digitizers never see prices, quote totals, discounts, payment terms or other customers.
+
+### 5.3 Manager-to-client assignment (new, Admin-only)
+
+A Manager's visibility is defined entirely by Admin-made assignments.
+
+- Admin assigns one or more **customer accounts** to a Manager. Assignment is manual.
+- A client can have **one primary Manager** and optional **cover Managers** (for leave and coverage). Cover assignments can have an end date.
+- Everything under that customer account follows the assignment: requests, quotes, orders, jobs, files, messages, contact logs and notes. A Manager has no access to anything else.
+- **Unassigned clients** are visible only to Admin. A new customer who signs up and submits a quote request appears in the Admin "Unassigned clients" queue. Admin gets a notification and assigns a Manager. Until then the request waits and the customer sees "Received — a team member will be in touch".
+- **Reassigning or removing** a client takes effect immediately. The old Manager loses access at once. Open jobs stay in place. History, activity and past assignments are preserved.
+- Each assignment records who made it, when, why, and when it ended. It is audited.
+- A Manager can see their own assignments (read-only). They cannot assign themselves or each other.
+
+### 5.4 Enforcement layers
+
+Every protected action must pass all four, as defined in security.md: verified server session, server-side authorization, PostgreSQL RLS, Storage policy. The Manager scope check is part of the second and third layers: the row's customer account must have an active assignment to that Manager.
+
+## 6. Journey and status ownership
+
+The commercial and status model in architecture.md (§5, §7) is unchanged. In brief:
+
+1. Customer submits a category-specific Quote Request with files. Status `submitted`.
+2. It lands in the assigned Manager's inbox (or the Admin Unassigned queue).
+3. Manager reviews, contacts the customer, records the contact, asks for missing information.
+4. Authorized Manager sets the price manually and sends a quote version. Sent versions are immutable.
+5. Customer accepts, declines or asks for clarification on that exact version.
+6. Acceptance atomically creates exactly one Order.
+7. Manager plans production jobs per order item and assigns them.
+8. For Digitizing and Vector Artwork: Digitizers produce and submit, the Manager reviews, and approved work goes to the customer. For Patches: Digitizers prepare artwork and the proof, the customer approves the proof, and the Manager hands the order to the manufacturing partner and tracks it through receiving, quality check and shipping (see §7.5).
+9. Order completes. Admin sees all of it throughout.
+
+**Turnaround is quoted per request.** There is no fixed turnaround table. The Manager sets the turnaround on each quote line after seeing the artwork (digitizing is typically under 24 hours). The turnaround the customer accepts becomes the order item's turnaround, and each production job's due time defaults from it. The Manager can adjust a job's due time, with the reason recorded. For Patches the quoted turnaround covers preparation, partner lead time and shipping.
+
+**Business clock.** The business time zone is US Central time (America/Chicago). Quote expiry, turnaround and job due times are stored in UTC and shown in Central time by default, so staff in different locations read the same deadline. Whether turnaround counts clock hours or business hours is still open (Q6).
+
+**Currency and pricing.** All customer quotes and orders are in USD. The Manager sets the price; the system then notifies the customer user to review and give final approval (accept, decline or ask for clarification) on that exact quote version. There is no second internal approval step. Each quote line has one **pricing mode**, chosen in the same dropdown as the price: **Priced**, or **Free trial** (Digitizing lines only, see M16). Only a Manager or Admin can set it.
+
+## 7. Requirements
+
+Priority: **P0** cannot ship without it. **P1** fast follow. **P2** design for it, do not build yet.
+
+### 7.1 Customer surface (`/portal/`)
+
+**User stories**
+- As a shop owner, I want to request a quote for one category with all my artwork so that I get a price without email back-and-forth.
+- As a customer, I want to see exactly which quote version I am accepting so that the price I accept is the price I get.
+- As a customer, I want to approve or comment on a proof before production starts so that I do not receive the wrong product.
+- As a customer, I want to download approved files and see simple progress so that I do not need to ask for updates.
+- As a customer, I want to request a change to delivered work so that revisions are tracked against my order.
+
+| Req | P | Requirement | Acceptance criteria |
+|-----|---|-------------|---------------------|
+| C1 | P0 | Quote Request journey for Digitizing, Vector Artwork, Patches as defined in architecture.md §4 | Given a signed-in customer, when they submit, then one request is saved with items and files, no price is shown, and no Order exists |
+| C2 | P0 | Quote view with accept / decline / clarify on a specific sent version | Given a sent, unexpired version, when the customer accepts twice or concurrently, then exactly one Order exists |
+| C3 | P0 | Order progress derived from order and job events; internal statuses hidden | Customer never sees job comments, assignees, digitizer names or internal statuses |
+| C4 | P0 | Approved deliverables download via short-lived signed links | A working file or unapproved submission cannot be downloaded by the customer by any path |
+| C5 | P0 | Proof review for Patches: approve or request changes | Given a published proof, when the customer requests changes, then the Manager is notified and production does not proceed until a proof is approved |
+| C6 | P1 | Proof review for Digitizing sew-out images (setting per service, off by default) | Admin can turn the gate on per category; when on, delivery waits for approval |
+| C7 | P1 | Change request on delivered work, linked to the order item | Creates a tracked revision job request for the Manager to accept as free or billable |
+| C8 | P1 | Reorder / "same design, new size or quantity" from a past approved design | New request prefilled from the earlier item and files; still goes through quote-first |
+| C9 | P0 | Company profile and members within the same company only | Member of Company A never sees Company B data |
+
+### 7.2 Digitizer surface (`/production/`)
+
+**User stories**
+- As a Digitizer, I want one screen with everything needed to do the job so that I do not hunt through emails and files.
+- As a Digitizer, I want to know what to work on next and when it is due so that I do not wait or guess.
+- As a Digitizer, I want to ask a question without contacting the customer so that I can keep moving and stay out of customer contact.
+- As a Digitizer, I want clear, structured revision feedback so that I fix the right thing the first time.
+- As a Digitizer, I want to reuse earlier approved work for the same client so that repeat jobs are faster.
+
+| Req | P | Requirement | Acceptance criteria |
+|-----|---|-------------|---------------------|
+| D1 | P0 | **My Queue**: only my active assigned jobs, ordered by due time and priority, rush flagged, with a clear "Next up" | Digitizer sees no unassigned or other people's jobs, by UI, API or database |
+| D2 | P0 | **Job Packet**: one screen with specs, artwork, instructions, required output formats, due time and dependencies | All category-specific fields from the accepted order item appear; no price or customer contact data appears |
+| D3 | P0 | Download job packet as one bundle (specs sheet plus input files) | Bundle contains only that job's permitted files |
+| D4 | P0 | **Submit Work** with required deliverable slots by job type; submission is blocked until required slots and checklist are complete | Cannot submit with a missing required format, sew-out image or design sheet (Digitizing); missing output format (Vector); missing proof or production record (Patches) |
+| D5 | P0 | Immutable file versions; a later upload never overwrites an earlier one | Re-submission creates version n+1; version n remains retrievable by authorized staff |
+| D6 | P0 | Submission and revision loop: Digitizer cannot approve own work | Review requires a different authorized user |
+| D7 | P0 | **Ask a question**: raises a clarification to the Manager; job can be marked Blocked with a reason and the clock paused | Digitizer has no way to message the customer; Manager sees the question in their queue |
+| D8 | P0 | Structured revision requests with reason codes, notes and pointers to the earlier version | Revision returns to the same Digitizer by default and is visibly prioritized |
+| D9 | P1 | Self-QA checklist per job type (see production-workflow.md) | Checklist results are stored with each submission version |
+| D10 | P1 | Related approved work for the same client attached automatically to the packet | Only files from that client's own earlier approved work, only for assigned jobs |
+| D11 | P1 | Time entries per job (start/stop or manual) feeding standard times | Manager and Admin can see estimated vs actual per job type |
+| D12 | P1 | Availability and capacity (working hours, leave) | Assignment suggestions respect availability |
+| D13 | P1 | Dependency auto-release: when an upstream job is approved, its approved outputs attach to the downstream job and the owner is notified | Downstream job moves from waiting to queued without manual steps |
+| D14 | P2 | Batch operations (multi-format export checklist, multi-variant jobs) beyond the basics | — |
+
+### 7.3 Manager surface (`/manager/`)
+
+**User stories**
+- As a Manager, I want to see only my assigned clients so that my queue is focused and other clients' data stays private.
+- As a Manager, I want to turn a request into a priced quote and send it so that customers decide quickly.
+- As a Manager, I want to split an order into jobs and assign each to the right Digitizer so that work starts without delay.
+- As a Manager, I want to see workload and due times so that I can avoid overload and late work.
+- As a Manager, I want to review submissions against a checklist so that quality is consistent.
+
+| Req | P | Requirement | Acceptance criteria |
+|-----|---|-------------|---------------------|
+| M1 | P0 | Every Manager view and query is scoped to Admin-assigned clients | Manager A cannot read, search, count or download anything from a client not assigned to A, including by guessed IDs |
+| M2 | P0 | Quote Inbox, review, contact log, missing-information requests | As architecture.md §3 |
+| M3 | P0 | Quote editor with versioning, send, expiry, resend (requires quote capability) | Manager without quote capability cannot see or set prices |
+| M4 | P0 | Order desk for assigned clients | Shows only assigned clients' orders |
+| M5 | P0 | Production planner: create and split jobs, set priority, due time, dependencies, deliverable requirements | Jobs are created only from confirmed order items; creation is idempotent |
+| M6 | P0 | Assignment board: assign and reassign to active, qualified Digitizers with visible workload | Cannot assign to inactive or unqualified staff; history preserved |
+| M7 | P0 | Review queue: approve or return for revision with reason codes | Approving publishes only approved deliverables to the customer |
+| M8 | P0 | Digitizer clarification inbox and customer messaging | Clarification answers can be relayed to the Digitizer; customer-visible messages stay separate from internal notes |
+| M13 | P0 | Turnaround on each quote line; accepted turnaround sets the job due-time default | Given an accepted quote with a stated turnaround, when jobs are created, then each job's due time is prefilled from it; manual changes are logged with a reason |
+| M14 | P0 | Partner order management for Patches (see §7.5) | Manager can create, send-record, track, receive, QC and dispatch a partner order for an assigned client's patch item |
+| M15 | P0 | Handoff pack builder for the manufacturing partner | Pack contains only approved specs and artwork; no customer name, contact or price |
+| M16 | P0 | **Free trial** pricing mode on Digitizing quote lines, selected in the same dropdown as price. A trial line is a $0.00 line that still goes through quote send, customer approval, order and production. Patch lines can only be Priced | Given a Digitizing line, when a Manager or Admin picks Free trial, then the line total is $0.00 and the customer sees "Free trial". Given a Patch line, then Free trial is not offered and the API and database reject it. Customers and Digitizers cannot set or see an editable pricing mode, and customers cannot request a trial through the quote request form |
+| M17 | P0 | Trial visibility for the Manager: show if this client account has had a free trial before, and trial-to-paid conversion | Advisory information only; it does not block the Manager. Counts come from canonical order records |
+| M18 | P0 | Quotes and orders are in USD; Manager prices each line in USD; sending notifies the client user for final approval | A quote cannot be sent in another currency; the customer notification is created after the version is saved |
+| M9 | P1 | Assignment suggestions (skills, workload, availability, familiarity with the client's designs) | Suggestion is advice only; Manager confirms |
+| M10 | P1 | Late-work and at-risk alerts (due-time thresholds) | Manager is notified at configured points before a job is late |
+| M11 | P1 | Throughput view for own clients: cycle time, revision rate, on-time rate | Counts are derived from canonical records, scoped to assigned clients |
+| M12 | P2 | Admin-configured assignment rules that auto-assign jobs on a Manager's behalf | Each automatic assignment is recorded with the rule that made it |
+
+### 7.4 Admin surface (`/admin/`)
+
+**User stories**
+- As Admin, I want to assign each client to a Manager so that Managers see only their clients.
+- As Admin, I want to see every client, order and job across Digitizing, Vector and Patches so that I know the true state of the business.
+- As Admin, I want to create and deactivate staff and set skills so that access always matches who works here.
+- As Admin, I want every sensitive action logged so that I can answer who did what and when.
+
+| Req | P | Requirement | Acceptance criteria |
+|-----|---|-------------|---------------------|
+| A1 | P0 | **Client assignments**: assign, change and end Manager-to-client assignments; primary and cover; Unassigned clients queue | Assignment change takes effect immediately; audit event recorded; Manager access follows |
+| A2 | P0 | Staff lifecycle: invite, set identity kind, roles, skills, capabilities, deactivate | Deactivation removes access and revokes sessions |
+| A3 | P0 | All-records overview: requests, quotes, orders, jobs, files across all clients and all three categories | Counts match canonical records; filters by client, Manager, category, Digitizer, status |
+| A4 | P0 | Admin can read all, but cannot bypass domain rules | Admin edits to quotes, orders and jobs use the same operations and are audited |
+| A5 | P0 | Audit and security event viewer | Role changes, assignments, price changes, acceptance, approval, deletion and visibility changes appear with actor and time |
+| A6 | P0 | MFA required for Admin and Manager | Login without MFA is refused for these roles |
+| A7 | P1 | Service form options and per-category gates (for example proof approval on or off) | Config changes versioned and audited |
+| A8 | P1 | Capacity and performance reports across all Digitizers | Derived from canonical records |
+| A9 | P1 | Digitizer customer-name visibility policy (§5.2) | Setting applies to the Production surface immediately |
+| A10 | P2 | Assignment rules for Manager and job routing | See M12 |
+
+### 7.5 Outsourced patch production (Manager-run)
+
+Patches are manufactured by an outside partner. The platform's job is to prepare the order well, track it, and give the customer honest progress.
+
+**Flow for each patch order item**
+
+1. **Prepare (Digitizers, `patch_prep`).** Artwork clean-up or vectorising, patch digitizing where the construction needs it, and a mockup/proof. This is a normal production job and follows production-workflow.md.
+2. **Customer proof approval.** Manager publishes the proof; the customer approves or requests changes (C5). A change loops back to step 1.
+3. **Handoff pack.** After approval, the system assembles a production-ready pack from approved outputs and the order item's specs: construction, size, shape, quantity per design, backing, border, colours and Pantone references, artwork. It contains no customer name, contact details or price.
+4. **Partner order (Manager).** Manager records the partner, partner reference or PO number, agreed lead time, and when and how the pack was sent. Admin separately records the partner cost in PKR. In this version the pack is sent outside the platform (for example by email) and recorded here. The partner can differ from order to order; no payment is made through the platform.
+5. **Tracking.** Partner confirmation, in production, shipped, tracking details.
+6. **Receiving and quality check (Manager).** Quantity count, quality result and photos. Outcomes: accepted, partially accepted, or rejected with a partner issue record and remake/refund decision handled by the Manager.
+7. **Dispatch to customer.** Carrier, tracking and ship-to recorded. Customer sees tracking and "delivered".
+
+**Partner order statuses:** `draft → ready_to_send → sent → partner_confirmed → in_production → shipped_by_partner → received → qc_passed → dispatched → delivered`. Also `on_hold`, `issue_open` and `cancelled`, each with a reason. Customer-visible progress is derived from these, in plain words.
+
+**Honest disclosure (project rule).** AGENTS.md requires clearly distinguishing in-house services from partner-manufactured products. The customer portal labels patch items as "Made by our manufacturing partner" and does not imply in-house production. The partner's name is not shown to customers or Digitizers.
+
+| Req | P | Requirement | Acceptance criteria |
+|-----|---|-------------|---------------------|
+| V1 | P0 | Partner directory (name, contact, capabilities, typical lead time, notes); Admin-managed, Manager-readable for assigned clients' work | Digitizers and customers cannot read it |
+| V2 | P0 | Partner order per patch order item, with the statuses above | Cannot reach `sent` before an approved customer proof and an approved prep job |
+| V3 | P0 | Handoff pack generated from approved outputs; recorded when sent | Pack excludes customer identity and price; sending is logged with actor and time |
+| V4 | P0 | Receiving and QC record with quantity, result and photos | Failed QC opens an issue and does not mark the order item delivered |
+| V5 | P0 | Dispatch and tracking record visible to the customer in customer-safe wording | Customer sees carrier, tracking and status; never partner identity or cost |
+| V6 | P0 | Partner cost recorded per partner order in PKR, entered and visible by Admin only. It is a tracking record; no payment happens in the platform | Managers, Digitizers and customers cannot read it by UI, API, export or database. Managers see the USD order price they set, never the partner cost |
+| V7 | P1 | Late-partner alerts against the agreed lead time | Manager is alerted before and when a partner order is late |
+| V8 | P1 | Partner performance view: on-time rate, QC pass rate, remake rate | Admin sees all partners; Manager sees only assigned clients' orders |
+| V9 | P2 | Partner portal (partner sees only their own orders and handoff packs, uploads proofs and tracking) | Strictly scoped to that partner's orders |
+
+## 8. Data model additions
+
+These are additions to architecture.md §6. Exact columns are confirmed in Phase 0.
+
+| Entity | Purpose |
+|--------|---------|
+| `profiles.identity_kind` | `customer` or `staff`; set at creation; never user-editable |
+| `manager_client_assignments` | Manager ↔ customer account; primary/cover; status; assigned_by, assigned_at, ended_at, reason |
+| `staff_availability` | Working hours, leave, daily capacity |
+| `job_deliverable_requirements` | Required output slots per job (format, file type, purpose) |
+| `job_checklists` / `job_checklist_results` | Checklist definition per job type and results stored with each submission |
+| `job_clarifications` | Digitizer → Manager questions and answers; separate from customer messages |
+| `job_revision_requests` | Reviewer feedback with reason codes, linked to the submission version |
+| `job_time_entries` | Start/stop or manual time per job |
+| `proofs` / `proof_decisions` | Customer-visible proof versions and the customer's decision |
+| `design_lineage` | Links related items across orders for the same customer account, for reuse |
+| `assignment_rules` (P2) | Admin-defined routing rules |
+| `partners` | Outsourced manufacturing partners; Admin-managed |
+| `partner_orders` | One per patch order item sent out: partner, reference/PO, lead time, status, reason fields; Manager-visible by client assignment. Holds no cost |
+| `partner_order_costs` | Partner cost in PKR per partner order; **Admin-only** table, separate so Manager policies never touch it |
+| `quote_version_items.pricing_mode` | `priced` or `free_trial`; `free_trial` allowed only on Digitizing lines (server check plus database constraint), amount must be 0 for a trial and above 0 for priced; copied onto `order_items` |
+| `partner_handoffs` | The generated handoff pack (immutable snapshot of approved specs and files), when and how sent, by whom |
+| `receiving_checks` | Quantity, QC result, photos, issue/remake notes |
+| `shipments` | Carrier, tracking, ship-to, dispatched and delivered times; customer-visible subset |
+| `order_items.turnaround` / job `due_at` | Accepted turnaround (snapshot from the quote version) and the job due time derived from it |
+
+Row access for Manager-scoped tables uses an active `manager_client_assignments` row for the parent customer account. This check is applied to every child table (items, quote versions, orders, jobs, files, messages, interactions), not only the top-level request.
+
+## 9. Success metrics
+
+Baselines are measured first; the targets below are proposals to confirm after two to four weeks of real data.
+
+**Leading (days to weeks)**
+- Quote request completion rate: requests started vs submitted.
+- Time from submission to first Manager contact or quote sent.
+- Job packet completeness: share of jobs submitted without a clarification request (proposed: improve steadily; set target after baseline).
+- Digitizer idle time between jobs.
+
+**Lagging (weeks to months)**
+- First-pass approval rate (submitted work approved without revision).
+- Revision rate per job type.
+- On-time delivery rate against the job due time.
+- Quote-to-order conversion rate.
+- Free trial to paid conversion: share of clients with a free trial who place a priced order afterwards.
+- Average cycle time per job type and per category.
+- Partner on-time rate against the agreed lead time, QC pass rate and remake rate (Patches).
+
+**Security and integrity (must be 100%)**
+- Cross-surface and cross-client denial tests pass.
+- Zero duplicate Orders or Jobs from retries.
+- Zero Manager reads of unassigned clients in audit sampling.
+
+## 10. Open questions
+
+| # | Question | Owner | Blocking? |
+|---|----------|-------|-----------|
+| Q1 | Do all Managers share the whole Digitizer pool, or does Admin group Digitizers into teams per Manager? Default in this spec: shared pool. | Admin / business | No (default assumed) |
+| Q2 | ~~Who prices quotes?~~ **Resolved:** Managers set the price (USD) and the customer is notified to approve. Admin can still withhold the quote capability from a specific Manager. | Business | No |
+| Q3 | Should Digitizers see the customer's company name? Default: customer code only. | Business | No |
+| Q4 | Which services need a customer proof gate? Default: Patches on; Digitizing off. | Business | No |
+| Q5 | Revision policy: how many free revisions, and who decides when a revision becomes billable? | Business | No (workflow supports either) |
+| Q6 | ~~Service turnaround targets.~~ **Resolved:** turnaround is quoted per request after seeing the design; digitizing is typically under 24 hours. No fixed table. Time zone is **US Central**. Remaining detail: is turnaround counted in clock hours or business hours? | Business | No |
+| Q7 | ~~In-house or partner factory?~~ **Resolved:** patches are outsourced to a manufacturing partner. Remaining detail in Q10–Q13 below. | Business | No |
+| Q10 | ~~How many partners?~~ **Resolved:** one partner per patch order, and it can be a different partner on different orders. Partners are not paid through the platform. | Business | No |
+| Q11 | Where do finished patches ship: partner direct to the customer, or via Meridian for a quality check first? The spec supports a receiving QC step, but it can be skipped per partner if patches ship directly. | Business | No (workflow supports both) |
+| Q12 | Does the partner ever send a physical or digital sample before production, and who approves it? Default: customer approves the digital proof; partner sample is optional. | Business | No |
+| Q13 | ~~Who may see partner cost?~~ **Resolved:** Admin only. Managers see and set the USD order price only. | Business | No |
+| Q14 | Is Free trial available for Vector Artwork lines too? Default: Digitizing only, because you described it as a trial digitizing order. | Business | No |
+| Q15 | Any limits on free trials (one per client, a size cap, a delivery restriction)? Default: no enforced limit; the Manager sees prior trials on the account (M17). | Business | No |
+| Q8 | ~~Currency.~~ **Resolved:** customers in USD, partner cost in PKR (internal only). Still open: quote terms, file size limits, who approves final delivery. | Business | No (already listed in implementation-plan Phase 0) |
+| Q9 | Can one person hold both Manager and Digitizer roles? Default: no, to keep the realms separate. | Business | No |
+
+## 11. Phasing
+
+This work maps onto the existing implementation plan and adds to it. It does not replace it.
+
+| Plan phase | Adds from this spec |
+|------------|---------------------|
+| 0 | Confirm exact columns for §8; settle Q11 and Q12 (patch shipping and samples), Q14 and Q15 (free trial scope and limits), and the clock-vs-business-hours question in Q6 |
+| 1 | `identity_kind`, realm routing and denials, `manager_client_assignments`, Admin client-assignment screen, Unassigned queue |
+| 3–4 | Manager scoping on all quote and order queries |
+| 5 | Planner and assignment board with scoped visibility; deliverable requirements; assignment history |
+| 6 | Production workspace: My Queue, Job Packet, Submit Work, Ask a Question, revision loop, checklists |
+| 7 | Proof gate, review queue, full Admin overview, audit viewer; outsourced patch flow (§7.5: partner orders, handoff pack, receiving QC, dispatch) |
+| 8 | Full denial test suite (see security.md §9 and the additions in this spec) |
+| Fast follow | D9–D13, M9–M11, A7–A9, C6–C8 |
