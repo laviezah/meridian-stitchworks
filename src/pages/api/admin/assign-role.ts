@@ -59,6 +59,33 @@ export const POST: APIRoute = async ({ request, cookies }) => {
     });
   }
 
+  // Reactivate a previously revoked assignment (update revoked_at to null) when
+  // one exists; otherwise insert a new active one. The partial unique index on
+  // (profile_id, role_id) where revoked_at is null prevents duplicate active rows.
+  const { data: existing } = await supabase
+    .from('user_role_assignments')
+    .select('id')
+    .eq('profile_id', profileId)
+    .eq('role_id', role.id)
+    .maybeSingle();
+
+  if (existing) {
+    const { error } = await supabase
+      .from('user_role_assignments')
+      .update({ revoked_at: null })
+      .eq('id', existing.id);
+    if (error) {
+      return new Response(JSON.stringify({ error: 'Could not activate role.' }), {
+        status: 500,
+        headers: { 'content-type': 'application/json' },
+      });
+    }
+    return new Response(JSON.stringify({ ok: true, reactivated: true }), {
+      status: 200,
+      headers: { 'content-type': 'application/json' },
+    });
+  }
+
   const { error } = await supabase.from('user_role_assignments').insert({
     profile_id: profileId,
     role_id: role.id,

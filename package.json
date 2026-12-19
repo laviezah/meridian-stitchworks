@@ -12,6 +12,7 @@
     "check": "astro check",
     "test:seo": "node scripts/verify-dist.mjs",
     "test:e2e": "node tests/e2e-runner.mjs",
+    "test:rls": "node --env-file=.env.local tests/rls-denial-suite.mjs",
     "test": "npm run check && astro build && node scripts/verify-dist.mjs"
   },
   "dependencies": {

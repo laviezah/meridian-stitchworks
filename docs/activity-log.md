@@ -9,6 +9,224 @@ Authority: implementation plan and platform spec remain the source of truth for
 
 ---
 
+---
+
+---
+
+---
+
+---
+
+## Round 9 — 2026-12-18 — RLS recursion fix + automated RLS/denial suite (review step: authorization confidence)
+
+**Goal**
+Fix the "infinite recursion detected in policy" hit on job queries and add a
+real multi-role denial suite (the existing suite did not exercise RLS).
+
+**Done**
+- **Migration `0012_rls_recursion_fix.sql` (applied):** `production_jobs` and
+  `job_assignments` policies referenced each other (jobs → assignments → jobs).
+  Added SECURITY DEFINER helpers `job_assigned_to_me(job)` and
+  `job_order_account_id(job)` and rewrote the scoped SELECT/INSERT/UPDATE
+  policies to use them, breaking the cycle. Writes also use the helper.
+- **Suite `tests/rls-denial-suite.mjs` (16/16 pass):** creates two customer
+  accounts (A/B), a manager assigned to A only, a production staff, an admin,
+  and matching quote/order/job/file fixtures, then asserts per role:
+  - Customer A: sees own quotes, cannot see B's, cannot update B's quote,
+    cannot read partner costs, cannot read the partner directory, cannot read
+    B's staff-visibility file.
+  - Manager (A only): sees A not B quotes, sees A's trial grant not B's,
+    cannot create a partner order for B.
+  - Staff: sees the job assigned to them, cannot see an unassigned B job.
+  - Admin: sees B's quotes, can query partner costs.
+  Suite cleans up its own fixtures/users after each run.
+
+**Verified (real output)**
+- `node tests/rls-denial-suite.mjs` → **16 passed, 0 failed** (after fixing the
+  harness's job_id bug). Before 0012, staff job queries raised
+  "infinite recursion detected in policy"; after, the helper resolves them.
+- Migration 0012 applied; helpers + policies present.
+
+**Known gaps / next**
+- Notifications/Manager queue and the Manager review/approve UI (quote →
+  production handoff) still need building; the quote-builder must call
+  `redeem_automatic_welcome` / attach a trial grant (DB-enforced now).
+- Add the RLS suite to CI (`test:rls`) once a project test runner for DB suites
+  is in place; it needs SUPABASE_* env (`--env-file=.env.local`).
+
+**Files added/changed**
+- `supabase/migrations/0012_rls_recursion_fix.sql` (applied)
+- `tests/rls-denial-suite.mjs`
+
+
+## Round 8 — 2026-12-18 — Data-model alignment to platform spec (review step 3)
+
+**Goal**
+ Align the database with `platform-spec.md` M14/V2 (partner-order cardinality),
+Q11 (shipping representation), and M19 (trial identity / duplicate protection)
+— schema, constraints and RLS only; no dashboard UI (still paused).
+
+**Done — migration `0011_data_model_alignment.sql` (applied)**
+- **Partner order per ORDER (M14/V2):** `partner_orders` moved from per-order-item
+  to per-order (`order_id` unique, FK to `orders`); added `partner_order_items`
+  bridge; a bridge item must belong to the partner order's order (trigger);
+  a `partner_order_sent_guard` blocks `sent` unless every design item of the order
+  is covered by the partner order AND has an approved `patch_prep` job AND an
+  approved proof. Repointed the partner-order/partner_handoffs/receiving/shipments
+  RLS policies and the `file_account_id` resolver off `order_item_id`.
+- **Shipping representation (Q11):** `quote_versions.shipping_mode`
+  (`chargeable` | `on_us`) with `check (on_us → shipping = 0)`. Shipping stays a
+  header line; service categories exclude `shipping`, so no duplicate line.
+- **Trial identity / duplicate protection (M19):** new `customer_identity_signals`;
+  `create_customer_account` now records signals and links a new account to an
+  existing identity group on a strong match (same normalized name, or same email
+  domain + name), sharing the automatic-welcome entitlement and raising an
+  `identity.duplicate_flagged` audit event for Admin review. Added
+  `redeem_automatic_welcome(account, item)` (one automatic grant per identity
+  group; returns null if consumed) and a deferred constraint trigger requiring
+  every `free_trial` line to be backed by a grant (discretionary needs actor +
+  reason).
+
+**Verified (real output)**
+- 13/13 integration assertions pass (`dm-test.mjs`, since removed): one partner
+  order per order; cross-order bridge rejected; cannot `sent` without approvals;
+  can `sent` with approvals+coverage; `on_us` with shipping>0 rejected (on_us=0
+  and chargeable allowed); `free_trial` line without grant rejected (deferred);
+  `redeem_automatic_welcome` grants once and returns null when consumed; duplicate
+  signup links to the same identity group and writes a duplicate-flagged event.
+- Deferred-positive confirmed: a `free_trial` line + its grant in one transaction
+  commits.
+- `npm run test` green (schema-only change; app build unaffected).
+
+**Known gaps / next**
+- Quote-builder UI must call `redeem_automatic_welcome` and pass a `trial_grant`
+  for any `free_trial` line (the DB now enforces it); discretionary grants need
+  actor+reason via the Manager path (M16/M17).
+- Identity signals currently capture business name + email domain at signup;
+  phone/address can be added when collected. Duplicate review/merge UI is P2.
+- Notifications/Manager queue, second admin, and the Phase 8 automated RLS/denial
+  suite remain.
+
+**Files added/changed**
+- `supabase/migrations/0011_data_model_alignment.sql` (applied)
+
+
+## Round 7 — 2026-12-18 — Canonical quote journey wired (form → authenticated API)
+
+**Goal**
+ Connect the public quote form to the authenticated canonical backend (review #1a),
+remove the invalid "Printing & Apparel" workflow in favor of the agreed three
+categories (Digitizing, Vector Artwork, Patches) (review #1b), and retire the
+parallel email-only `/api/quote` endpoint.
+
+**Done**
+- `QuoteForm.astro`:
+  - Submit now: checks `/api/auth/me/` → if signed out, stashes the form draft in
+    `sessionStorage` and redirects to `/signup/?next=/get-a-quote/`; on return the
+    draft is restored (re-attach artwork if it was attached before sign-in).
+  - Uploads the selected artwork via `/api/files/upload/`, then POSTs JSON to
+    `/api/quotes/request/` with a single item (description = workflow + spec
+    summary, quantity, specifications) and the uploaded `fileIds`.
+  - Category mapping: `digitizing`→`digitizing`, `vector-art`→`vector_art`,
+    `patches`→`patches` (invalid values removed).
+  - On success renders the receipt with the new reference; clears the draft.
+- Workflow tabs relabeled to **Embroidery Digitizing / Custom Patches / Vector
+  Artwork**; the old Printing & Apparel tab and its printing-only panel fields
+  were replaced with Vector Artwork fields (Source/Output format, Artwork File
+  Type, Artwork Complexity, Artwork Size, Color Count, Quantity/Copies). Removed
+  `printing-apparel`/`apparel` from the prop type, sr-only radios, `validServices`,
+  and the `?service=` param handling.
+- Added `src/pages/api/auth/me.ts` (GET; session check, 401 when signed out).
+  Uses the trailing slash `/api/auth/me/` per the site's `trailingSlash: always`.
+- Retired `src/pages/api/quote.ts` (the email-only path is no longer referenced;
+  the form posts to the authenticated API).
+
+**Verified (real output)**
+- `npm run test` → 0 errors, distribution checks PASS (with all form edits).
+- Full form-equivalent flow (browser-equivalent fetch+FormData): login 200 →
+  upload 201 (returns file id) → POST /api/quotes/request/ 201 (returns
+  reference + id). DB confirms the quote has `category='vector_art'`, and the
+  uploaded file is attached (`parent_type='quote_request'`, `parent_id` = the
+  quote, `uploaded_by` = the customer, `visibility='customer'`).
+- Earlier: `/api/auth/me/` 401 without cookie / 200 with; `/api/quotes/request/`
+  rejects non-numeric quantity (400) and enforces the RLS/attach rules (Round 6).
+
+**Known gaps / next**
+- The form sends quantity `1` for Vector Artwork (the vector panel's quantity is
+  a tier in `specifications`, not the numeric `quantity` field) — acceptable for
+  quoting, but a numeric quantity field could be added later.
+- Notifications/Manager queue; data-model fixes (partner-order cardinality,
+  shipping line, automatic-trial identity grouping on signup); second admin;
+  Phase 8 automated RLS/denial suite.
+- `/api/quote` retired — any external integration still emailing it must move to
+  the authenticated form/API.
+
+**Files added/changed**
+- `src/components/QuoteForm.astro`, `src/pages/api/auth/me.ts` (new),
+  `src/pages/api/quote.ts` (deleted)
+
+
+## Round 6 — 2026-12-18 — Security & identity hardening (review #1)
+
+**Goal**
+ Address the review's top finding: tighten Manager scoping in RLS, fix file
+metadata permissions, enforce staff/customer identity separation, allow role
+reactivation, and fix an RLS recursion that broke quote reads/writes.
+
+**Done**
+- `0009_security_identity_hardening.sql`:
+  - Role reactivation: dropped hard `unique(profile_id, role_id)`; added partial
+    unique index on active assignments so a revoked role can be re-activated.
+  - `file_account_id(parent_type, parent_id)` helper to resolve a file's account.
+  - `on_staff_role_grant` trigger: granting a staff role sets the profile to
+    `identity_kind='staff'` and ensures a `staff_profiles` row (customers stay
+    'customer').
+  - `attach_artwork(file_ids, quote_request_id)` security-definer RPC: an uploader
+    can only re-parent their OWN files to a request they belong to. Replaced the
+    broad `stored_files_update_uploader` policy.
+  - Replaced broad Manager policies with account-scoped ones for `quote_versions`,
+    `production_jobs`, `job_assignments`, job clarifications/revision requests/
+    comments, `partner_orders` insert/update, `stored_files` (read scoped via
+    `file_account_id` + assignment), and `trial_grants` (manager select scoped;
+    manager discretionary insert on managed accounts).
+- `0010_security_invoker_recursion_fix.sql`: `has_role`/`is_admin`/
+  `managed_account_ids` were SECURITY INVOKER, causing infinite RLS recursion
+  ("stack depth limit exceeded") on quote reads/writes. Made them SECURITY
+  DEFINER so they bypass RLS and cannot recurse.
+- `api/files/upload.ts`: visibility now server-derived from the uploader
+  (customer uploads = `customer`, staff = `staff`); client-supplied parent removed
+  (files are attached server-side via `attach_artwork`).
+- `api/quotes/request.ts`: re-parents files via the `attach_artwork` RPC.
+- `api/admin/assign-role.ts`: grant now reactivates via `revoked_at = null` when a
+  row exists, else inserts (respects the partial unique index).
+- `src/lib/storage.ts`: production can read `staff` and `customer` files on jobs
+  they are assigned to.
+
+**Verified (real output)**
+- Old broad policies gone (0 rows); partial unique index + helpers present.
+- Identity test: customer -> grant production -> `identity_kind='staff'` +
+  `staff_profiles` row; re-activate after revoke OK; duplicate active blocked.
+- RLS recursion fixed: SELECT and INSERT+RETURNING as a customer now succeed.
+- File isolation: A attaches only its own file (B's parent stays null); A signs
+  its own file 200, B's file 403.
+- `npm run test` -> 0 errors, distribution checks PASS.
+
+**Known gaps / next**
+1. Wire the public quote form to the authenticated API (requires sign-in; preserve
+   form state through signup/sign-in).
+2. Notifications/Manager queue.
+3. Second Admin (need email/name).
+4. Data-model alignment (review #3): `partner_orders` one-per-order, shipping as a
+   `quote_version_items` line, automatic-trial identity grouping on signup.
+5. Phase 8 automated RLS/denial suite.
+
+**Files added/changed**
+- `supabase/migrations/0009_...sql`, `0010_...sql`
+- `src/pages/api/files/upload.ts`, `src/pages/api/quotes/request.ts`,
+- `src/pages/api/admin/assign-role.ts`, `src/lib/storage.ts`
+
+---
+
 ## Round 5 — 2026-12-18 — Quote-request persistence + upload + authz verification
 
 **Goal**

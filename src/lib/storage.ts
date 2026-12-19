@@ -143,8 +143,10 @@ export async function authorizeAndSign(
   }
 
   if (roles.includes('production')) {
-    // Production sees staff files for jobs they are actively assigned to.
-    if (fileRow.visibility === 'staff' && jobId && (await hasJob(admin, ctx.user.id, jobId))) {
+    // Production reads working files ('staff') and a customer's own uploaded
+    // artwork ('customer') for jobs they are actively assigned to.
+    if ((fileRow.visibility === 'staff' || fileRow.visibility === 'customer')
+        && jobId && (await hasJob(admin, ctx.user.id, jobId))) {
       const { data } = await admin.storage.from(fileRow.bucket).createSignedUrl(fileRow.object_path, expiresIn);
       if (data?.signedUrl) return { signedUrl: data.signedUrl, expiresIn };
       return { error: 'Sign failed', status: 500 };

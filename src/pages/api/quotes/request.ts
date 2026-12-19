@@ -84,16 +84,17 @@ export const POST: APIRoute = async ({ request, cookies }) => {
     return json(500, { error: 'Could not save line items.' });
   }
 
-  // Re-parent any uploaded files to this request (uploader-owned only, RLS-checked).
+  // Re-parent uploaded files via the server-checked attach_artwork() RPC
+  // (validates uploader ownership + request-account membership).
   const fileIds: string[] = Array.isArray(body?.fileIds) ? body.fileIds : [];
   if (fileIds.length) {
-    const { error: fileError } = await userClient
-      .from('stored_files')
-      .update({ parent_type: 'quote_request', parent_id: created.id })
-      .in('id', fileIds);
+    const { error: fileError } = await userClient.rpc('attach_artwork', {
+      p_file_ids: fileIds,
+      p_quote_request_id: created.id,
+    });
     if (fileError) {
       // Non-fatal: the request stands; files remain staged.
-      console.warn('[quote] file re-parent failed:', fileError.message);
+      console.warn('[quote] attach_artwork failed:', fileError.message);
     }
   }
 

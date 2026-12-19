@@ -34,8 +34,15 @@ export const POST: APIRoute = async ({ request, cookies }) => {
   if (!ALLOWED.has(file.type)) return json(415, { error: 'Unsupported file type.' });
 
   const purpose = String(form.get('purpose') ?? 'artwork');
-  const parentType = form.get('parentType') ? String(form.get('parentType')) : null;
-  const parentId = form.get('parentId') ? String(form.get('parentId')) : null;
+
+  // Visibility is server-controlled from the uploader's identity, never from the
+  // client. Customers uploading their own artwork are 'customer' (retrievable by
+  // them); staff uploads are 'staff' (working files for the team).
+  const { data: memberships } = await userClient
+    .from('customer_account_memberships')
+    .select('account_id')
+    .eq('profile_id', ctx.user.id);
+  const visibility = memberships && memberships.length > 0 ? 'customer' : 'staff';
 
   const admin = createAdminClient();
   const path = `${ctx.user.id}/${Date.now()}-${safeName(file.name)}`;
@@ -47,15 +54,17 @@ export const POST: APIRoute = async ({ request, cookies }) => {
   });
   if (uploadError) return json(500, { error: 'Upload failed.' });
 
+  // Parent is NOT set here: files are attached to a quote request server-side
+  // via attach_artwork() (see api/quotes/request.ts), which re-checks ownership.
   const { data: fileRow, error: insertError } = await admin
     .from('stored_files')
     .insert({
       bucket: 'meridian-files',
       object_path: path,
       purpose,
-      parent_type: parentType,
-      parent_id: parentId,
-      visibility: 'staff',
+      parent_type: null,
+      parent_id: null,
+      visibility,
       file_name: file.name,
       mime_type: file.type,
       size_bytes: file.size,

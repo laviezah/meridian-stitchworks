@@ -1,6 +1,6 @@
 ---
 export interface Props {
-  defaultService?: 'digitizing' | 'patches' | 'vector-art' | 'printing-apparel';
+  defaultService?: 'digitizing' | 'patches' | 'vector-art';
   title?: string;
   subtitle?: string;
   class?: string;
@@ -30,14 +30,12 @@ const {
   </div>
 
   {/* Interactive Quote Form */}
-  <form id="meridian-quote-form" class="space-y-8" action="/api/quote" method="POST" enctype="multipart/form-data" novalidate>
+  <form id="meridian-quote-form" class="space-y-8" action="/api/quotes/request/" method="POST" novalidate>
     {/* Hidden radio inputs for programmatic accessibility and test compatibility */}
     <div class="sr-only" aria-hidden="true">
-      <input type="radio" name="service_type" value="digitizing" id="service-digitizing" data-service="digitizing" checked={defaultService === 'digitizing'} />
-      <input type="radio" name="service_type" value="patches" id="service-patches" data-service="patches" checked={defaultService === 'patches'} />
-      <input type="radio" name="service_type" value="printing-apparel" id="service-printing-apparel" data-service="printing-apparel" checked={defaultService === 'printing-apparel'} />
+      <input type="radio" name="service_type" value="digitizing" id="service-digitizing" data-service="digitizing" checked={!defaultService || defaultService === 'digitizing'} />
       <input type="radio" name="service_type" value="vector-art" id="service-vector-art" data-service="vector-art" checked={defaultService === 'vector-art'} />
-      <input type="radio" name="service_type" value="apparel" id="service-apparel" data-service="apparel" data-tab="apparel" />
+      <input type="radio" name="service_type" value="patches" id="service-patches" data-service="patches" checked={defaultService === 'patches'} />
     </div>
 
     {/* Section 1: Workflow Selector Header Tabs */}
@@ -114,22 +112,20 @@ const {
           <span class="text-xs text-meridian-muted leading-tight">Embroidered, woven, PVC, chenille, leather emblems</span>
         </button>
 
-        {/* Tab 3: Printing & Apparel */}
+        {/* Tab 3: Vector Artwork */}
         <button
           type="button"
           role="tab"
-          id="tab-printing-apparel"
-          data-tab="printing-apparel"
-          data-service="printing-apparel"
-          data-tab-alias="apparel"
-          data-service-alias="vector-art"
-          value="printing-apparel"
-          aria-selected={defaultService === 'printing-apparel' || defaultService === 'vector-art' ? 'true' : 'false'}
-          aria-controls="workflow-printing-apparel"
-          tabindex={defaultService === 'printing-apparel' || defaultService === 'vector-art' ? 0 : -1}
+          id="tab-vector-art"
+          data-tab="vector-art"
+          data-service="vector-art"
+          value="vector-art"
+          aria-selected={defaultService === 'vector-art' ? 'true' : 'false'}
+          aria-controls="workflow-vector-art"
+          tabindex={defaultService === 'vector-art' ? 0 : -1}
           class:list={[
             'tab-trigger text-left p-4 rounded-lg border transition-all duration-200 flex flex-col gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-400',
-            defaultService === 'printing-apparel' || defaultService === 'vector-art'
+            defaultService === 'vector-art'
               ? 'bg-charcoal-850 border-gold-500/60 shadow-md text-ivory-100 ring-1 ring-gold-500/30'
               : 'bg-charcoal-900/60 border-transparent text-ivory-300 hover:bg-charcoal-850/60 hover:text-ivory-100'
           ]}
@@ -138,11 +134,11 @@ const {
             <span class="text-[11px] font-mono font-bold uppercase tracking-wider text-gold-400">Workflow 03</span>
             <span class:list={[
               'tab-status-dot w-2 h-2 rounded-full transition-colors',
-              defaultService === 'printing-apparel' || defaultService === 'vector-art' ? 'bg-gold-400' : 'bg-charcoal-600'
+              defaultService === 'vector-art' ? 'bg-gold-400' : 'bg-charcoal-600'
             ]}></span>
           </div>
-          <span class="text-sm font-display font-bold text-ivory-100">Printing &amp; Apparel</span>
-          <span class="text-xs text-meridian-muted leading-tight">Screen print, DTF transfers, finished apparel &amp; vector seps</span>
+          <span class="text-sm font-display font-bold text-ivory-100">Vector Artwork</span>
+          <span class="text-xs text-meridian-muted leading-tight">Vector redraw, logo conversion, color separations &amp; files</span>
         </button>
       </div>
     </fieldset>
@@ -468,140 +464,138 @@ const {
     </div>
 
     {/* ──────────────────────────────────────────────────────────────────────── */}
-    {/* WORKFLOW 3: PRINTING & APPAREL PANEL */}
+    {/* WORKFLOW 3: VECTOR ARTWORK PANEL */}
     {/* ──────────────────────────────────────────────────────────────────────── */}
     <div 
-      id="workflow-printing-apparel" 
-      data-panel="printing-apparel"
+      id="workflow-vector-art" 
+      data-panel="vector-art"
       role="tabpanel" 
-      aria-labelledby="tab-printing-apparel" 
+      aria-labelledby="tab-vector-art" 
       class:list={[
         'workflow-panel pt-6 border-t border-charcoal-700/60 space-y-6 transition-opacity duration-200',
-        defaultService !== 'printing-apparel' && defaultService !== 'vector-art' && 'hidden'
+        defaultService !== 'vector-art' && 'hidden'
       ]}
     >
       <div class="flex items-center justify-between">
         <h3 class="text-xs font-mono uppercase tracking-wider text-gold-400 font-semibold flex items-center gap-2">
-          <span>2. Printing &amp; Apparel Decorating Specifications</span>
+          <span>2. Vector Artwork Specifications</span>
         </h3>
         <span class="text-[11px] font-mono px-2.5 py-0.5 rounded-full bg-gold-500/10 text-gold-300 border border-gold-500/20">
-          Contract Decorating &amp; Blanks
+          Vector Redraw &amp; Separation
         </span>
       </div>
 
       <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
-        {/* Decoration Method */}
+        {/* Source / Output */}
         <div>
           <label for="apparel_decoration_method" class="block text-xs font-medium text-ivory-200 mb-1.5">
-            Decoration Method *
+            Source / Output Format *
           </label>
           <select 
             id="apparel_decoration_method" 
             name="apparel_decoration_method" 
             class="w-full bg-charcoal-900 border border-charcoal-700 rounded-md px-3.5 py-2.5 text-sm text-ivory-100 focus:outline-none focus:border-gold-400 focus:ring-1 focus:ring-gold-400/50 transition-colors"
           >
-            <option value="screen-printing">Screen Printing (Spot Color / Simulated Process)</option>
-            <option value="dtf-transfers">Direct-to-Film (DTF Transfers &amp; Heat Pressing)</option>
-            <option value="garment-embroidery">Direct Garment Embroidery (Finished Apparel)</option>
-            <option value="sublimation">Dye Sublimation (Polyester apparel &amp; panels)</option>
-            <option value="vector-seps">Vector Artwork &amp; Color Seps Only (Graphics)</option>
+            <option value="ai-cdr">AI / CDR (Native Vector)</option>
+            <option value="eps-pdf">EPS / PDF (Vector)</option>
+            <option value="svg">SVG / EMF (Vector)</option>
+            <option value="high-res-png">High-Resolution PNG / JPEG (Raster)</option>
+            <option value="separation-needed">Needs Color Separation / Redraw</option>
           </select>
-          <p class="text-[11px] text-meridian-muted mt-1 font-mono">Manual node vector cleanup &amp; film output.</p>
+          <p class="text-[11px] text-meridian-muted mt-1 font-mono">Vector redraw &amp; separation prep.</p>
         </div>
 
-        {/* Blank Garment Sourcing */}
+        {/* Artwork File Type */}
         <div>
           <label for="apparel_blank_sourcing" class="block text-xs font-medium text-ivory-200 mb-1.5">
-            Garment / Blank Sourcing *
+            Artwork File Type *
           </label>
           <select 
             id="apparel_blank_sourcing" 
             name="apparel_blank_sourcing" 
             class="w-full bg-charcoal-900 border border-charcoal-700 rounded-md px-3.5 py-2.5 text-sm text-ivory-100 focus:outline-none focus:border-gold-400 focus:ring-1 focus:ring-gold-400/50 transition-colors"
           >
-            <option value="meridian-sourced">Meridian Sources Garments (SanMar, S&amp;S, Next Level, Bella+Canvas, Carhartt)</option>
-            <option value="customer-supplied">Customer Supplies Own Blanks (Contract decorating)</option>
+            <option value="single-file">Single Logo / Mark File</option>
+            <option value="multi-file">Multiple Files / Spreadsheets</option>
+            <option value="photographic">Photographic / Reference Image</option>
+            <option value="physical-sample">Physical Sample / Reference (describe in notes)</option>
           </select>
-          <p class="text-[11px] text-meridian-muted mt-1 font-mono">Wholesale catalog pricing available.</p>
+          <p class="text-[11px] text-meridian-muted mt-1 font-mono">We review source before quoting.</p>
         </div>
 
-        {/* Garment Type */}
+        {/* Artwork Complexity */}
         <div>
           <label for="apparel_garment_type" class="block text-xs font-medium text-ivory-200 mb-1.5">
-            Garment Category *
+            Artwork Complexity *
           </label>
           <select 
             id="apparel_garment_type" 
             name="apparel_garment_type" 
             class="w-full bg-charcoal-900 border border-charcoal-700 rounded-md px-3.5 py-2.5 text-sm text-ivory-100 focus:outline-none focus:border-gold-400 focus:ring-1 focus:ring-gold-400/50 transition-colors"
           >
-            <option value="tshirts-tanks">T-Shirts &amp; Tank Tops (100% Cotton &amp; Blends)</option>
-            <option value="polos-knits">Polos &amp; Corporate Knits (Pique &amp; Jersey)</option>
-            <option value="fleece-hoodies">Fleece Hoodies &amp; Crewneck Sweatshirts</option>
-            <option value="workwear-jackets">Workwear Jackets, Vests &amp; Heavy Canvas</option>
-            <option value="caps-headwear">Caps, Beanies &amp; Headwear</option>
-            <option value="canvas-bags">Canvas Bags, Aprons &amp; Accessories</option>
+            <option value="simple">Simple / Single Color Mark</option>
+            <option value="moderate">Moderate / Multi-Color Logo</option>
+            <option value="detailed">Detailed / Illustrative Artwork</option>
+            <option value="complex">Complex / Photorealistic or Separation-Heavy</option>
           </select>
-          <p class="text-[11px] text-meridian-muted mt-1 font-mono">Ensures ink/thread compatibility.</p>
+          <p class="text-[11px] text-meridian-muted mt-1 font-mono">Affects stitch/separation effort.</p>
         </div>
 
-        {/* Print / Embroidery Locations */}
+        {/* Artwork Size */}
         <div>
           <label for="apparel_print_locations" class="block text-xs font-medium text-ivory-200 mb-1.5">
-            Decoration Locations *
+            Artwork Size *
           </label>
           <select 
             id="apparel_print_locations" 
             name="apparel_print_locations" 
             class="w-full bg-charcoal-900 border border-charcoal-700 rounded-md px-3.5 py-2.5 text-sm text-ivory-100 focus:outline-none focus:border-gold-400 focus:ring-1 focus:ring-gold-400/50 transition-colors"
           >
-            <option value="full-front">Full Front (Center Chest 10"–12")</option>
-            <option value="left-chest">Left Chest Logo (3.5"–4.5")</option>
-            <option value="full-back">Full Back (11"–14")</option>
-            <option value="sleeve">Sleeve (Left or Right)</option>
-            <option value="back-yoke">Back Yoke / Locker Loop</option>
-            <option value="multiple-locations">Multiple Print Locations (Specify in notes)</option>
+            <option value="small">Small (under 2\" wide)</option>
+            <option value="medium">Medium (2\"–4\")</option>
+            <option value="large">Large (4\"–9\")</option>
+            <option value="xlarge">Extra Large (9\"–14\")</option>
+            <option value="full-media">Full / Bleed (14\"+)</option>
           </select>
-          <p class="text-[11px] text-meridian-muted mt-1 font-mono">Multiple locations priced per position.</p>
+          <p class="text-[11px] text-meridian-muted mt-1 font-mono">Drives redraw &amp; separation effort.</p>
         </div>
 
-        {/* Number of Colors / Screens */}
+        {/* Color Count */}
         <div>
           <label for="apparel_colors_count" class="block text-xs font-medium text-ivory-200 mb-1.5">
-            Ink Colors / Screen Count
+            Color Count *
           </label>
           <select 
             id="apparel_colors_count" 
             name="apparel_colors_count" 
             class="w-full bg-charcoal-900 border border-charcoal-700 rounded-md px-3.5 py-2.5 text-sm text-ivory-100 focus:outline-none focus:border-gold-400 focus:ring-1 focus:ring-gold-400/50 transition-colors"
           >
-            <option value="1-color">1 Spot Color (Minimal Screens)</option>
-            <option value="2-colors">2 Spot Colors</option>
-            <option value="3-colors">3 Spot Colors</option>
-            <option value="4-plus-colors">4+ Spot Colors (Multicolor Artwork)</option>
-            <option value="full-color-process">Full-Color Process (CMYK / Simulated Process)</option>
+            <option value="1-color">1 Color / Flat</option>
+            <option value="2-colors">2 Colors</option>
+            <option value="3-colors">3 Colors</option>
+            <option value="4-plus-colors">4+ Colors (Multicolor)</option>
+            <option value="full-color-process">Full Color / Photo (CMYK)</option>
           </select>
-          <p class="text-[11px] text-meridian-muted mt-1 font-mono">Underbase white plate generated when needed.</p>
+          <p class="text-[11px] text-meridian-muted mt-1 font-mono">Affects separation and redraw scope.</p>
         </div>
 
-        {/* Apparel Quantity Tier */}
+        {/* Quantity / Copies */}
         <div>
           <label for="apparel_quantity" class="block text-xs font-medium text-ivory-200 mb-1.5">
-            Decoration Quantity Tier *
+            Quantity / Copies *
           </label>
           <select 
             id="apparel_quantity" 
             name="apparel_quantity" 
             class="w-full bg-charcoal-900 border border-charcoal-700 rounded-md px-3.5 py-2.5 text-sm text-ivory-100 focus:outline-none focus:border-gold-400 focus:ring-1 focus:ring-gold-400/50 transition-colors"
           >
-            <option value="24">24 units (Minimum Print Run)</option>
-            <option value="48">48 units (Small Team / Club)</option>
-            <option value="72">72 units (Standard Event Run)</option>
-            <option value="144">144 units (1 Gross — Volume Pricing)</option>
-            <option value="288">288 units (2 Gross — Distributor Tier)</option>
-            <option value="500">500+ units (Enterprise Production Contract)</option>
+            <option value="1">1 (Single / Sample)</option>
+            <option value="2-5">2–5 (Small Batch)</option>
+            <option value="6-25">6–25 (Standard Run)</option>
+            <option value="26-100">26–100 (Bulk)</option>
+            <option value="100+">100+ (Production / Repeat)</option>
           </select>
-          <p class="text-[11px] text-meridian-muted mt-1 font-mono">Quantity breaks reduce cost per print.</p>
+          <p class="text-[11px] text-meridian-muted mt-1 font-mono">Used for quoting and revision tracking.</p>
         </div>
       </div>
     </div>
@@ -853,15 +847,11 @@ const {
   function activateTab(serviceKey, updateUrl) {
     if (typeof updateUrl === 'undefined') updateUrl = true;
     var resolvedKey = serviceKey;
-    if (resolvedKey === 'vector-art' || resolvedKey === 'apparel') {
-      resolvedKey = 'printing-apparel';
-    }
 
     // Update active tab button styles and ARIA states
     tabs.forEach(function(tab) {
       var tabData = tab.getAttribute('data-tab');
-      var isMatch = tabData === resolvedKey || 
-                    (resolvedKey === 'printing-apparel' && (tabData === 'printing-apparel' || tabData === 'apparel'));
+      var isMatch = tabData === resolvedKey;
 
       tab.setAttribute('aria-selected', isMatch ? 'true' : 'false');
       tab.setAttribute('tabindex', isMatch ? '0' : '-1');
@@ -898,7 +888,7 @@ const {
 
     // Synchronize radio input for backend/form submission
     radioInputs.forEach(function(radio) {
-      radio.checked = radio.value === serviceKey || radio.value === resolvedKey;
+      radio.checked = radio.value === serviceKey;
     });
 
     // Update URL query parameter cleanly without reloading
@@ -956,12 +946,12 @@ const {
     });
   });
 
-  // URL Parameter Detection on page load: ?service=digitizing|patches|printing-apparel
+  // URL Parameter Detection on page load: ?service=digitizing|vector-art|patches
   if (typeof window !== 'undefined') {
     var urlParams = new URLSearchParams(window.location.search);
     var serviceParam = urlParams.get('service');
     if (serviceParam) {
-      var validServices = ['digitizing', 'patches', 'printing-apparel', 'vector-art', 'apparel'];
+      var validServices = ['digitizing', 'vector-art', 'patches'];
       if (validServices.indexOf(serviceParam) !== -1) {
         activateTab(serviceParam, false);
       }
@@ -1156,13 +1146,9 @@ const {
         var qtyText = qtyInput ? qtyInput.value.trim() : '100 pcs';
         if (!qtyText) qtyText = '100 pcs';
         specSummary = escapeHtml(styleText) + ' • ' + escapeHtml(borderText) + ' Border • Qty: ' + escapeHtml(qtyText);
-      } else if (activeService === 'printing-apparel' || activeService === 'vector-art' || activeService === 'apparel') {
-        workflowTitle = 'Printing & Apparel';
-        var decoSelect = document.getElementById('apparel_decoration_method');
-        var garmentSelect = document.getElementById('apparel_garment_type');
-        var decoText = decoSelect && decoSelect.options[decoSelect.selectedIndex] ? decoSelect.options[decoSelect.selectedIndex].text.split('(')[0].trim() : 'Screen Printing';
-        var garmentText = garmentSelect && garmentSelect.options[garmentSelect.selectedIndex] ? garmentSelect.options[garmentSelect.selectedIndex].text.split('(')[0].trim() : 'Garments';
-        specSummary = escapeHtml(decoText) + ' • ' + escapeHtml(garmentText);
+      } else if (activeService === 'vector-art') {
+        workflowTitle = 'Vector Artwork';
+        specSummary = 'Vector artwork / logo conversion';
       } else {
         var placementSelect = document.getElementById('placement');
         var fabricSelect = document.getElementById('fabric');
@@ -1209,11 +1195,56 @@ const {
       feedbackContainer.innerHTML = '<p class="font-bold text-ivory-100">Sending your quote request…</p>';
       feedbackContainer.classList.remove('hidden');
 
-      var formData = new FormData(form);
-      fetch('/api/quote', {
-        method: 'POST',
-        body: formData
-      }).then(function(res) {
+      function collectDraft() {
+        var data = {};
+        var els = form.elements;
+        for (var i = 0; i < els.length; i++) {
+          var el = els[i];
+          if (!el || !el.name || el.type === 'file') continue;
+          if (el.type === 'radio') { if (el.checked) data[el.name] = el.value; }
+          else if (el.type === 'checkbox') { if (el.checked) data[el.name] = 'on'; }
+          else data[el.name] = el.value;
+        }
+        return data;
+      }
+      function stashDraft() { try { sessionStorage.setItem('msw_quote_draft', JSON.stringify(collectDraft())); } catch (_) {} }
+      function clearDraft() { try { sessionStorage.removeItem('msw_quote_draft'); } catch (_) {} }
+
+      (async function() {
+        try {
+          var meRes = await fetch('/api/auth/me/');
+          if (!meRes.ok) { stashDraft(); window.location.href = '/signup/?next=/get-a-quote/'; return new Response(JSON.stringify({ error: 'Sign in required.' }), { status: 401, headers: { 'content-type': 'application/json' } }); }
+        } catch (_) { stashDraft(); window.location.href = '/signup/?next=/get-a-quote/'; return new Response(JSON.stringify({ error: 'Sign in required.' }), { status: 401, headers: { 'content-type': 'application/json' } }); }
+        var fileIds = [];
+        if (fileInput && fileInput.files && fileInput.files[0]) {
+          var fd = new FormData();
+          fd.append('file', fileInput.files[0]);
+          fd.append('purpose', 'artwork');
+          var ur = await fetch('/api/files/upload/', { method: 'POST', body: fd });
+          if (!ur.ok) { var ue = await ur.json().catch(function(){ return {}; }); return new Response(JSON.stringify({ error: (ue && ue.error) || 'Artwork upload failed. Please try again.' }), { status: ur.status, headers: { 'content-type': 'application/json' } }); }
+          var ud = await ur.json();
+          if (ud && ud.id) fileIds.push(ud.id);
+        }
+        var category = 'digitizing';
+        if (activeService === 'vector-art') category = 'vector_art';
+        else if (activeService === 'patches') category = 'patches';
+        var q = function(id) { var el = document.getElementById(id); return el ? el.value.trim() : ''; };
+        var specifications = {};
+        ['placement','fabric','machine_format','patch_style','patch_border','patch_backing','apparel_decoration_method','apparel_garment_type','apparel_print_locations','apparel_colors_count','apparel_quantity'].forEach(function(id) { var v = q(id); if (v) specifications[id] = v; });
+        var payload = {
+          category: category,
+          contactPreference: 'email',
+          requestedDeadline: q('patch_deadline') || null,
+          projectNotes: q('instructions') || null,
+          items: [{ description: workflowTitle + (specSummary ? ' — ' + specSummary : ''), quantity: q('quantity') || '1', specifications: specifications }],
+          fileIds: fileIds,
+        };
+        var r2 = await fetch('/api/quotes/request/', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(payload) });
+        if (r2.status === 401) { stashDraft(); window.location.href = '/signup/?next=/get-a-quote/'; return new Response(JSON.stringify({ error: 'Sign in required.' }), { status: 401, headers: { 'content-type': 'application/json' } }); }
+        var data2 = await r2.json().catch(function() { return {}; });
+        if (r2.ok && data2 && data2.reference) clearDraft();
+        return new Response(JSON.stringify(data2), { status: r2.status, headers: { 'content-type': 'application/json' } });
+      })().then(function(res) {
         return res.json().then(function(data) {
           return { ok: res.ok, data: data };
         }).catch(function() {
@@ -1221,7 +1252,7 @@ const {
         });
       }).then(function(result) {
         var data = result.data;
-        if (!result.ok || !data || data.success !== true || !data.reference) {
+        if (!result.ok || !data || !data.reference) {
           var errText = data && (data.error || data.message)
             ? String(data.error || data.message)
             : 'We could not record this quote request. Please try again or email quotes@meridianstitchworks.com.';
