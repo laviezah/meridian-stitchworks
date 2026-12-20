@@ -1,0 +1,90 @@
+---
+import AuthenticatedLayout from '../../layouts/AuthenticatedLayout.astro';
+import { createSupabaseServerClient } from '../../lib/supabase/server';
+import { getSession, requireRole } from '../../lib/auth/session';
+
+export const prerender = false;
+const id = Astro.params.id ?? '';
+
+const supabase = createSupabaseServerClient(Astro.cookies, Astro.request.headers.get('cookie'));
+const ctx = await getSession(supabase);
+if (!ctx.user || !requireRole(ctx, 'manager', 'admin')) return Astro.redirect('/manager/');
+---
+
+<AuthenticatedLayout title="Prepare quote" workspace="Manager" user={ctx.user?.user_metadata} roles={ctx.roles}>
+  <h1 class="text-2xl font-bold text-ivory-100">Prepare quote</h1>
+  <p class="mt-2 text-sm text-ivory-400">Request {id}. Review the work, set pricing, and send it to the customer.</p>
+  <div id="view" class="mt-6 space-y-4 text-ivory-200"><p class="text-sm text-ivory-400">Loading…</p></div>
+</AuthenticatedLayout>
+
+<script>
+  const id = location.pathname.split('/').pop();
+  const el = document.getElementById('view');
+  const money = (n) => '$' + Number(n || 0).toFixed(2);
+  const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+  async function prepare(lines) {
+    const r = await fetch(`/api/manager/quote-requests/${id}/quote`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ lines }) });
+    return r;
+  }
+  async function send() {
+    const r = await fetch(`/api/manager/quote-requests/${id}/quote/send`, { method: 'POST' });
+    return r;
+  }
+
+  function form() {
+    return `<form id="pf" class="space-y-3 rounded border border-charcoal-600 bg-charcoal-900/40 p-4 text-sm">
+      <h2 class="font-semibold text-ivory-100">Prepare a quote</h2>
+      <label class="block">Description <input name="description" value="Custom patch" class="mt-1 w-full rounded border border-charcoal-600 bg-charcoal-800 px-2 py-1 text-ivory-100" /></label>
+      <div class="grid grid-cols-2 gap-3">
+        <label class="block">Quantity <input name="quantity" type="number" min="1" value="1" class="mt-1 w-full rounded border border-charcoal-600 bg-charcoal-800 px-2 py-1 text-ivory-100" /></label>
+        <label class="block">Unit price (USD) <input name="unit_price" type="number" min="0" step="0.01" value="0" class="mt-1 w-full rounded border border-charcoal-600 bg-charcoal-800 px-2 py-1 text-ivory-100" /></label>
+      </div>
+      <label class="block">Turnaround <input name="turnaround_text" placeholder="e.g. 1 week" class="mt-1 w-full rounded border border-charcoal-600 bg-charcoal-800 px-2 py-1 text-ivory-100" /></label>
+      <button class="rounded bg-gold-500 px-4 py-2 font-semibold text-charcoal-900">Prepare draft</button>
+      <p class="text-xs text-ivory-400">You can edit the price before sending.</p>
+    </form>`;
+  }
+
+  async function load() {
+    const r = await fetch(`/api/quote/${id}`);
+    if (r.status === 403) { el.innerHTML = '<p class="text-sm text-ivory-300">You do not manage this request.</p>'; return; }
+    if (r.status === 404) { el.innerHTML = form(); bind(); return; }
+    if (!r.ok) { el.innerHTML = '<p class="text-sm text-ivory-400">We could not load this request.</p>'; return; }
+    const { quote } = await r.json();
+    const v = quote.quote_versions?.[0];
+    if (!v) { el.innerHTML = form(); bind(); return; }
+    const items = v.quote_version_items ?? [];
+    el.innerHTML = `
+      <div class="rounded border border-charcoal-600 bg-charcoal-900/40 p-4">
+        <div class="flex flex-wrap items-baseline justify-between gap-2">
+          <p class="text-sm text-ivory-400">Quote ${esc(v.version_number)} — ${esc(v.status)}</p>
+          <p class="text-3xl font-bold text-gold-300">${money(v.total)}</p>
+        </div>
+        <ul class="mt-3 divide-y divide-charcoal-700 text-sm">
+          ${items.map((i) => `<li class="flex justify-between gap-4 py-2"><span>${esc(i.description)} <span class="text-ivory-400">(×${i.quantity})</span></span><span class="whitespace-nowrap">${money(i.amount)}</span></li>`).join('')}
+        </ul>
+        ${v.turnaround_text ? `<p class="mt-3 text-sm text-ivory-300">Turnaround: ${esc(v.turnaround_text)}</p>` : ''}
+      </div>
+      ${v.status === 'draft' ? `<div class="flex flex-wrap gap-3">
+          <button id="sendBtn" class="rounded bg-gold-500 px-4 py-2 font-semibold text-charcoal-900">Send quote to customer</button>
+        </div><p class="text-xs text-ivory-400">Sending notifies the customer.</p>`
+        : `<p class="text-sm text-ivory-300">This quote is ${esc(v.status)}.</p>`}
+    `;
+    const sb = document.getElementById('sendBtn');
+    if (sb) sb.addEventListener('click', async () => { sb.disabled = true; const r = await send(); if (r.ok) load(); else alert('Could not send the quote.'); });
+  }
+
+  function bind() {
+    const f = document.getElementById('pf');
+    if (!f) return;
+    f.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const fd = new FormData(f);
+      const lines = [{ description: fd.get('description'), quantity: Number(fd.get('quantity')), unit_price: Number(fd.get('unit_price')), service_category: 'patches' }];
+      const r = await prepare(lines);
+      if (r.ok) load(); else alert('Could not prepare the quote.');
+    });
+  }
+  load();
+</script>

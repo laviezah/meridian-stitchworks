@@ -9,7 +9,7 @@ export interface Props {
 const {
   defaultService = 'digitizing',
   title = 'Configure Your Commercial Production Project',
-  subtitle = 'Select your service workflow, upload artwork files, and specify production parameters. Our master digitizers and craft specialists return guaranteed quotes with exact stitch estimates in 1–2 hours.',
+  subtitle = 'Select your service workflow, upload artwork files, and specify production parameters. Our master digitizers and craft specialists provide quotes with exact stitch estimates per project.',
   class: className = '',
 } = Astro.props;
 ---
@@ -313,7 +313,7 @@ const {
         </div>
         <div class="flex items-center gap-2">
           <span class="text-gold-400 font-bold">✓</span>
-          <span>Free Minor Adjustments within 2 Hours</span>
+          <span>Free Minor Adjustments</span>
         </div>
       </div>
     </div>
@@ -402,18 +402,18 @@ const {
             <label for="quantity" class="block text-xs font-medium text-ivory-200">
               Patch Production Quantity *
             </label>
-            <span class="text-[10px] font-mono text-gold-400">50 pcs MOQ</span>
+            <span class="text-[10px] font-mono text-gold-400">Quantity</span>
           </div>
           <input 
             type="text" 
             id="quantity" 
             name="quantity" 
-            placeholder="e.g., 100 patches, 50 pcs MOQ, or 2,500+ pcs (or 1 file)" 
+            placeholder="e.g., 100 patches, Quantity, or 2,500+ pcs (or 1 file)" 
             class="w-full bg-charcoal-900 border border-charcoal-700 rounded-md px-3.5 py-2.5 text-sm text-ivory-100 focus:outline-none focus:border-gold-400 focus:ring-1 focus:ring-gold-400/50 placeholder-charcoal-600 transition-colors"
           />
           {/* Quick preset buttons for quantity tiers */}
           <div class="flex flex-wrap gap-1.5 mt-2">
-            <button type="button" class="qty-pill text-[10px] font-mono px-2 py-0.5 rounded bg-charcoal-800 text-ivory-300 hover:bg-gold-500/20 hover:text-gold-300 border border-charcoal-700 transition-colors" data-qty="50 patches">50 MOQ</button>
+            <button type="button" class="qty-pill text-[10px] font-mono px-2 py-0.5 rounded bg-charcoal-800 text-ivory-300 hover:bg-gold-500/20 hover:text-gold-300 border border-charcoal-700 transition-colors" data-qty="50 patches">50+</button>
             <button type="button" class="qty-pill text-[10px] font-mono px-2 py-0.5 rounded bg-charcoal-800 text-ivory-300 hover:bg-gold-500/20 hover:text-gold-300 border border-charcoal-700 transition-colors" data-qty="100 patches">100 pcs</button>
             <button type="button" class="qty-pill text-[10px] font-mono px-2 py-0.5 rounded bg-charcoal-800 text-ivory-300 hover:bg-gold-500/20 hover:text-gold-300 border border-charcoal-700 transition-colors" data-qty="250 patches">250 pcs</button>
             <button type="button" class="qty-pill text-[10px] font-mono px-2 py-0.5 rounded bg-charcoal-800 text-ivory-300 hover:bg-gold-500/20 hover:text-gold-300 border border-charcoal-700 transition-colors" data-qty="500 patches">500 pcs</button>
@@ -1293,7 +1293,7 @@ const {
           '<svg class="w-4 h-4 text-gold-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">' +
           '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />' +
           '</svg>' +
-          '<span>Estimated Response Time: 1–2 Business Hours</span>' +
+          '<span>Estimated Response Time: per project</span>' +
           '</div>' +
           '<p class="text-xs text-ivory-300 leading-relaxed">' +
           'Thank you for your commercial request. Our senior digitizers are analyzing your file (' + fileAttached + ') for stitch density, underlay sequencing, and fabric push-pull compensation. A production estimate and digital run sheet will be delivered to <strong class="text-ivory-100 font-mono">' + safeEmail + '</strong>.' +

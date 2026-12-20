@@ -162,7 +162,7 @@ export const SERVICES_LIST: ServiceItem[] = [
   {
     index: '01',
     title: 'Domestic-Grade Embroidery Digitizing',
-    meta: '4–12 hr US turnaround · Free unlimited edits',
+    meta: 'Turnaround and revision terms confirmed at quote',
     description:
       'Manual node-by-node pathing built for American decorators who refuse outsourced auto-trace garbage. Calibrated for stitch angle, pull compensation, minimal trims, and heavy workwear or structured headwear.',
     deliverables: [
@@ -177,13 +177,13 @@ export const SERVICES_LIST: ServiceItem[] = [
   {
     index: '02',
     title: 'Patriotic, Tactical & Heritage Custom Patches',
-    meta: '25 unit minimum · Setup waived at 100+ pcs',
+    meta: 'Order minimum and setup terms confirmed at quote',
     description:
       'Heavy-duty patches built to exact Pantone red, white, navy, and tactical thread specs. Choose classic merrowed twill, high-detail woven labels, molded 3D PVC, or heavyweight varsity chenille.',
     deliverables: [
       'Physical pre-production sew-out proof photo',
       'Sew-on, heat-seal, 3M stick, or tactical Velcro',
-      'Made-in-USA blank sourcing & strict QC',
+      'Blank sourcing & strict QC',
     ],
     actionLabel: 'Configure Custom Patches',
     targetMode: 'patches',
@@ -207,7 +207,7 @@ export const SERVICES_LIST: ServiceItem[] = [
   {
     index: '04',
     title: 'Vector Redraw & Screen-Print Separations',
-    meta: 'Flat $22 rate · AI, EPS, PDF & CDR',
+    meta: 'AI, EPS, PDF & CDR · quote per file',
     description:
       'Turn rough sketches, vintage emblems, or low-res artwork into razor-sharp Bezier vectors ready for domestic screen printing, DTF transfers, vinyl decals, and campaign signage.',
     deliverables: [

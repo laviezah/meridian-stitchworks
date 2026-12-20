@@ -10,27 +10,27 @@ interface ServicesSectionProps {
 const PRICING_MODELS = [
   {
     tier: 'Logo & Left Chest Digitizing',
-    rate: '$18 flat',
-    turnaround: '12 hrs standard · 4 hrs rush (+$12)',
+    rate: 'Quote per project',
+    turnaround: 'Confirmed per project',
     formats: 'DST, PES, EXP, JEF, VP3 + EMB',
   },
   {
     tier: 'Jacket Back & Full Crest',
-    rate: '$58 flat',
-    turnaround: '12–24 hrs · Free resize & edits',
+    rate: 'Quote per project',
+    turnaround: 'Confirmed per project',
     formats: 'All industrial & home formats + PDF run sheet',
   },
   {
     tier: 'File Conversion & Vector Redraw',
-    rate: '$22 flat',
-    turnaround: '2–6 hrs · Manual pen-tool redraw',
+    rate: 'Quote per project',
+    turnaround: 'Confirmed per project',
     formats: 'Accepts JPG, PNG, PDF, Sketch → AI, EPS, SVG, DST',
   },
   {
     tier: 'Custom Patch Manufacturing',
-    rate: 'From $1.39 / pc',
-    turnaround: '6–14 business days · Free digital sew-out',
-    formats: '25 pc min · Setup waived at 100+ twill/woven pcs',
+    rate: 'Quote per project',
+    turnaround: 'Confirmed per project',
+    formats: 'Blank sourcing & strict QC',
   },
 ];
 
@@ -149,7 +149,7 @@ export function ServicesSection({ onSelectService }: ServicesSectionProps) {
               </div>
               <div>
                 <p className="font-semibold text-[#0F1B2D]">Shop-Direct Margin</p>
-                <p className="text-[#425166] mt-0.5">Transparent USD rate card with duties-cleared North America shipping</p>
+                <p className="text-[#425166] mt-0.5">Transparent per-project pricing with duties-cleared shipping</p>
               </div>
             </div>
           </div>
@@ -159,10 +159,10 @@ export function ServicesSection({ onSelectService }: ServicesSectionProps) {
         <div className="bg-white border border-[#0F233F]/12 rounded-lg overflow-hidden">
           <div className="px-6 sm:px-8 py-5 bg-[#0F233F] text-white flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <h3 className="font-display text-lg font-semibold tracking-tight text-white">
-              Published Rate Card &amp; Turnaround Schedule (USD)
+              Service Options &amp; Turnaround (confirmed at quote)
             </h3>
             <p className="text-xs text-[#D5DCE6]">
-              Free US &amp; Canada shipping on patches · Accepts PNG, JPG, PDF, AI, EPS, SVG, DST, EMB
+              Shipping quoted per order · Accepts PNG, JPG, PDF, AI, EPS, SVG, DST, EMB
             </p>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-[#0F233F]/10">

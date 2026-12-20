@@ -13,6 +13,10 @@
     "test:seo": "node scripts/verify-dist.mjs",
     "test:e2e": "node tests/e2e-runner.mjs",
     "test:rls": "node --env-file=.env.local tests/rls-denial-suite.mjs",
+    "test:manager:pure": "node --experimental-strip-types tests/manager-review.test.mjs",
+    "test:manager:db": "node --experimental-strip-types --env-file=.env.local tests/manager-queue.test.mjs",
+    "test:manager": "npm run test:manager:pure && npm run test:manager:db",
+    "test:e2e:api": "node --env-file=.env.local tests/api-e2e.test.mjs",
     "test": "npm run check && astro build && node scripts/verify-dist.mjs"
   },
   "dependencies": {

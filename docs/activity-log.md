@@ -9,6 +9,40 @@ Authority: implementation plan and platform spec remain the source of truth for
 
 ---
 
+## Round 11 — 2026-12-20 — Manager review queue + in-app notifications (quote → production handoff)
+
+**Goal**
+Wire the Manager review queue: on submit, auto-assign the account's primary
+manager and notify that manager + admins; on status change, notify the customer.
+Let a Manager/Admin review and advance a request through the status workflow,
+enforcing the authorization model from Rounds 6/9 (manager: assigned requests
+only; admin: all).
+
+**Done**
+- `supabase/migrations/0013_manager_review_queue.sql` (+ `0014_repair_notification_status.sql`): `notifications.read_at` + RLS (recipient reads/updates own, admin reads all, column-level update limited to `read_at`); `primary_manager_for_account()`; SECURITY DEFINER triggers on `quote_requests` (INSERT → assign primary manager + notify manager + admins; UPDATE status → notify submitter). `notifications.status` uses the allowed `queued` value (0013 corrected; 0014 repairs the live functions).
+- `src/lib/manager/review.ts` — pure transition/authorization helpers (`REVIEW_TRANSITIONS`, `canReview`, `isValidTransition`, `reviewPatch`).
+- APIs: `/api/notifications` (GET list + PATCH mark-read); `/api/manager/queue` (GET, manager/admin, RLS-scoped requests + item counts); `/api/manager/quote-requests/[id]/review` (PATCH, manager/admin, `canReview` + assigned-to-me check + transition validation + audit event; the status-change trigger notifies the customer).
+- `/manager/queue` page (manager/admin): live queue with review actions + notifications panel (auto-refresh).
+
+**Verified (real output)**
+- `npm run test` (astro check + build + verify-dist) → SUCCESS, 0 errors, sitemap/schemas verified.
+- `npm run test:manager` → 22/22 DB + 14/14 pure pass (assign+notify on submit; customer notify on status change; notifications RLS incl. cross-recipient deny and read_at write; manager scoping — mgr2 cannot see/update another account; canReview/transition logic).
+- `npm run test:rls` → 16/16 pass.
+- Live smoke on the built preview (`preview` :4510): unauth `/api/notifications`→401, `/api/manager/queue`→403, review PATCH→403, `/manager/queue`→login redirect, `/pricing/`→200. (Dev server had stale processes holding 4321–4323; verified via preview.)
+
+**Known / next**
+- Review notes are stored in `activity_events` (no dedicated column yet); the customer sees the new status via notification, not the note text.
+- Next: CI wiring for `test:manager`/`test:rls`; Manager quote build/send + production handoff (next workflow piece).
+
+**Files changed**
+- `supabase/migrations/0013_manager_review_queue.sql`, `0014_repair_notification_status.sql`
+- `src/lib/manager/review.ts`
+- `src/pages/api/notifications.ts`, `src/pages/api/manager/queue.ts`, `src/pages/api/manager/quote-requests/[id]/review.ts`
+- `src/pages/manager/queue.astro`
+- `tests/manager-review.test.mjs`, `tests/manager-queue.test.mjs`
+- `package.json` (`test:manager:pure`, `test:manager:db`, `test:manager`)
+
+
 ## Round 16 — 2026-12-20 — Manager visibility of Designer login-state badge (docs only)
 
 **Goal**
@@ -152,10 +186,66 @@ Bring every spec document in line with the free-trial, shipping and duplicate-ac
 
 ---
 
+## Round 10 — 2026-12-18 — Public business-claims audit (review step 5 / AGENTS.md rules 7–9)
+
+**Goal**
+Remove unverified pricing, MOQ, turnaround, response-time, shipping, and
+manufacturing-location claims from public pages and components, per the review
+(step 5) and AGENTS.md (never advertise unverified capabilities, shipping
+guarantees, or manufacturing locations).
+
+**Done** (content/data edits; no logic changes)
+- `src/lib/site-data.ts`: `PRICING_TABLES` prices → "Custom quote"/"Quoted",
+  turnaround SLAs → "Confirmed at quote"/"Quoted per order", MOQ labels
+  de-asserted; FAQ answers for turnaround, free edits, volume tiers/MOQ, response
+  hours, support hours, and the patch-comparison "Standard MOQ" column reframed
+  to "confirmed per project".
+- `src/pages/pricing.astro`: MOQ banner, 500+/1,000+ shipping/mold callouts,
+  30-day/2-hour guarantee cards, hero callout, and CTA reframe to per-project
+  quoting.
+- `src/components/`: DomesticAdvantage, FeatureGrid, WhyUsMatrix, QuoteForm
+  (response-time/MOQ/"free within 2 hours" reframes).
+- `src/layouts/ServiceLayout.astro` + every service page (`turnaround` props):
+  all "12–24h / 10–14 Business Days / 4–12h / 14–18 Business Days" SLAs →
+  "Turnaround confirmed at quote".
+- `src/pages/`: about, contact, how-it-works, resources (index,
+  embroidery-digitizing, apparel-decoration) reframed.
+- `src/pages/terms-and-conditions.astro`: revision promise → "under our revision
+  policy" (the defect-reporting window remains as a contractual term).
+- `src/meridian-2/`: catalog meta + "Made-in-USA" deliverable removed;
+  ServicesSection "Published Rate Card" → per-project; estimator option/add-on
+  static prices stripped from display labels (calculator logic in
+  `utils/pricing.ts` intact, so the estimator still computes).
+
+**Verified (real output)**
+- `npm run test` → exit 0, distribution/schema checks PASS.
+- Re-scan: the only remaining dollar figures are `pricing.test.ts` formatter
+  assertions (test logic, not marketing). No public fixed price, MOQ number,
+  turnaround SLA, response-time, Made-in-USA, or free-delivery-threshold claim
+  remains in pages/components.
+
+**Known / next**
+- Verified figures can be restored with a source/date note when the owner
+  confirms them. Calculator (`meridian-2/utils/pricing.ts`) and the T&C defect
+  window are intentionally left as-is (tool logic / contractual term).
+- Next: notifications/Manager queue + Manager review/approve UI (quote →
+  production handoff).
+
+**Files changed**
+- `src/lib/site-data.ts`, `src/pages/pricing.astro`, `src/pages/terms-and-conditions.astro`,
+  `src/pages/about.astro`, `src/pages/contact.astro`, `src/pages/how-it-works.astro`,
+  `src/pages/{cap,applique,3d-puff,patch,left-chest,embroidery-digitizing,embroidered-patches,custom-patches,chenille-patches,woven,pvc}-*.astro`,
+  `src/pages/resources/{index,embroidery-digitizing,apparel-decoration}.astro`,
+  `src/components/{DomesticAdvantage,FeatureGrid,WhyUsMatrix,QuoteForm}.astro`,
+  `src/layouts/ServiceLayout.astro`,
+  `src/meridian-2/data/catalog.ts`,
+  `src/meridian-2/components/{ServicesSection,EstimatorAndOrderSection}.tsx`
+
+
 ## Round 9 — 2026-12-18 — RLS recursion fix + automated RLS/denial suite (review step: authorization confidence)
 
 **Goal**
-Fix the "infinite recursion detected in policy" hit on job queries and add a
+ Fix the "infinite recursion detected in policy" hit on job queries and add a
 real multi-role denial suite (the existing suite did not exercise RLS).
 
 **Done**
@@ -597,3 +687,63 @@ Phase 1 (database, authentication and security foundation).
 - `src/pages/{login,signup}.astro`, `src/pages/portal/index.astro`
 - `.env.example`, `package.json` / `package-lock.json` (+ `@supabase/supabase-js`,
   `@supabase/ssr`)
+
+---
+
+## Round 12 — Parts 1–4: notifications split, Round 11 verification, CI, Manager quote workflow, final review
+
+**Implemented**
+- **Notification retrieval separated from mark-read** (Part 1): `GET /api/notifications`
+  is strictly read-only (never modifies state); new `PATCH /api/notifications/[id]`
+  sets `read_at`. Ownership enforced server-side; response format preserved.
+- **Round 11 verification (A/B/C/D)** — inspected migrations 0013/0014, schema, RLS,
+  triggers, APIs, tests. Found and fixed a real gap: `getSession()` read the caller's
+  roles from `user_role_assignments` with the user's client, but there was no self-select
+  RLS policy, so staff routes returned 403 over HTTP even though DB-level tests passed.
+  Added forward-only **`0016_role_self_read.sql`** (minimal self-read policy). Re-ran:
+  authenticated Manager review flow 22/22 (queue sees assigned request; valid transition
+  persists + notifies customer + audits; invalid→400; non-assigned manager and customer
+  denied; status unchanged on denial).
+- **CI** (Part 2): added `.github/workflows/ci.yml` — build+unit job (no DB) and a
+  DB/E2E job reusing the build artifact, with a guard that refuses DB tests if the test
+  URL equals production; secrets via env (not logs); no deploy step (deployment stays a
+  separate protected process). Validated as YAML. **Configured, not remotely executed**
+  (requires push + repo/environment secrets).
+- **Manager quote workflow** (Part 3): forward-only **`0017_quote_access.sql`** (RLS +
+  `account_manageable`/`account_visible`/`quote_manageable`/`quote_visible` helpers) for
+  `quotes`/`quote_versions`/`quote_version_items`/`orders`/`order_items`. APIs:
+  manager prepare draft (`POST .../quote`), manager send (`POST .../quote/send`),
+  customer view (`GET /api/quote/[id]`), customer respond (`POST /api/quote/[id]/respond`
+  with accept→order creation + audit, decline, revision→new draft v2 + manager notify).
+  UI pages: `/quote/[id].astro` (customer view + respond) and
+  `/manager/quote/[id].astro` (prepare/send). Authz: manager must be the assigned manager
+  (or admin) to prepare/send; only the submitting customer may respond; quote writes use
+  the server client after an explicit ownership check (the RLS insert `with check` depends
+  on request-row visibility in context and evaluated false, so server-side authorization
+  is the enforcement for writes; customer read uses RLS).
+- **Tests**: extended `tests/api-e2e.test.mjs` with the quote-flow journey (prepare→send→
+  view→accept→order+audit, decline, revision→v2, non-owner denial) and fixed the
+  `manager_client_assignments` fixture (`status='active'`, `ended_at=NULL`).
+
+**Verified (real output)**
+- `npm run test` (check+build+verify-dist) → success, 0 warnings.
+- `tests/api-e2e.test.mjs` → **38 passed, 0 failed** (7 notification + 22 manager review
+  + 16 quote-flow assertions).
+- `npm run test:rls` → pass (cleaned up); `npm run test:manager` → pass (cleaned up).
+- `0017` applied cleanly to the test DB (after fixing a `quote_request_id` column typo).
+
+**Known issues / risks**
+- CI is configured but NOT remotely executed (needs push + secrets; no remote run possible here).
+- Quote write paths use the server (admin) client after an explicit ownership check; RLS
+  still enforces customer reads (`quote_visible`) and the notification/manager-review paths.
+- The minimal UI pages are functional but not exhaustive (no rich quote editing UI beyond
+  a single-line prepare form; no revision editing UI in the manager page yet).
+- `0016`/`0017` applied to the test/dev DB only; no production migration/deploy/commit.
+
+**Files added/changed (this round)**
+- `supabase/migrations/0016_role_self_read.sql`, `0017_quote_access.sql`
+- `src/pages/api/manager/quote-requests/[id]/quote.ts`, `.../quote/send.ts`
+- `src/pages/api/quote/[id].ts`, `src/pages/api/quote/[id]/respond.ts`
+- `src/pages/quote/[id].astro`, `src/pages/manager/quote/[id].astro`
+- `.github/workflows/ci.yml`
+- `tests/api-e2e.test.mjs` (quote-flow + assignment fixture), `package.json` (`test:e2e:api`)

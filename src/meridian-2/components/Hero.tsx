@@ -47,7 +47,7 @@ export function Hero({ onStartOrder }: HeroProps) {
             <div className="lg:col-span-6 flex flex-col justify-between py-2">
               <div>
                 <p className="text-xs font-medium text-[#F2BDC4] mb-4">
-                  American Craft Digitizing · Made-in-USA Patch Standards
+                  American Craft Digitizing · Patch Standards
                 </p>
 
                 <h1 className="font-display text-[clamp(2.35rem,4.3vw,3.9rem)] font-bold leading-[1.04] tracking-tight text-white [text-wrap:balance] mb-6">

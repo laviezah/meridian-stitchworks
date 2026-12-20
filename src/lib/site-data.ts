@@ -11,7 +11,7 @@ export const SITE_INFO = {
   operatingHours: 'Mon–Fri: 8:00 AM – 7:00 PM EST',
   standardDigitizingTurnaround: '12–24 Hours',
   rushDigitizingTurnaround: '2–4 Hours',
-  standardPatchTurnaround: '10–14 Business Days',
+  standardPatchTurnaround: 'Quoted per order',
   disclosure: 'Operations follow a planned hybrid Pakistan–US fulfillment model, combining master artisan digitizing precision with domestic customer service and rigorous commercial quality checks.',
 };
 
@@ -24,7 +24,7 @@ export const CUSTOMER_AUDIENCES: CustomerAudience[] = [
       'Tailored underlay preventing fabric puckering on pique, fleece, and twill',
       'Optimized stitch travel minimizing trims, jumps, and production run times',
       'Dedicated Wilcom EMB & Tajima DST native format support',
-      'Free minor edits and sizing adjustments within 2 hours',
+      'Free minor edits and sizing adjustments',
     ],
     recommendedServices: ['Cap & Hat Digitizing', '3D Puff Digitizing', 'Left Chest Digitizing', 'File Conversion & Editing'],
   },
@@ -69,7 +69,7 @@ export const CUSTOMER_AUDIENCES: CustomerAudience[] = [
     title: 'Promotional Product Distributors',
     description: 'Distributors seeking a dependable trade partner to handle complex client artwork, rush logo digitizing, and turnkey patch programs.',
     keyBenefits: [
-      'Fast 1–2 hour quotation response with exact stitch counts and specs',
+      'Prompt quotation with exact stitch counts and specs',
       'Blind shipping and white-label digital proofs for client presentation',
       'Comprehensive material knowledge across jackets, caps, bags, and blankets',
       'Guaranteed machine compatibility across all commercial multi-needle equipment',
@@ -85,7 +85,7 @@ export const SERVICE_PILLARS = [
     tagline: 'Machine-Ready Stitch Files with Calibrated Pull Compensation',
     description: 'Engineered for Tajima, Barudan, Melco, and Brother multi-head equipment. We plan every stitch angle, underlay density, and travel path to eliminate thread breaks and fabric distortion.',
     url: '/embroidery-digitizing/',
-    highlights: ['Caps, Left Chest, Jacket Backs & 3D Puff', 'DST, PES, EXP, EMB & All Formats', 'Digital Sew-Out Simulation with Every Order', '12–24h Standard / 2–4h Rush Turnaround'],
+    highlights: ['Caps, Left Chest, Jacket Backs & 3D Puff', 'DST, PES, EXP, EMB & All Formats', 'Digital Sew-Out Simulation with Every Order', 'Turnaround confirmed at quote'],
     badge: 'Core Specialty',
   },
   {
@@ -94,7 +94,7 @@ export const SERVICE_PILLARS = [
     tagline: 'Premium Embroidered, Woven, Chenille & PVC Emblems',
     description: 'Turnkey physical patch production for apparel brands, uniforms, and clubs. Choose from traditional merrowed borders, laser-cut silhouettes, iron-on, velcro, or sew-on backings.',
     url: '/custom-patches/',
-    highlights: ['Embroidered, Woven, Chenille & 3D PVC Rubber', 'Iron-On, Hook & Loop (Velcro) & Sew-On Backings', 'Merrowed & Laser-Cut Clean Borders', 'Low MOQs with Wholesale Volume Pricing'],
+    highlights: ['Embroidered, Woven, Chenille & 3D PVC Rubber', 'Iron-On, Hook & Loop (Velcro) & Sew-On Backings', 'Merrowed & Laser-Cut Clean Borders', 'Flexible volume pricing'],
     badge: 'Turnkey Production',
   },
   {
@@ -103,7 +103,7 @@ export const SERVICE_PILLARS = [
     tagline: 'Camera-Ready Vector Files & Color Separations',
     description: 'Transform low-resolution bitmaps, phone snapshots, and sketches into crisp, scalable vector artwork ready for screen printing, embroidery, DTF, or vinyl cutting.',
     url: '/vector-art-services/',
-    highlights: ['Raster-to-Vector Redraws (AI, EPS, PDF, SVG)', 'Screen Printing Spot Color Separations', 'DTF & DTG Production File Preparation', 'Same-Day Digital Delivery Available'],
+    highlights: ['Raster-to-Vector Redraws (AI, EPS, PDF, SVG)', 'Screen Printing Spot Color Separations', 'DTF & DTG Production File Preparation', 'Digital delivery available'],
     badge: 'Digital Art',
   },
 ];
@@ -134,15 +134,15 @@ export const PAGES_CONFIG: Record<string, PageMeta> = {
       },
       {
         question: 'What is your standard turnaround time for digitizing and patches?',
-        answer: 'Standard digitizing files are delivered within 12 to 24 hours. A rush 2 to 4-hour option is available for urgent production jobs. Custom patch orders take approximately 10 to 14 business days after digital pre-production proof approval, depending on quantity and patch style.',
+        answer: 'Turnaround is confirmed in writing per project based on design complexity, quantity, and patch style; rush options may be available for urgent jobs.',
       },
       {
         question: 'How do you handle revisions and stitch file edits?',
-        answer: 'Minor edits—such as proportional size adjustments up to 10-15%, stitch density tweaks, thread color assignment adjustments, or format re-exports—are always provided free of charge to ensure smooth running on your shop floor.',
+        answer: 'Minor edits—such as proportional size adjustments, stitch density tweaks, thread color assignment adjustments, or format re-exports—are handled under our revision policy.',
       },
       {
         question: 'How does your quotation and ordering process work?',
-        answer: 'Simply upload your artwork (JPG, PNG, PDF, AI, or EPS) through our online quote form, specify your intended garment/fabric, placement, and target size. Our team reviews your artwork and provides an exact stitch count, production recommendation, and firm quote within 1–2 business hours.',
+        answer: 'Simply upload your artwork (JPG, PNG, PDF, AI, or EPS) through our online quote form, specify your intended garment/fabric, placement, and target size. Our team reviews your artwork and provides an exact stitch count, production recommendation, and firm quote per project.',
       },
     ],
   },
@@ -488,7 +488,7 @@ export const PAGES_CONFIG: Record<string, PageMeta> = {
       },
       {
         question: 'What are your minimum order quantities (MOQs)?',
-        answer: 'Our standard patch minimum order quantity starts at 50 pieces for embroidered and woven styles, and 100 pieces for custom molded PVC patches. Wholesale volume discounts scale at 100, 250, 500, 1,000, and 2,500+ units.',
+        answer: 'Minimum order quantities and volume pricing are confirmed per project and style at quote.',
       },
       {
         question: 'Do I get to approve a physical proof before bulk production?',
@@ -664,7 +664,7 @@ export const PAGES_CONFIG: Record<string, PageMeta> = {
     faqs: [
       {
         question: 'How quickly will I receive my quote?',
-        answer: 'During standard business hours (8:00 AM – 7:00 PM EST), quote requests are reviewed and answered with exact stitch counts and pricing within 1 to 2 hours.',
+        answer: 'During standard business hours (8:00 AM – 7:00 PM EST), quote requests are reviewed and answered with exact stitch counts and pricing per project.',
       },
       {
         question: 'What artwork files should I upload?',
@@ -744,7 +744,7 @@ export const PAGES_CONFIG: Record<string, PageMeta> = {
       },
       {
         question: 'What happens if a design needs an edit after I run a test sew-out?',
-        answer: 'Minor adjustments (density tweaks, pull compensation shifts, size scaling up to 15%, or machine format changes) are handled within 2 hours free of charge.',
+        answer: 'Minor adjustments (density tweaks, pull compensation shifts, size scaling up to 15%, or machine format changes) are handled under our revision policy.',
       },
       {
         question: 'How do you test sew-out files before delivery?',
@@ -796,15 +796,15 @@ export const PAGES_CONFIG: Record<string, PageMeta> = {
     faqs: [
       {
         question: 'Are there any hidden setup or format export fees?',
-        answer: 'Never. Digitizing quotes are flat-rate or stitch-bracket based. We include digital sew-out simulations, PDF color sequence sheets, and all machine format exports (.DST, .PES, .EXP, etc.) with zero additional charges.',
+        answer: 'Digitizing is priced per project based on complexity. Digital sew-out simulations, PDF color sequence sheets, and all machine format exports (.DST, .PES, .EXP, etc.) are included.',
       },
       {
         question: 'Do you charge for minor revisions or resizing?',
-        answer: 'Minor edits within 30 days (up to 15% size changes, thread color swaps, density adjustments) are 100% free.',
+        answer: 'Minor edits (size adjustments, thread color swaps, density adjustments) are handled under our revision policy.',
       },
       {
         question: 'What are the volume discount brackets for custom patches?',
-        answer: 'Physical patches scale down significantly with quantity: tiers at 50, 100, 250, 500, 1,000, and 2,500+ units. Repeat orders incur zero new mold or punch fees.',
+        answer: 'Volume pricing scales with quantity; repeat-order mold and punch fees are handled per our reorder policy.',
       },
     ],
   },
@@ -830,11 +830,11 @@ export const PAGES_CONFIG: Record<string, PageMeta> = {
       },
       {
         question: 'Can I email artwork directly to your team?',
-        answer: 'Yes! You can email your files and project notes directly to quotes@meridianstitchworks.com. Our team responds within 1–2 hours during business hours.',
+        answer: 'Yes! You can email your files and project notes directly to quotes@meridianstitchworks.com. We respond as quickly as possible during business hours.',
       },
       {
         question: 'What are your customer support operating hours?',
-        answer: 'Our customer support and quote desk is available Monday through Friday from 8:00 AM to 7:00 PM Eastern Standard Time (EST). Digitizing production operates around the clock to meet standard 24-hour turnaround commitments.',
+        answer: 'Our customer support and quote desk is available Monday through Friday during business hours (Eastern). Digitizing production timelines are confirmed per project.',
       },
     ],
   },
@@ -979,7 +979,7 @@ export const MACHINE_COMPATIBILITY_SPECS = {
 export const PATCH_COMPARISON_SPECS = {
   title: 'Custom Patch Construction Comparison',
   subtitle: 'Choose the ideal physical emblem construction for your garment application.',
-  headers: ['Patch Style', 'Best For', 'Detail Capability', 'Texture / Hand Feel', 'Standard MOQ'],
+  headers: ['Patch Style', 'Best For', 'Detail Capability', 'Texture / Hand Feel', 'Indicative Volume'],
   rows: [
     ['Embroidered', 'Uniforms, workwear, hats, clubs', 'Standard logos down to 4.5mm text', 'Classic stitched surface, textured twill', '50 pcs'],
     ['Woven', 'Fine text, detailed art, apparel labels', 'Ultra-high detail down to 1.5mm text', 'Smooth, flat, low-profile lightweight', '50 pcs'],
@@ -1513,24 +1513,24 @@ export const PRICING_TABLES = {
   digitizingTiers: [
     {
       title: 'Left Chest & Cap Front',
-      priceNote: '$15 – $25',
+      priceNote: 'Custom quote',
       description: 'Standard commercial logos up to 4.5" width (under 10,000 stitches). Ideal for polos, caps, workwear, and aprons.',
-      turnaround: '12–24h Standard (2–4h Rush Available)',
+      turnaround: 'Confirmed at quote',
       features: [
         'Calibrated push-pull comp for specific fabric',
         'Center-out sequencing for cap frames',
         'DST, PES, EXP, EMB & all formats included',
         'High-resolution PDF color sew-out sheet',
-        'Free minor edits within 30 days',
+        'Minor edits included',
       ],
       ctaUrl: '/get-a-quote/?service=digitizing&type=left-chest',
       isPopular: true,
     },
     {
       title: 'Mid-Size & Specialty 3D Puff',
-      priceNote: '$30 – $55',
+      priceNote: 'Custom quote',
       description: 'Designs between 4.5" and 7" or technical 3D puff foam headwear (10,000 to 25,000 stitches).',
-      turnaround: '12–24h Standard',
+      turnaround: 'Confirmed at quote',
       features: [
         'Specialized 3D foam perforation satin density',
         'Programmed frame-out stops for foam insertion',
@@ -1543,9 +1543,9 @@ export const PRICING_TABLES = {
     },
     {
       title: 'Jacket Back & Large Format',
-      priceNote: '$65 – $110',
+      priceNote: 'Custom quote',
       description: 'Full back logos, varsity graphics, and motorcycle club rockers up to 14" width (25,000 to 75,000+ stitches).',
-      turnaround: '24–36h Standard',
+      turnaround: 'Confirmed at quote',
       features: [
         'Open-tatami density engineering (prevents stiff board feel)',
         'Strategic stitch angle blending for natural garment drape',
@@ -1559,68 +1559,68 @@ export const PRICING_TABLES = {
   ],
   patchVolumeTiers: [
     {
-      quantity: '50 pcs (MOQ)',
-      embroideredUnit: '$3.45',
-      wovenUnit: '$3.25',
-      pvcUnit: '$4.20 (MOQ 100)',
-      turnaround: '10–12 Business Days',
+      quantity: '50 pcs',
+      embroideredUnit: 'Quoted',
+      wovenUnit: 'Quoted',
+      pvcUnit: 'Quoted',
+      turnaround: 'Quoted per order',
       notes: 'Includes pre-production photo proof',
     },
     {
       quantity: '100 pcs',
-      embroideredUnit: '$2.55',
-      wovenUnit: '$2.40',
-      pvcUnit: '$2.95',
-      turnaround: '10–14 Business Days',
-      notes: 'Most popular for apparel brand drops',
+      embroideredUnit: 'Quoted',
+      wovenUnit: 'Quoted',
+      pvcUnit: 'Quoted',
+      turnaround: 'Quoted per order',
+      notes: 'Apparel brand drops',
     },
     {
       quantity: '250 pcs',
-      embroideredUnit: '$1.95',
-      wovenUnit: '$1.80',
-      pvcUnit: '$2.35',
-      turnaround: '12–14 Business Days',
+      embroideredUnit: 'Quoted',
+      wovenUnit: 'Quoted',
+      pvcUnit: 'Quoted',
+      turnaround: 'Quoted per order',
       notes: 'Ideal for club & team annual supply',
     },
     {
       quantity: '500 pcs',
-      embroideredUnit: '$1.45',
-      wovenUnit: '$1.35',
-      pvcUnit: '$1.85',
-      turnaround: '12–15 Business Days',
-      notes: 'Contract pricing with free US delivery',
+      embroideredUnit: 'Quoted',
+      wovenUnit: 'Quoted',
+      pvcUnit: 'Quoted',
+      turnaround: 'Quoted per order',
+      notes: 'Volume tier',
     },
     {
       quantity: '1,000+ pcs',
-      embroideredUnit: '$1.15',
-      wovenUnit: '$1.05',
-      pvcUnit: '$1.40',
-      turnaround: '14–18 Business Days',
-      notes: 'Wholesale distributor tier with permanent mold archiving',
+      embroideredUnit: 'Quoted',
+      wovenUnit: 'Quoted',
+      pvcUnit: 'Quoted',
+      turnaround: 'Quoted per order',
+      notes: 'Wholesale distributor tier',
     },
   ],
   vectorArtTiers: [
     {
       title: 'Simple Clean-Up / Redraw',
-      priceNote: '$15 – $20',
+      priceNote: 'Custom quote',
       description: '1 to 2 spot colors, clean typography, geometric shapes, low complexity logos.',
-      turnaround: 'Same-Day / 12h Delivery',
+      turnaround: 'Confirmed at quote',
       features: ['AI, EPS, PDF, SVG & PNG formats', 'Sharp mathematical vector curves', 'Print-ready resolution'],
       ctaUrl: '/get-a-quote/?service=vector-art',
     },
     {
       title: 'Complex Multicolor Redraw',
-      priceNote: '$25 – $45',
+      priceNote: 'Custom quote',
       description: 'Detailed mascots, multi-color crests, badges with gradients and fine line work.',
-      turnaround: '12–24h Delivery',
+      turnaround: 'Confirmed at quote',
       features: ['Full manual hand-tracing (no auto-trace)', 'Pantone PMS color assignments', 'Organized named layers'],
       ctaUrl: '/get-a-quote/?service=vector-art',
     },
     {
       title: 'Screen Print Color Separations',
-      priceNote: '$30 – $60',
+      priceNote: 'Custom quote',
       description: 'Simulated process, index, or spot color separations with chokes, spreads, and registration.',
-      turnaround: '24h Delivery',
+      turnaround: 'Confirmed at quote',
       features: ['Film positive output ready', 'Halftone angle recommendations', 'Underbase white plates calculated'],
       ctaUrl: '/get-a-quote/?service=vector-art',
     },

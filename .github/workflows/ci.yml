@@ -1,0 +1,78 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+# No deploy/deploy-step in this workflow: deployment remains a separate,
+# protected release process. This workflow only verifies.
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-and-unit:
+    name: Build + unit/verify (no DB)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Install
+        run: npm ci
+      - name: Check + build + verify-dist (no database)
+        run: npm run test
+      - name: Upload build artifact (reused by DB/E2E job to avoid duplicate builds)
+        uses: actions/upload-artifact@v4
+        with:
+          name: dist-build
+          path: dist
+          retention-days: 1
+
+  db-and-e2e:
+    name: DB suites + authenticated API E2E (isolated test DB)
+    runs-on: ubuntu-latest
+    needs: build-and-unit
+    # Requires a SEPARATE, isolated Supabase test project via repository
+    #/environment secrets. These are never logged. A guard below refuses to run
+    # if the test target resolves to the production project.
+    env:
+      SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+      SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+      SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
+      PROD_SUPABASE_URL: ${{ secrets.PROD_SUPABASE_URL }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Install
+        run: npm ci
+      - name: Download build artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: dist-build
+          path: dist
+      - name: Guard - refuse to run DB tests against production
+        run: |
+          node -e '
+            const test = (process.env.SUPABASE_URL || "").replace(/\/$/, "");
+            const prod = (process.env.PROD_SUPABASE_URL || "").replace(/\/$/, "");
+            if (!test) { console.log("::warning::No SUPABASE_URL test secret; skipping DB-dependent jobs."); process.exit(0); }
+            if (prod && test === prod) { console.error("::error::Test database URL equals production URL. Refusing to run destructive DB tests."); process.exit(1); }
+            console.log("Test DB target OK (not production).");
+          '
+      - name: Manager suites (pure + DB)
+        run: npm run test:manager
+      - name: RLS denial suite
+        run: npm run test:rls
+      - name: Authenticated API E2E (notifications + manager review)
+        run: npm run test:e2e:api

@@ -228,10 +228,10 @@ export function EstimatorAndOrderSection({
                     onChange={(e) => onPlacementChange(e.target.value as DigitizingPlacement)}
                     className="w-full px-3.5 py-2.5 text-sm bg-white border border-[#0F233F]/15 rounded-md text-[#0F1B2D] focus:outline-2 focus:outline-[#0F233F]"
                   >
-                    <option value="left-chest-cap">Left Chest / Cap Front (up to 4.5&quot;) — $18</option>
-                    <option value="mid-crest">Sleeve / Mid-Crest (4.5&quot; – 7&quot;) — $32</option>
-                    <option value="jacket-back">Full Jacket Back (up to 13&quot;) — $58</option>
-                    <option value="vector-art">Vector Art Redraw &amp; Separation — $22</option>
+                    <option value="left-chest-cap">Left Chest / Cap Front (up to 4.5&quot;) </option>
+                    <option value="mid-crest">Sleeve / Mid-Crest (4.5&quot; – 7&quot;) </option>
+                    <option value="jacket-back">Full Jacket Back (up to 13&quot;) </option>
+                    <option value="vector-art">Vector Art Redraw &amp; Separation </option>
                   </select>
                 </div>
 
@@ -278,7 +278,7 @@ export function EstimatorAndOrderSection({
                             : 'bg-white text-[#0F1B2D] border-[#0F233F]/15'
                         }`}
                       >
-                        4h Rush (+$12)
+                        4h Rush 
                       </button>
                     </div>
                   </div>
@@ -293,7 +293,7 @@ export function EstimatorAndOrderSection({
                         onChange={(e) => setInclude3DPuff(e.target.checked)}
                         className="w-4 h-4 accent-[#B22234]"
                       />
-                      <span>Add 3D Puff EVA foam stitch profile (+$10)</span>
+                      <span>Add 3D Puff EVA foam stitch profile </span>
                     </label>
                     <label className="flex items-center gap-3 text-sm text-[#0F1B2D] cursor-pointer">
                       <input
@@ -302,7 +302,7 @@ export function EstimatorAndOrderSection({
                         onChange={(e) => setIncludeSewOutPhoto(e.target.checked)}
                         className="w-4 h-4 accent-[#B22234]"
                       />
-                      <span>Include physical machine sew-out verification photo (+$8)</span>
+                      <span>Include physical machine sew-out verification photo </span>
                     </label>
                   </div>
                 )}
@@ -358,9 +358,9 @@ export function EstimatorAndOrderSection({
                       className="w-full px-3.5 py-2.5 text-sm bg-white border border-[#0F233F]/15 rounded-md text-[#0F1B2D] focus:outline-2 focus:outline-[#0F233F]"
                     >
                       <option value="sew-on">Plain Sew-On (Included)</option>
-                      <option value="heat-seal">Heat-Seal Iron-On (+$0.25/pc)</option>
-                      <option value="peel-stick">3M Peel &amp; Stick (+$0.30/pc)</option>
-                      <option value="velcro">Hook &amp; Loop Velcro (+$0.65/pc)</option>
+                      <option value="heat-seal">Heat-Seal Iron-On </option>
+                      <option value="peel-stick">3M Peel &amp; Stick </option>
+                      <option value="velcro">Hook &amp; Loop Velcro </option>
                     </select>
                   </div>
                 </div>
@@ -456,7 +456,7 @@ export function EstimatorAndOrderSection({
                   <div className="flex items-baseline justify-between text-xs text-[#425166]">
                     <span>Digitizing / Mold Setup</span>
                     <span className="font-mono text-[#0F1B2D] tabular-nums">
-                      {patchEstimate.setupWaived ? 'Waived ($0 at 100+ pcs)' : formatCurrency(patchEstimate.setupFee)}
+                      {patchEstimate.setupWaived ? 'Waived at volume (per quote)' : formatCurrency(patchEstimate.setupFee)}
                     </span>
                   </div>
                   <div className="flex items-baseline justify-between pt-2">
