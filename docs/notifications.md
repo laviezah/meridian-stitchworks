@@ -3,14 +3,14 @@
 **Purpose:** Define who is told what, when, and how at every step from signup to delivery, so customers always know the next action and staff see only the work that needs them.
 **Read with:** [platform-spec.md](platform-spec.md), [security.md](security.md), [production-workflow.md](production-workflow.md).
 
-Recipients: **Customer** = the client user(s) of the customer company. **Manager** = the Manager(s) Admin has assigned to that client. **Admin** = the Owner. **Digitizer** = production staff assigned to the job.
+Recipients: **Customer** = client user(s) of the customer company. **Manager** = the Manager(s) Admin assigned to that client. **Leader** = the production supervisor responsible for jobs delegated to them. **Designer** = the named individual assignee shown in the UI; Designer is the production role sometimes called Digitizer. **Admin** = the Owner. Use the screenshot labels **Designer**, **Leader** and **For Digitizer’s/Vector Team**; do not merge Designer and Leader.
 
 ## 1. Principles
 
 1. **A notification reports an event; it is never the record.** The business action is saved first. Then a notification is queued. If sending fails, the business action stays saved (architecture.md §9).
 2. **Every notification says three things:** what happened, the reference (request, quote, order or job), and the single next action, if there is one.
 3. **Customers are updated at every meaningful customer-visible step.** Every step that waits on the customer sends a message that names what is needed. Every outward-facing progress milestone sends an in-app update (and email where marked in the catalog). Purely internal production transitions are not exposed as noisy status changes, but the customer must never be left without a confirmation when a request, quote, order, proof, file or shipment moves into a customer-relevant state.
-4. **Staff see only their own side.** A Manager is notified only for assigned clients. A Digitizer is notified only for their own jobs. Admin gets exceptions and oversight, not a copy of everything.
+4. **Staff see only their own side.** A Manager is notified only for assigned clients; a Leader only for jobs delegated to them within that scope; a Designer only for their own assigned jobs. Admin gets exceptions and oversight, not a copy of everything.
 5. **Quiet by default.** Staff and customers need action items, not noise. FYI-level items are in-app milestones, not emails. Admin gets a daily digest rather than a stream.
 6. **Notifications never leak.** Content is limited to what that recipient is allowed to see (§4).
 
@@ -33,98 +33,100 @@ Legend: **A** Action, **M** Milestone, **I** Info, **S** Security. "—" means n
 
 ### 3.1 Account and access
 
-| # | Event | Customer | Manager | Admin | Digitizer |
-|---|-------|----------|---------|-------|-----------|
-| 1 | Signup: confirm email | A (email) | — | — | — |
-| 2 | Password reset requested or changed | S | S (if their account) | S (if their account) | S (if their account) |
-| 3 | Staff account invited | — | A (email) if a Manager | I (invite sent) | A (email) if a Digitizer |
-| 4 | Role, skill, capability or client assignment changed | — | I (own changes) | — (audit trail only) | I (own changes) |
-| 5 | Staff deactivated | — | A: "Digitizer deactivated, jobs need reassignment" (if they had open jobs under this Manager's clients) | I (audit trail) | — (access ends) |
-| 6 | Security event: repeated failed logins, MFA reset or disabled, sign-in from unusual place | S (own account) | S (own account) | S, plus alert for any staff account | S (own account) |
+| # | Event | Customer | Manager | Leader | Admin | Designer |
+|---|-------|----------|---------|--------|-------|----------|
+| 1 | Signup: confirm email | A (email) | — | — | — | — |
+| 2 | Password reset requested or changed | S | S (if their account) | — | S (if their account) | S (if their account) |
+| 3 | Staff account invited | — | A (email) if a Manager | A (email) if a Leader | I (invite sent) | A (email) if a Designer |
+| 4 | Role, skill, capability or client assignment changed | — | I (own changes) | I (own changes) | — (audit trail only) | I (own changes) |
+| 5 | Staff deactivated | — | A: "Designer deactivated, jobs need reassignment" (if they had open jobs under this Manager's clients) | A if Designer jobs delegated to them need reassignment | I (audit trail) | — (access ends) |
+| 6 | Security event: repeated failed logins, MFA reset or disabled, sign-in from unusual place | S (own account) | S (own account) | — | S, plus alert for any staff account | S (own account) |
 
 ### 3.2 Quote request
 
-| # | Event | Customer | Manager | Admin | Digitizer |
-|---|-------|----------|---------|-------|-----------|
-| 7 | Quote request submitted | **A→I** email + in-app: "Request received, reference, price will follow after review" | A: new request in inbox | If no Manager is assigned: A (see #8) | — |
-| 8 | New client or request with no Manager assigned | — | — | **A**: "Client awaiting Manager assignment" | — |
-| 9 | Admin assigns or changes Manager | **M**: "Your request is with our team for review" (no staff name) | New Manager: A (client and open items). Previous Manager: I ("no longer assigned") | I (assignment recorded) | — |
-| 10 | Manager asks the customer for more information | **A** email + in-app: the question and where to reply or upload | — | — | — |
-| 11 | Customer replies or uploads | I (receipt) | A (batched: several uploads in a short window become one notice) | — | — |
-| 12 | Customer has not replied after the reminder interval | A: reminder email + in-app | M: "Still waiting on customer" | — | — |
-| 13 | Request closed or declined by Manager | A→I email + in-app with the Manager's reason | — | — | — |
-| 14 | Customer or Manager sends a message | New message: A (email says "new message", sign-in to read) | Customer message: A | — | — |
+| # | Event | Customer | Manager | Leader | Admin | Designer |
+|---|-------|----------|---------|--------|-------|----------|
+| 7 | Quote request submitted | **A→I** email + in-app: "Request received, reference, price will follow after review" | A: new request in inbox | — | If no Manager is assigned: A (see #8) | — |
+| 8 | New client or request with no Manager assigned | — | — | — | **A**: "Client awaiting Manager assignment" | — |
+| 9 | Admin assigns or changes Manager | **M**: "Your request is with our team for review" (no staff name) | New Manager: A (client and open items). Previous Manager: I ("no longer assigned") | — | I (assignment recorded) | — |
+| 10 | Manager asks the customer for more information | **A** email + in-app: the question and where to reply or upload | — | — | — | — |
+| 11 | Customer replies or uploads | I (receipt) | A (batched: several uploads in a short window become one notice) | — | — | — |
+| 12 | Customer has not replied after the reminder interval | A: reminder email + in-app | M: "Still waiting on customer" | — | — | — |
+| 13 | Request closed or declined by Manager | A→I email + in-app with the Manager's reason | — | — | — | — |
+| 14 | Customer or Manager sends a message | New message: A (email says "new message", sign-in to read) | Customer message: A | — | — | — |
 
 ### 3.3 Quote
 
-| # | Event | Customer | Manager | Admin | Digitizer |
-|---|-------|----------|---------|-------|-----------|
-| 15 | Quote version sent (price in USD set by Manager) | **A** email + in-app: "Your quote is ready. Review and approve." Shows total, any separate shipping line, turnaround and expiry after sign-in | I (sent confirmation) | — | — |
-| 16 | Updated quote version sent | **A**: "Updated quote (version n). The earlier version is replaced." | I | — | — |
-| 17 | Quote near expiry with no decision (default: 24 business hours before) | A: reminder | M: "Expiring soon, no response" | — | — |
-| 18 | Quote expired | A: email + in-app, explains how to ask for a new one | A: follow up or resend | — | — |
-| 19 | Customer asks a question about the quote | I (receipt) | **A**: high priority | — | — |
-| 20 | Manager answers | **A**: answer and the quote still open | — | — | — |
-| 21 | Customer accepts the quote | **A→I** email + in-app: "Order confirmed, reference, what happens next" | **A**: "Accepted. Plan production jobs" | D (in digest) | — |
-| 22 | Customer declines | I (receipt) | **A**: with the customer's reason | D (in digest) | — |
+| # | Event | Customer | Manager | Leader | Admin | Designer |
+|---|-------|----------|---------|--------|-------|----------|
+| 15 | Quote version sent (price in USD set by Manager) | **A** email + in-app: "Your quote is ready. Review and approve." Shows each line's USD price or a "Free trial" label, the separate shipping line (or "On us"), turnaround and expiry after sign-in | I (sent confirmation) | — | — | — |
+| 16 | Updated quote version sent | **A**: "Updated quote (version n). The earlier version is replaced." | I | — | — | — |
+| 17 | Quote near expiry with no decision (default: 24 business hours before) | A: reminder | M: "Expiring soon, no response" | — | — | — |
+| 18 | Quote expired | A: email + in-app, explains how to ask for a new one | A: follow up or resend | — | — | — |
+| 19 | Customer asks a question about the quote | I (receipt) | **A**: high priority | — | — | — |
+| 20 | Manager answers | **A**: answer and the quote still open | — | — | — | — |
+| 21 | Customer accepts the quote | **A→I** email + in-app: "Order confirmed, reference, what happens next" | **A**: "Accepted. Plan production jobs" | — | D (in digest) | — |
+| 22 | Customer declines | I (receipt) | **A**: with the customer's reason | — | D (in digest) | — |
 
 ### 3.4 Order and planning
 
-| # | Event | Customer | Manager | Admin | Digitizer |
-|---|-------|----------|---------|-------|-----------|
-| 23 | Jobs created and work scheduled | **M**: "Your order is scheduled for production"; show only customer-safe order progress | I (planning saved) | D (in digest) | — |
-| 23a | Jobs exist but none assigned after the threshold (business hours) | — | A: "Jobs awaiting assignment" | A if still unassigned after a second threshold | — |
-| 24 | Job assigned | — | — | — | **A**: job reference, type, due time, customer code; no price |
-| 25 | Job reassigned or unassigned | — | — | — | Previous Digitizer: I ("removed from this job"). New Digitizer: as #24 |
-| 26 | First job on the order starts | **M** in-app (email optional in preferences): "Work has started" | — | — | — |
-| 27 | Job due soon (default: at 80% of the business-hours window) | — | M (at-risk only, if unsubmitted) | — | **M**: due soon |
-| 28 | Job overdue | — | **A**: overdue | A if overdue beyond the Admin threshold | A: overdue |
-| 29 | Upstream job approved, downstream job unlocked | — | I (if downstream unassigned) | — | **A**: "Your job is now ready" |
+| # | Event | Customer | Manager | Leader | Admin | Designer |
+|---|-------|----------|---------|--------|-------|----------|
+| 23 | Jobs created and work scheduled | **M**: "Your order is scheduled for production"; show only customer-safe order progress | I (planning saved) | I (job handed off to the assigned Leader) | D (in digest) | — |
+| 23a | Jobs exist but none assigned after the threshold (business hours) | — | A: assign each job to a Leader | A: assign a Designer and report blockers | A if still unassigned after a second threshold | — |
+| 24 | Designer assigned to job | — | — | **A**: job details to coordinate the assigned Designer | — | **A**: job reference, type, due time, customer code; no price |
+| 25 | Designer reassigned or unassigned | — | — | I (Designer assignment changed) | — | Previous Designer: I ("removed from this job"). New Designer: as #24 |
+| 26 | First job on the order starts | **M** in-app (email optional in preferences): "Work has started" | — | — | — | — |
+| 27 | Job due soon (default: at 80% of the business-hours window) | — | M (at-risk only, if unsubmitted) | M (delegated job at risk) | — | **M**: due soon |
+| 28 | Job overdue | — | **A**: overdue | **A**: overdue delegated job | A if overdue beyond the Admin threshold | A: overdue |
+| 29 | Upstream job approved, downstream job unlocked | — | I (if downstream unassigned) | I if a downstream Designer needs assignment | — | **A**: "Your job is now ready" |
 
 ### 3.5 Production loop (internal)
 
-| # | Event | Customer | Manager | Admin | Digitizer |
-|---|-------|----------|---------|-------|-----------|
-| 30 | Digitizer asks a question | — | **A**; blocked jobs also by email | — | I (sent) |
-| 31 | Manager answers | — | — | — | **A**: answer, job resumes |
-| 32 | Work submitted for review | — | **A**: review queue | — | I (submitted) |
-| 33 | Revision requested | — | — | — | **A** email + in-app: reason codes and notes; job returns to queue |
-| 34 | Work approved internally | — | — | — | I |
+| # | Event | Customer | Manager | Leader | Admin | Designer |
+|---|-------|----------|---------|--------|-------|----------|
+| 30 | Designer asks a question | — | **A**; blocked jobs also by email | **A**: receive Designer question and route/coordinate with Manager | — | I (sent) |
+| 31 | Manager answers | — | — | I (answer relayed to Designer) | — | **A**: answer, job resumes |
+| 32 | Work submitted for review | — | **A**: review queue | **A**: first completeness check | — | I (submitted) |
+| 33 | Revision requested | — | — | I (revision returned for Designer coordination) | — | **A** email + in-app: reason codes and notes; job returns to queue |
+| 34 | Work approved internally | — | — | I (approved submission) | — | I |
 
 ### 3.6 Proofs and delivery
 
-| # | Event | Customer | Manager | Admin | Digitizer |
-|---|-------|----------|---------|-------|-----------|
-| 35 | Proof published (always for Patches; for Digitizing only if the proof gate is on) | **A** email + in-app: "Your proof is ready. Approve or ask for changes." | I | — | — |
-| 36 | Customer approves the proof | I (receipt) | **A**: proceed to the next step | — | — |
-| 37 | Customer asks for proof changes | I (receipt) | **A**: with the customer's notes | — | Revision job: as #24 (instructions only, no customer identity) |
-| 38 | No proof decision after the reminder interval | A: reminder | M: "Still waiting on proof approval" | — | — |
-| 39 | Approved files published (Digitizing, Vector) | **A** email + in-app: "Your files are ready. Sign in to download." | I | — | — |
-| 40 | Customer asks for a change to delivered work | I (receipt) | **A** | — | — |
-| 41 | Manager decides on the change request (free or billable) | **A**: outcome; if billable, a new quote follows (#15) | — | — | — |
-| 42 | Order completed | **M** email + in-app: "Order complete" | I | D (in digest) | — |
+| # | Event | Customer | Manager | Leader | Admin | Designer |
+|---|-------|----------|---------|--------|-------|----------|
+| 35 | Proof published (always for Patches; for Digitizing only if the proof gate is on) | **A** email + in-app: "Your proof is ready. Approve or ask for changes." | I | — | — | — |
+| 36 | Customer approves the proof | I (receipt) | **A**: proceed to the next step | I (proof decision received) | — | — |
+| 37 | Customer asks for proof changes | I (receipt) | **A**: with the customer's notes | A: coordinate any resulting revision job | — | Revision job: as #24 (instructions only, no customer identity) |
+| 38 | No proof decision after the reminder interval | A: reminder | M: "Still waiting on proof approval" | — | — | — |
+| 39 | Approved files published (Digitizing, Vector) | **A** email + in-app: "Your files are ready. Sign in to download." | I | — | — | — |
+| 40 | Customer asks for a change to delivered work | I (receipt) | **A** | — | — | — |
+| 41 | Manager decides on the change request (free or billable) | **A**: outcome; if billable, a new quote follows (#15) | — | — | — | — |
+| 42 | Order completed | **M** email + in-app: "Order complete" | I | — | D (in digest) | — |
 
 ### 3.7 Patches (outsourced production)
 
-| # | Event | Customer | Manager | Admin | Digitizer |
-|---|-------|----------|---------|-------|-----------|
-| 43 | Handoff pack sent to partner (production starts) | **M** email + in-app: "In production with our manufacturing partner" (no partner name) | I | — | — |
-| 44 | Partner late (approaching or past the agreed lead time) | — | **A** with a one-click "Send delay notice to customer?" | A if late beyond the Admin threshold | — |
-| 45 | Patches received at Meridian | **M** in-app: "Arrived for quality check" | **A**: quality check due | — | — |
-| 46 | Quality check passed | **M** in-app: "Passed quality check, shipping soon" | I | — | — |
-| 47 | Quality check failed or partial | — (the Manager decides what to tell the customer, with a one-click prompt) | **A** | **A** | — |
-| 48 | Shipped | **A→M** email + in-app: carrier and tracking; reference the already accepted shipping line and show "On us" when covered—never add or imply a second charge | I | — | — |
-| 49 | Shipment exception or stuck in transit | — (Manager decides) | A | — | — |
-| 50 | Delivered | **M** email + in-app | I | D (in digest) | — |
-| 51 | Received or shipped with no partner cost (PKR) recorded | — | — | **M**: cost reminder | — |
+| # | Event | Customer | Manager | Leader | Admin | Designer |
+|---|-------|----------|---------|--------|-------|----------|
+| 43 | Handoff pack sent to partner (production starts) | **M** email + in-app: "In production with our manufacturing partner" (no partner name) | I | — | — | — |
+| 44 | Partner late (approaching or past the agreed lead time) | — | **A** with a one-click "Send delay notice to customer?" | — | A if late beyond the Admin threshold | — |
+| 45 | Patches received at Meridian | **M** in-app: "Arrived for quality check" | **A**: quality check due | — | — | — |
+| 46 | Quality check passed | **M** in-app: "Passed quality check, shipping soon" | I | — | — | — |
+| 47 | Quality check failed or partial | — (the Manager decides what to tell the customer, with a one-click prompt) | **A** | — | **A** | — |
+| 48 | Shipped | **A→M** email + in-app: carrier and tracking; reference the already accepted shipping line and show "On us" when covered—never add or imply a second charge | I | — | — | — |
+| 49 | Shipment exception or stuck in transit | — (Manager decides) | A | — | — | — |
+| 50 | Delivered | **M** email + in-app | I | — | D (in digest) | — |
+| 51 | Received or shipped with no partner cost (PKR) recorded | — | — | — | **M**: cost reminder | — |
 
 ### 3.8 Oversight and failures
 
-| # | Event | Customer | Manager | Admin | Digitizer |
-|---|-------|----------|---------|-------|-----------|
-| 52 | New request with no Manager action after the threshold (business hours) | — | First: A reminder | Then: A escalation | — |
-| 53 | Customer email bounced or failed after retries | — | **A**: "Contact the customer another way" | M (aggregated) | — |
-| 54 | Daily digest (business hours, once) | — | — | **M**: unassigned clients, accepted quotes, completed orders, overdue jobs, QC issues, failed deliveries | — |
+| # | Event | Customer | Manager | Leader | Admin | Designer |
+|---|-------|----------|---------|--------|-------|----------|
+| 52 | New request with no Manager action after the threshold (business hours) | — | First: A reminder | — | Then: A escalation | — |
+| 53 | Customer email bounced or failed after retries | — | **A**: "Contact the customer another way" | — | M (aggregated) | — |
+| 54 | Daily digest (business hours, once) | — | — | — | **M**: unassigned clients, accepted quotes, completed orders, overdue jobs, QC issues, failed deliveries, possible duplicate identities awaiting review, discretionary trial grants made | — |
+| 55 | Possible duplicate business identity found (identity group) | — | — | — | **A**: review, then link or keep separate. Not sent to the customer or the Manager | — |
+| 56 | Discretionary free-trial grant recorded on a quote | — (sees the "Free trial" line in #15) | I (grant confirmed to the granting Manager) | — | D (in digest) | — |
 
 **D** = included only in the Admin daily digest, not sent as its own notification.
 
@@ -132,8 +134,9 @@ Legend: **A** Action, **M** Milestone, **I** Info, **S** Security. "—" means n
 
 | Recipient | May include | Must never include |
 |-----------|-------------|--------------------|
-| **Customer** | Own references, status in plain words, requested actions, USD totals and turnaround (only after sign-in), tracking, "partner-manufactured" wording | Internal notes, Manager or Digitizer names, job statuses, partner name or cost, drafts, other clients |
-| **Digitizer** | Job reference, job type, customer code, due time, Manager instructions, revision reasons | Prices, pricing mode (Priced / Free trial), shipping, customer company or contact details, partner details, other people's jobs |
+| **Customer** | Own references, status in plain words, requested actions, USD totals and turnaround (only after sign-in), tracking, "partner-manufactured" wording | Internal notes, Manager or Designer names, job statuses, partner name or cost, drafts, other clients |
+| **Leader** | Job reference, job type, due time, Designer assignment/status for delegated jobs, production instructions, revision needs for jobs within the Manager’s client scope | Prices, quote totals, partner cost, customer contact details unless separately authorized, other Managers’ clients |
+| **Designer** | Job reference, job type, customer code, due time, Leader/Manager instructions, revision reasons; only active assigned jobs | Prices, pricing mode (Priced / Free trial), shipping, customer company or contact details, partner details, other people’s jobs |
 | **Manager** | Assigned clients only: references, customer names, quotes, orders, jobs, partner orders | Other clients' records; partner cost (PKR) |
 | **Admin** | Everything above plus partner cost reminders, security events, audit-level alerts | Passwords, tokens, signed URLs, file contents |
 
@@ -143,7 +146,7 @@ Legend: **A** Action, **M** Milestone, **I** Info, **S** Security. "—" means n
 
 ## 5. Who counts as "the client user"
 
-By default, **customer-facing action and milestone notices go to the user who submitted the request and to the company's account owner(s)**. A company member who is neither sees only in-app items for work they created. Customers can choose whether milestone emails (#26, #43, #46) are sent, but cannot turn off Action, Security or the quote-ready, files-ready and shipped notices. See platform-spec.md Q17.
+By default, **customer-facing action and milestone notices go to the user who submitted the request and to the company's account owner(s)**. A company member who is neither sees only in-app items for work they created. Customers can choose whether milestone emails (#26, #42, #43, #50) are sent, but cannot turn off Action, Security or the quote-ready, files-ready and shipped notices. See platform-spec.md Q17.
 
 ## 6. Timing and reminders
 
@@ -180,8 +183,8 @@ The values above are starting suggestions. Admin sets the real ones; none of the
 ## 9. Tests
 
 - Each event in §3 sends to exactly the listed recipients, no others, and sends once, even on retry or concurrent triggers.
-- A Manager receives nothing for a client they are not assigned to; after reassignment the former Manager receives nothing new and loses old unread items.
-- Digitizer notifications contain no price, pricing mode, shipping, customer name or partner detail.
+- A Manager receives nothing for a client they are not assigned to; after reassignment the former Manager receives nothing new and loses old unread items. Leaders receive only production events for jobs within their delegated scope; Designers receive only events for their own active assignments.
+- Designer notifications contain no price, pricing mode, shipping, customer name or partner detail.
 - Customer notifications contain no internal note, staff name, partner name or partner cost.
 - Emails contain no file, signed link or amount, and subjects contain no price or file name.
 - A failed email does not roll back the quote, order, job or file change.
@@ -189,3 +192,6 @@ The values above are starting suggestions. Admin sets the real ones; none of the
 - Opening a notification link after access is removed shows "no access".
 - Bounced customer email produces the Manager notice (#53).
 - Admin digest counts equal canonical record counts.
+- A free-trial line appears as "Free trial" on the quote notice and in the portal only after sign-in; no Designer notification or packet shows the label or an amount.
+- The duplicate-identity notice (#55) goes only to Admin. The customer and the Manager receive nothing about it.
+- The shipping notice (#48) says "On us" when covered and never states or implies a second charge.

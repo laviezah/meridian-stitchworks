@@ -3,7 +3,7 @@
 **Objective:** Deliver one integrated, secure platform inside the existing app, with a reliable quote → customer acceptance → order → production → delivery journey and complete role-specific workspaces.
 
 **Delivery rule:** Build end-to-end vertical slices. No mock dashboards, disconnected frontend, duplicate workflows or unnecessary documentation.
-**Specs for this plan:** [platform-spec.md](platform-spec.md) (surfaces, access model, requirements) and [production-workflow.md](production-workflow.md) (Digitizer workflow). Their requirements are folded into the phases below.
+**Specs for this plan:** [platform-spec.md](platform-spec.md) (surfaces, access model, requirements) and [production-workflow.md](production-workflow.md) (Designer workflow). Their requirements are folded into the phases below.
 
 ## Phase 0 — Inspect and lock scope
 
@@ -18,7 +18,7 @@
 - Treat every new project as a Quote Request first; only accepted quotations become Orders.
 - Confirm business decisions: whether customers can have multiple company members; who counts as Support/Quote Staff; quote terms (currency is settled: USD for customers); file limits; patch shipping fields; who may approve delivery.
 - Confirm the Supabase project/environment and credentials owner. Do not change production.
-- Settled: turnaround is quoted separately on each quote line after artwork review; digitizing is typically under 24 hours but this is not a promise, and all turnaround/reminder calculations use **business hours** on the Admin-configured US Central (`America/Chicago`) calendar with UTC storage; customer quote/order/shipping amounts are USD; patches are outsourced with one partner per confirmed Patch order (partner may vary between orders), partner payments remain outside the platform, partner cost is PKR and Admin/Owner-only; mandatory receiving and QC at Meridian precede customer dispatch; shipping is a separate USD quote line that Manager or Admin/Owner may mark **On us** ($0.00 customer charge, never charged again); Manager sends the immutable quote version directly to the client for final approval with no second internal approval; Free trial is Digitizing-only, the first eligible design gets one automatic welcome trial per verified business identity, and Manager/Admin may issue a separately audited discretionary free Digitizing line after discussing it with the client. Duplicate accounts do not reset the automatic welcome entitlement; potential duplicates receive transparent, Admin-reviewed identity resolution. Q11/Q14/Q15/Q6 are settled; Q12 (optional partner sample) remains optional.
+- Settled: turnaround is quoted separately on each quote line after artwork review; digitizing is typically under 24 hours but this is not a promise, and all turnaround/reminder calculations use **business hours** on the Admin-configured US Central (`America/Chicago`) calendar with UTC storage; customer quote/order/shipping amounts are USD; patches are outsourced with one partner per confirmed Patch order (partner may vary between orders), partner payments remain outside the platform, partner cost is PKR and Admin/Owner-only; mandatory receiving and QC at Meridian precede customer dispatch; shipping is a separate USD quote line that Manager or Admin/Owner may mark **On us** ($0.00 customer charge, never charged again); Manager sends the immutable quote version directly to the client for final approval with no second internal approval; Free trial is Digitizing-only, the first eligible design gets one automatic welcome trial per verified business identity, and Manager/Admin may issue a separately audited discretionary free Digitizing line after discussing it with the client. Duplicate accounts do not reset the automatic welcome entitlement; potential duplicates receive transparent, Admin-reviewed identity resolution. Q11/Q14/Q15/Q6 are settled; Q12 (optional partner sample) remains optional. Q16 (duplicate-identity match rule) must be settled before the welcome-trial entitlement is released. Q17 and Q18 have proposed defaults in platform-spec.md §10.
 
 **Exit gate:** Existing code map, agreed scope and unresolved commercial decisions listed explicitly; every business concept has one named source of truth; duplicate/legacy paths have an explicit consolidation plan without blocking safe foundation work.
 
@@ -28,8 +28,9 @@
 - Create local/staging configuration, environment validation and migration process.
 - Implement profiles, trusted system roles, customer accounts/memberships, staff profiles and skills.
 - Implement signup, email confirmation, login/logout, password reset and server-side route protection.
-- Implement transparent customer-identity grouping for welcome-trial eligibility. Use verified business/contact signals (business/legal name, work email/domain, phone, billing/shipping address), avoid relying on a single shared value or hidden device fingerprinting, and route uncertain duplicate matches to Admin review. A confirmed identity group shares one automatic welcome-trial entitlement across accounts. Keep discretionary Manager/Admin grants separate, reasoned and audited.
+- Implement transparent customer-identity grouping for welcome-trial eligibility. Use verified business/contact signals (business/legal name, work email/domain, phone, billing/shipping address), avoid relying on a single shared value or hidden device fingerprinting, and route uncertain duplicate matches to Admin review. A confirmed identity group shares one automatic welcome-trial entitlement across accounts. Q16 decides the exact match rule and whether a match links accounts immediately or only after Admin confirms it; settle it before release. Keep discretionary Manager/Admin grants separate, reasoned and audited.
 - Establish RLS baseline, private Storage policy design and controlled initial Admin provisioning.
+- Any SECURITY DEFINER helper must meet security.md §5: placed in a non-exposed schema, safe `search_path`, `auth.uid()` validated, default PUBLIC execution revoked, narrow grants and tests.
 - Build shared authenticated app layout, navigation and authorization helpers.
 - Add `identity_kind` (`customer` or `staff`) and realm routing so each surface (`/portal/`, `/production/`, `/manager/`, `/admin/`) accepts only its own role and identity kind.
 - Implement `manager_client_assignments` (primary/cover, status, audit fields), the Admin client-assignment screen and the Admin Unassigned clients queue. Manager RLS checks an active assignment on every customer-owned table.
@@ -81,40 +82,42 @@
 - Support production job skills for `digitizing`, `vector_art` and `patch_prep`; outsourced partner manufacturing remains a Manager-run workflow, not a staff production skill.
 - Add dependencies where work must occur in sequence (e.g. vector preparation before patch proof/production); avoid unnecessary dependencies when work can run in parallel.
 - Add priority, deadline, instructions, required input/output files and status.
-- Match active staff skills and workload; assign/reassign and preserve history.
-- Add Manager production board and overdue/review queues, scoped to assigned clients.
+- Manager assigns each job to an enabled, authorized Leader within the assigned-client scope. The Leader assigns/reassigns or coordinates the named Designer from the shared Designer list; do not build an Admin-mapped Leader-specific Designer roster. "Active" in this sentence means staff-account eligibility, not the separate login-state badge. Preserve both assignment histories and match the Designer’s required skills and workload.
+- Show each Designer's Active/Inactive login-state badge to both Leaders and Managers in their authorized Designer views as an informational signal only; it must not gate assignment. Active means the Designer has a valid authenticated session; Inactive means no valid authenticated session. Derive it from authentication/session state without `last_seen_at`, heartbeat or timer. Implement only the settled account, role, skill and client/job-scope checks initially; apply availability/capacity rules and decide Admin visibility only after the remaining Q19 items are confirmed. Before this phase, reconcile the trusted role model and add a forward-only migration for the `leader` grant/role if the final model requires it; migration 0002 does not seed `leader`.
+- Add the Manager production board and overdue/review queues, scoped to assigned clients, plus Leader queues for jobs delegated to them.
 - Define required deliverable slots per job (pre-filled from the order item's requested formats), job due time, priority and estimated effort.
-- Manager clarification inbox for Digitizer questions.
-- Show Digitizer name, skills, availability and workload to Managers for assignment, without exposing other clients' work.
+- Route Designer questions through the Leader to the Manager; keep Manager customer communication distinct from internal production clarifications.
+- Show Leaders the skills, work availability and workload needed to coordinate Designers from the shared pool. Show Managers the Designer Active/Inactive login-state badges, Leader assignments and operational workload in their authorized views; neither role may see other Managers’ clients.
 - Carry each accepted quote line's turnaround onto its matching order item and prefill linked job due times using the US Central business calendar; store timestamps in UTC and log all manual overrides with a reason.
 
-**Exit gate:** Manager can plan and assign multi-job orders to qualified specialists without losing job/assignment history or exposing quotes.
+**Exit gate:** Manager can plan multi-job orders and assign each job to a qualified Leader; each Leader can select from the shared Designer list and assign or coordinate a qualified Designer without losing either assignment history or exposing quotes. The login-state badge is visible to both Leaders and Managers, is informational only, and adds no assignment gate (platform-spec.md Q19); Admin visibility remains open. Do not claim the remaining availability/capacity and Support-authority rules are settled.
 
 ## Phase 6 — Production role surfaces
 
-- Build one shared Production shell with skill-specific Digitizing, Vector Artwork and Patch Preparation (`patch_prep`) queues. Patch manufacturing/partner tracking is a Manager function, not a Production role.
-- Each employee sees My Jobs, job details, required specs, permitted input files, instructions, due dates and revision requests.
+- Build one shared Production shell headed **For Digitizer’s/Vector Team**, with skill-specific Digitizing, Vector Artwork and Patch Preparation (`patch_prep`) queues. Keep the individual assignee label **Designer** and a separate **Leader** field/filter. The Designer is the production person/function sometimes called Digitizer; do not create a second role or combined UI label. Patch manufacturing/partner tracking is a Manager function, not a Production role.
+- Each Designer sees only their assigned My Jobs, job details, required specs, permitted input files, instructions, due dates and revision requests. Leaders see jobs delegated to them for supervision; Managers see client-scoped operational status.
 - Implement assigned → in progress → submitted for review transitions.
 - Upload immutable work-file versions, proofs and completion submissions.
-- Staff cannot change customer quote/order financial data, assign jobs or approve their own final work.
+- Designers cannot change customer quote/order financial data or self-assign. The Manager assigns jobs to Leaders; Leaders assign/coordinate Designers. No submitter may approve their own final work.
 - My Queue (due-time ordered, rush and revisions flagged, "Next up"), Job Packet (one screen with specs, files, instructions, deliverables and dependencies) and downloadable packet bundle.
 - Submit Work with required deliverable slots, server-side file-type validation, auto-naming and a blocking self-QA checklist.
-- Ask a question (internal clarification to the Manager; Blocked state pauses the due-time clock). No Digitizer-to-customer channel.
-- Structured revision requests with reason codes; returns go to the same Digitizer.
+- Ask a question through the Leader to the Manager (internal clarification; Blocked state pauses the due-time clock). No Designer-to-customer channel.
+- Structured revision requests with reason codes; returns go to the same Designer.
 - Patch proof gate data model (proofs, proof decisions) ready for Phase 7.
-- Patch prep jobs only for Digitizers (`patch_prep` skill); no partner information in any Production view.
+- Patch prep jobs are performed by Designers with the `patch_prep` skill; no partner information in any Production view.
 
 **Exit gate:** Each specialist can complete and submit only authorized assigned jobs with versioned files and correct permissions.
 
 ## Phase 7 — Manager review, delivery and full Admin surface
 
-- Manager reviews submissions, approves or requests a revision with instructions.
+- Leader performs first completeness check. Manager retains final review/approval for assigned clients and may approve or request a revision with instructions.
 - Only approved customer deliverables become downloadable in the Customer Portal.
 - Add separate customer messages and internal job comments.
 - Add customer-safe order progress, completion history and customer notifications for every meaningful customer-visible lifecycle milestone and every action required from the customer. Keep purely internal production steps internal; notify the assigned Manager and Admin/Owner when their queues, approvals, exceptions or oversight require action.
 - Complete Admin workspace: staff/user lifecycle, roles/capabilities, skills, service form options, approved configuration, business oversight, reports and audit.
 - Admin can view all operational records but sensitive actions are logged.
-- Admin overview across all clients, Managers, Digitizers and the three categories; assignment history; audit and security event viewer.
+- Admin overview across all clients, Managers, Designers and the three categories; assignment history; audit and security event viewer.
+- Duplicate-identity review: link or keep separate, with a reason and an audit event.
 - Customer proof gate for Patches (approve or request changes before production); optional gate for Digitizing sew-out, off by default and controlled by Admin.
 - Customer change request on delivered work, linked to the order item.
 - Outsourced patch flow in the Manager workspace (platform-spec.md §7.5): partner directory (Admin-managed), one partner order per confirmed Patch order, consolidated handoff pack generator, send/confirm/ship tracking, receiving and quality check, dispatch with customer-safe tracking, partner cost in PKR in an Admin-only table, and "partner-manufactured" labelling in the portal.
@@ -159,8 +162,8 @@
 5. Authorized support enters a manual price and sends a quote version with terms and turnaround.
 6. Customer views and accepts the exact version.
 7. One official Order is created.
-8. Manager creates production jobs and assigns qualified Production staff with the `digitizing`, `vector_art` or `patch_prep` skill. The Manager separately runs outsourced patch procurement and fulfilment.
-9. Employees submit versioned work; Manager reviews, approves or requests revisions.
+8. Manager creates production jobs and assigns each job to a Leader; the Leader assigns or coordinates the named Designer with the appropriate `digitizing`, `vector_art` or `patch_prep` skill. The Leader checks completeness, and the Manager retains final operational review/approval. The Manager separately runs outsourced patch procurement and fulfilment.
+9. Designers submit versioned work; the Leader performs the first completeness check and the Manager retains final review/approval for assigned clients.
 10. Customer sees accurate progress and securely downloads approved deliverables.
 11. Customer receives in-app/email notices for each customer-facing milestone and every required customer action, without exposure to internal job steps, staff-only notes, partner identity or cost.
 12. Admin/Owner manages users, permissions, client assignments, Admin-only partner costs and platform oversight.

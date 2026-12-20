@@ -9,11 +9,146 @@ Authority: implementation plan and platform spec remain the source of truth for
 
 ---
 
----
+## Round 16 — 2026-12-20 — Manager visibility of Designer login-state badge (docs only)
+
+**Goal**
+Record the decision that Managers see the same Designer Active/Inactive login-state indicator already specified for Leaders.
+
+**Done**
+- Settled badge audience: both Managers and Leaders must see each Designer's Active/Inactive login-state badge in their authorized Designer views; Managers' view remains scoped to their assigned clients.
+- Updated `platform-spec.md` M6, §5.1 and Q1/Q19 so Manager visibility is settled and Admin visibility remains explicitly open.
+- Updated `architecture.md`, `security.md`, `implementation-plan.md` and `production-workflow.md` to apply the same audience consistently.
+- Preserved the rule that the badge is informational only: Active means a valid authenticated session; Inactive means no valid authenticated session. Inactive alone does not block assignment. No `last_seen_at`, heartbeat, timer or editable presence field is introduced.
+- Availability/leave, over-capacity behavior and Support role/assignment authority remain unresolved as recorded in Q19.
+
+**Verified**
+- Reviewed the affected specification, architecture, security, implementation and workflow sections for consistent Manager + Leader visibility.
+- Docs only. No application code, migration, database, production environment, deployment or DNS was changed.
+
+**Files changed**
+- `platform-spec.md`, `architecture.md`, `security.md`, `implementation-plan.md`, `production-workflow.md`, `activity-log.md`
+
+## Round 15 — 2026-12-20 — Active/Inactive login-state clarification (docs only)
+
+**Goal**
+Apply the business clarification that the Designer Active/Inactive badge reflects whether the Designer is logged in, without a heartbeat or inactivity timer.
+
+**Done**
+- `platform-spec.md`: settled Active as a currently valid authenticated session and Inactive as no valid authenticated session (signed out, expired or revoked); removed the proposed 15-minute `last_seen_at` heartbeat.
+- Updated M6/Q1 and the dependent wording in `architecture.md`, `security.md`, `implementation-plan.md` and `production-workflow.md`.
+- Preserved the settled rule that an Inactive badge alone does not prevent an otherwise eligible assignment.
+- Kept unresolved decisions explicit: whether Managers also see the Designer badge, availability/leave and over-capacity behavior, and Support's role and assignment authority.
+
+**Verified**
+- Inspected migrations `0001_core_schema.sql` and `0002_storage_and_seed.sql`: no `last_seen_at` field or heartbeat exists; `staff_profiles.status` is an account status, and the current `staff_availability` table has only a daily work window and `max_hours_per_day`.
+- Confirmed `system_roles` currently permits `admin`, `manager`, `support` and `production`; migration 0002 does not seed `leader`. Role/grant mapping remains a forward-only migration prerequisite before Leader assignment is built.
+- Docs only. No application code, migration, database, production environment, deployment or DNS was changed.
+
+**Files changed**
+- `platform-spec.md`, `architecture.md`, `security.md`, `implementation-plan.md`, `production-workflow.md`, `activity-log.md`
+
+## Round 14 — 2026-12-20 — Q19 stale-reference sweep (docs only)
+
+**Goal**
+Align the remaining Q19 references with the resolved rule already recorded in platform-spec.md.
+
+**Done**
+- `production-workflow.md` §3 and §11: replaced "remains open in Q19" wording. The Active/Inactive portal-presence badge is informational and does not gate assignment.
+- `architecture.md`, Production Workspaces: same correction.
+- `implementation-plan.md`, Phase 5 exit gate: replaced the conditional "only after Q19 is settled" with "add no assignment gate based on it".
+- Corrects the Round 13 file list, which omitted `production-workflow.md` and `architecture.md`.
+
+**Verified**
+- Each edit confirmed by its diff. No other text changed. Docs only; no code, migration, database, Dropbox or Windows-folder change beyond these files.
+
+**Known gaps / next**
+- Settled as working rules in platform-spec Q19 (no change to your decisions): Active = `last_seen_at` within 15 minutes (Admin-configurable), derived not stored; badge visible to Leaders, Managers and Admin; unavailable = hard block, over-capacity = warning with logged reason; "Support" = Manager with Support capability, assigning to Leaders. Mirrored in security.md §9 and implementation-plan Phase 5.
+- The designer-report and order-process screenshots were not reviewed in this round, so the badge wording is not checked against them.
+- The `system_roles` seed (0002) has no `leader` key. Needs a forward-only migration before Leader assignment is built.
+
+**Files changed**
+- `production-workflow.md`, `architecture.md`, `implementation-plan.md`, `activity-log.md`
+
+## Round 13 — 2026-12-20 — Q19 eligibility decision and historical-doc review (docs only)
+
+**Goal**
+Resolve whether portal presence changes Designer assignment eligibility and identify any relevant conflicts in the retained historical plans.
+
+**Done**
+- Resolved Q19: an Inactive portal-presence badge alone does not block assignment when a Designer is otherwise eligible and available for work. Eligibility is based on enabled staff account, required role/skills and work availability/capacity; deactivated or unqualified staff remain ineligible. The badge is informational, not an authorization or assignment gate.
+- Updated the canonical platform-spec decision and only the dependent implementation-plan and security references. Historical ways-of-work documents remain unchanged and non-authoritative.
+- Compared the five historical files with the eight canonical Docs: the historical set covers an earlier public-site/29-page quoting plan, is explicitly marked superseded, and contains no rule about internal Leader-to-Designer assignment or portal-presence gating.
+
+**Verified**
+- Confirmed the resolved rule is consistent with the shared Designer pool, workload/availability language and separate staff-deactivation controls in the canonical Docs. No historical text supplies contrary assignment-status evidence.
+- Docs only; no application code, GitHub repository, database, migration, Dropbox or Windows-folder change.
+
+**Files changed**
+- `platform-spec.md`, `implementation-plan.md`, `security.md`, `activity-log.md`
+
+## Round 12 — 2026-12-20 — Shared Designer pool and consistency review (docs only)
+
+**Goal**
+Resolve Leader-to-Designer selection scope and harmonize the current Docs against the transcript/summary evidence and prior screenshot decisions.
+
+**Done**
+- Recorded the settled shared-pool rule: Leaders choose from Designers available for work; no Admin-mapped Leader-specific roster is required.
+- Specified that the Active/Inactive badge reflects current portal activity, not staff-account activation. Q19 remains open on whether the Inactive badge blocks assignment when a Designer is otherwise available; no gating rule was invented.
+- Aligned the workflow, access matrix, security, architecture, implementation criteria, notification wording and README with the clarified scope. No new portal-presence notification event was added.
+- Checked the documentation against the existing English synthesis of all 11 Urdu transcript/summary pairs; uncertain ASR wording was not promoted into a new SOP.
+
+**Verified**
+- Cross-reviewed the eight canonical Docs locally against the fresh Dropbox readback baseline. The five historical `ways-of-work` files were left unchanged.
+- No application code, GitHub repository, database, migration or deployment changed. No new Dropbox write was made; the Windows folder has not yet been changed.
+
+**Files changed**
+- `README.md`, `platform-spec.md`, `production-workflow.md`, `architecture.md`, `implementation-plan.md`, `security.md`, `notifications.md`, `activity-log.md`
+
+## Round 11 — 2026-12-20 — USA Digitizers role and assignment clarification (docs only)
+
+**Goal**
+Align current documentation with the screenshot labels and the established distinction among Manager, Leader and Designer.
+
+**Done**
+- Confirmed Designer and Digitizer refer to the same individual production role/function; Manager and Leader are distinct roles.
+- Preserved the screenshot terminology: **Designer** for the individual production assignee, **Leader** as a separate field/filter, and **For Digitizer’s/Vector Team** as the production section heading. No combined Designer/Digitizer UI label is specified.
+- Documented the workflow: Manager owns assigned-client order/workload operations and assigns jobs to Leaders; Leaders supervise production and assign/coordinate the named Designers; Designers perform the work. Leader first completeness check and Manager final operational review are distinguished.
+- Updated role, access, notification, implementation and data-model descriptions while preserving Manager client scope and existing customer/support boundaries.
+- Downloaded the complete Docs folder locally before editing; historical ways-of-work documents were retained unchanged.
+
+**Verified**
+- Local review of the updated canonical documents and exact screenshot labels; all eight Dropbox files reread successfully and match the edited local copies.
+- Docs only; no application code, GitHub repository, database, migration or deployment changed.
+
+**Files changed**
+- `README.md`, `platform-spec.md`, `production-workflow.md`, `architecture.md`, `implementation-plan.md`, `security.md`, `notifications.md`, `activity-log.md`
 
 ---
 
----
+## Round 10 — 2026-12-20 — Spec completion pass (docs only)
+
+**Goal**
+Bring every spec document in line with the free-trial, shipping and duplicate-account decisions, and check them against each other.
+
+**Done**
+- `platform-spec.md`: added M20 (separate shipping line, On us); M18 now precedes M19; data-model rows for shipping mode, identity groups and trial grants; open questions Q16 (duplicate-identity match rule, blocking), Q17 (client notification recipients and milestone opt-out) and Q18 (Owner vs Admin), with proposed defaults for Q17 and Q18.
+- `notifications.md`: quote notice shows Free trial and On us labels; added #55 (duplicate-identity alert, Admin only) and #56 (discretionary grant); corrected the §5 milestone-email list to #26, #42, #43, #50; added tests.
+- `security.md`: permission rule for pricing and shipping modes; check-constraint rule; fixed the shipping test that wrongly called shipping a Free trial line; added first-eligible-design-only and On us tests.
+- `architecture.md`: Patch flow step 13 (partner order, QC, dispatch); trial-history warning in the Manager workspace; duplicate-identity review in the Admin workspace.
+- `implementation-plan.md`: SECURITY DEFINER rule in Phase 1; Q16 release gate; Admin duplicate-identity screen; Q16–Q18 noted in Phase 0.
+- `production-workflow.md`: free-trial packet test.
+
+**Verified**
+- Docs only. Each edit confirmed by its diff. No code, migration, database change or test run in this round.
+
+**Known gaps / next**
+- Q16: the Round 8 entry says signup linking matches on the same normalized name alone, or on the same email domain plus name, and shares the welcome entitlement at once. platform-spec M19 requires more than one signal and Admin confirmation before sharing. Reconcile before release. Not yet checked against the code.
+- Round 8 identity signals capture business name and email domain only. M19 also needs verified phone and billing or shipping address when collected.
+- SECURITY DEFINER helpers from Rounds 6 and 9: check them against security.md §5 (non-exposed schema, PUBLIC execution revoked, safe search_path).
+- Confirm Q17 and Q18 defaults.
+
+**Files changed**
+- `docs/platform-spec.md`, `docs/notifications.md`, `docs/security.md`, `docs/architecture.md`, `docs/implementation-plan.md`, `docs/production-workflow.md`, `docs/activity-log.md`
 
 ---
 

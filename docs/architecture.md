@@ -1,9 +1,9 @@
 # Meridian Stitchworks — Integrated Platform Architecture
 
 **Purpose:** Extend the existing Meridian Stitchworks website into one secure, database-backed customer, quote, order and production platform.
-**Scope:** One integrated application with Customer, Manager, Admin/Owner and Production workspaces. Production staff may hold `digitizing`, `vector_art` and `patch_prep` skills; there is no in-house patch-manufacturing role.
+**Scope:** One integrated application with Customer, Manager, Admin/Owner and Production workspaces. Manager, Leader and Designer are distinct staff roles; Designer is the individual production assignee (the same person/function referred to as Digitizer). Production skills remain `digitizing`, `vector_art` and `patch_prep`; there is no in-house patch-manufacturing role.
 **Priority:** Make the complete quote-to-order-to-delivery journey reliable. The other workspaces are part of the same system, not separate products.
-**Read with:** [platform-spec.md](platform-spec.md) (all surfaces, requirements, access model) and [production-workflow.md](production-workflow.md) (Digitizer workflow). Where this document says a Manager sees "all" operational records, platform-spec.md §5 applies: a Manager sees only the clients Admin has assigned to them.
+**Read with:** [platform-spec.md](platform-spec.md) (all surfaces, requirements, access model) and [production-workflow.md](production-workflow.md) (Designer workflow). Where this document says a Manager sees "all" operational records, platform-spec.md §5 applies: a Manager sees only the clients Admin has assigned to them.
 
 ## 1. Non-negotiable decisions
 
@@ -15,11 +15,11 @@
 - The customer supplies project information and artwork; they do not set or receive a final price at submission.
 - Support/Manager reviews the request, contacts the customer when needed, records the interaction and manually sets the official quoted price.
 - An official Order is created only after the customer accepts a specific sent quote version.
-- Production jobs are created from confirmed order items and assigned to qualified staff.
+- Production jobs are created from confirmed order items; the Manager assigns each job to a Leader, and the Leader assigns or coordinates the named Designer.
 - **Patches are manufactured by an outside partner, not in-house.** In-house staff prepare artwork, digitizing and proofs; the Manager runs the partner order, receiving/quality check and shipping (platform-spec.md §7.5). Customers see patch items labelled as partner-manufactured.
 - **Turnaround is quoted per quote line/design**, set by the Manager after reviewing the artwork. The accepted line-level turnaround is copied to the corresponding order item and provides the default for its jobs. It is measured in business hours on the Admin-configured US Central business calendar (`America/Chicago`); timestamps are stored in UTC.
 - **Currency and money.** All customer quotes and orders are in USD. Outsourced patch cost is recorded in PKR in an Admin-only table, as a record only; partners are not paid through the platform. Managers never see partner cost.
-- **Pricing mode.** Each quote line is either **Priced** or **Free trial**, chosen in the price dropdown by an authorized Manager or Admin/Owner. Free trial is available only for Digitizing—not Vector Artwork or Patches—and is never customer-selectable. The first eligible Digitizing design for a verified new customer identity receives the automatic welcome trial by default; an authorized Manager or Admin may also grant a discretionary free Digitizing line after discussing it with the client, with a reason and audit event. Every free-trial line is USD $0.00 and follows the normal immutable quote, customer-acceptance, order and production flow. Digitizers never see pricing mode.
+- **Pricing mode.** Each quote line is either **Priced** or **Free trial**, chosen in the price dropdown by an authorized Manager or Admin/Owner. Free trial is available only for Digitizing—not Vector Artwork or Patches—and is never customer-selectable. The first eligible Digitizing design for a verified new customer identity receives the automatic welcome trial by default; an authorized Manager or Admin may also grant a discretionary free Digitizing line after discussing it with the client, with a reason and audit event. Every free-trial line is USD $0.00 and follows the normal immutable quote, customer-acceptance, order and production flow. Designers never see pricing mode.
 - **Shipping.** Customer shipping is a separate USD quote line. The Manager or Admin/Owner may mark it **On us**; then the customer's shipping charge is $0.00 and the accepted quote shows the covered line. Do not add the same shipping amount again to the total or at dispatch. Customer shipping charges are distinct from internal partner/manufacturing costs, which remain PKR and Admin-only.
 - One shared source of truth for customers, requests, quotes, orders, jobs, files, status and activity.
 - No online payment processing is required for the first release.
@@ -37,7 +37,7 @@ There is one authoritative source for each kind of business information. No work
 | Official price and commercial terms | The latest explicitly sent/accepted immutable `quote_version` | Drafts are not official offers. Never maintain a second editable price on the request or in a dashboard. |
 | Confirmed order | One `orders` record referencing the accepted quote version | The accepted quote version remains the commercial authority. The order records fulfilment state and an immutable acceptance snapshot/reference; do not create independently editable duplicate prices. |
 | Production work | `production_jobs`, linked to order items | Jobs are the authoritative work units; never treat a dashboard card or employee queue as a separate job record. |
-| Assignment | `job_assignments` history with one clearly identified current active assignment per job | Assignment changes are transactional and preserve history. |
+| Assignment | `job_assignments` history with role-specific current active assignments: Manager → Leader job ownership and Leader → Designer production assignment | Each assignment identifies its relationship/assignee role; changes are transactional and preserve both histories. |
 | Patch partner fulfilment | One `partner_orders` row per confirmed Patch order | Exactly one selected partner covers every approved design item in that order; another order may use a different partner. |
 | File metadata/version/visibility | `stored_files` records; private Storage object holds the bytes | The database record controls ownership, parent, purpose, version and visibility. Do not create public duplicate copies. |
 | Workflow state | Persisted request, quote, order and job status fields changed only through validated domain transitions | UI badges, customer progress and dashboard counts are derived views, not separate status stores. |
@@ -98,7 +98,7 @@ Customers see only their own account's records. Internal call notes, staff notes
 - Quote Request Review: inspect submission, artwork and service details; ask for missing information.
 - Customer Contact Log: record call/email date, contact outcome, summary, next action and follow-up date. This is a CRM log, not a phone-system integration.
 - Quote Editor: add one or more line items, manually set USD amounts or choose the Free trial pricing mode (Digitizing lines only), optional discount/fees/shipping/tax where applicable, turnaround, terms and expiry. Save draft, send, version and resend. Sending notifies the client user for final approval.
-- Customer/Account Records: contacts, requests, quotes, orders and communication history.
+- Customer/Account Records: contacts, requests, quotes, orders and communication history, including prior free-trial history shown as an advisory warning before any discretionary grant.
 - Order Desk: confirmed orders, specifications and customer-visible status.
 - Production Planner: create/split jobs, define dependencies, priority and due dates.
 - Assignment Board: assign/reassign to active staff with matching skills and visible workload.
@@ -117,19 +117,18 @@ Support pricing permission belongs to an explicitly authorized support/quote-man
 - Approved pricing rules/defaults (optional; staff-set quote remains authoritative).
 - All quote requests, quotes, orders and production overview, across every client and all three categories (Digitizing, Vector Artwork, Patches).
 - Client assignments: assign, change and end Manager-to-client assignments (primary and cover); Unassigned clients queue for new customers awaiting a Manager.
+- Duplicate-identity review: groups of accounts that may be one business. Admin links them or keeps them separate, with a reason and an audit event. Customers and Managers are not told of this review.
 - Audit history and security events.
 - System configuration.
 
 Admin is the only role that grants/revokes system roles and controls platform configuration. Manager operates the business but cannot grant Admin or change security policy.
 
-Admin is also the only role that sees every client, every order and every production job across all three categories, and the only role that assigns clients to Managers. Admin reads through Admin views and does not impersonate customers or Digitizers.
+Admin is also the only role that sees every client, every order and every production job across all three categories, and the only role that assigns clients to Managers. Admin reads through Admin views and does not impersonate customers or Designers.
 
 ### Production Workspaces — /production/
-"Digitizer" is the everyday name for any production employee, covering the `digitizing`, `vector_art` and `patch_prep` skills. See [production-workflow.md](production-workflow.md) for the queue, job packet, submission and review design. Customers and Digitizers never share a surface: a Digitizer cannot open the Customer portal, and a customer cannot open Production.
-A shared production application shell with separate work queues and relevant tools:
-- Digitizer: assigned digitizing jobs, garment/placement/fabric/size/machine-format/thread details, artwork, instructions, output files and sew-out submissions.
-- Vector Artist: assigned redraw/conversion/separation jobs, intended output/use, colors/Pantone, dimensions, artwork, instructions and editable vector submissions.
-- Patch Preparation: assigned patch prep jobs (artwork clean-up, patch digitizing where needed, proof/mockup and production-ready spec content), construction, dimensions, shape, quantity, border/backing/colors and submissions. Manufacturing is outsourced; partner orders, receiving and shipping are handled in the Manager workspace and are not visible here.
+The screenshot-labeled production section is **For Digitizer’s/Vector Team**. The individual assignee field is **Designer** and the supervisory field/filter is **Leader**; these are separate roles, not a combined label. A Designer is the same individual production person/function often called a Digitizer and may hold `digitizing`, `vector_art` or `patch_prep` skills. The Manager assigns the job to a Leader; the Leader supervises delegated jobs and assigns/coordinates the named Designer. The shared Designer list and the settled login-state rule are specified in platform-spec.md M6/Q1/Q19: Active means a valid signed-in session; Inactive means no valid signed-in session. Both Leaders and Managers see the badge in their authorized Designer views; Admin visibility remains open. The badge is informational and an Inactive badge alone does not block an otherwise eligible assignment. Availability/capacity behavior remains open in Q19. See [production-workflow.md](production-workflow.md). Customers and production staff never share a surface.
+A shared production application shell with relevant skill queues and tools; Leader queues are scoped to delegated jobs:
+- Skill-specific queues: Designers see the assigned Digitizing, Vector Artwork or Patch Preparation work matching their skills. Job details include the required garment/placement/fabric/size/machine-format/thread specifications; intended output/use, colors/Pantone and dimensions; patch construction, shape, quantity, border/backing/colors; artwork, instructions, output files and submissions. These are queues and capabilities, not separate production roles. Manufacturing is outsourced; partner orders, receiving and shipping are handled in the Manager workspace and are not visible here.
 
 Shared production screens: My Jobs, Job Details, Instructions, permitted Files, Progress, Submit Work, Revisions and Notifications. A staff member may have multiple skills, but only authorized assigned jobs are visible. Production staff do not see quote amounts or customer financial terms.
 
@@ -229,9 +228,10 @@ Minimum quantities, manufacturing feasibility, production lead time, shipping an
 7. Customer views and accepts, declines or requests clarification on that exact version.
 8. On acceptance, one transaction creates a confirmed Order and snapshots the accepted quote's scope/amounts into its order items. Unique constraints/idempotency prevent duplicate orders.
 9. Manager creates one or multiple production jobs for each order item, adding dependencies where needed.
-10. Manager assigns jobs to qualified production staff. Employees complete work and submit versioned files.
-11. Manager reviews; approve or return for revision with instructions.
+10. Manager assigns each planned job to a Leader. The Leader assigns or coordinates the named Designer; the Designer completes work and submits versioned files.
+11. Leader checks completeness; Manager retains final review/approval for assigned clients and may approve or return work for revision with instructions.
 12. Only approved customer deliverables are published to the portal. Order progress and completion are updated; all actions are recorded.
+13. Patch orders follow platform-spec.md §7.5 after the prep job and customer proof: one partner order, a handoff pack that excludes customer identity and price, receiving with a mandatory Meridian quality check, and then dispatch with tracking. Customers see progress and tracking only, never the partner's identity or cost.
 
 ## 6. Core data model
 
@@ -249,7 +249,7 @@ Use UUID keys, foreign keys, constraints, timestamps, indexes for queue/search f
 | quotes / quote_versions / quote_version_items | One logical offer per request; each immutable version owns a snapshot of service and separate shipping lines, prices, pricing mode/grant provenance, currency, scope, per-line turnaround, terms and expiry |
 | orders / order_items | Created only after quote acceptance; accepted commercial scope snapshot |
 | production_jobs | Internal tasks linked to order items |
-| job_assignments | Current and historical accountable assignee, assigner and dates |
+| job_assignments | Manager-to-Leader ownership and Leader-to-Designer production assignments, each with relationship type, current/historical status, assigner and dates |
 | job_dependencies | Required upstream job(s) before downstream work |
 | stored_files | Private Storage object metadata, purpose, parent, visibility and version |
 | customer_messages | Customer-visible communication |
@@ -257,14 +257,15 @@ Use UUID keys, foreign keys, constraints, timestamps, indexes for queue/search f
 | activity_events | Append-only business/audit events |
 | notifications | In-app/email notification delivery state |
 | profiles.identity_kind | `customer` or `staff`; set at creation, never user-editable; keeps customer and staff realms separate |
+| staff_profiles / system_roles / user_role_assignments | Trusted staff profile and role grants. Staff-account activation is separate from the informational login-state badge. Current migrations seed `production` and `support` as role keys but do not seed `leader`; the docs describe Designer as a role and Support as a capability, so the role/grant mapping must be reconciled in a forward-only migration before Leader assignment. Derive Designer Active/Inactive from whether a valid authenticated session exists; do not add `last_seen_at`, a heartbeat or a separate editable presence status. |
 | manager_client_assignments | Admin-made Manager ↔ customer-account assignment (primary/cover, status, who/when/why); drives all Manager visibility |
-| staff_availability | Working hours, leave and capacity for assignment |
+| staff_availability | Intended source for working hours, leave/unavailability and capacity. The current 0001 schema has only one daily `work_start`/`work_end` window and `max_hours_per_day`; it does not yet model leave periods, off-shift exceptions or explicit unavailable periods. Final enforcement follows Q19. Login-state badge is separate and does not determine work availability. |
 | job_deliverable_requirements, job_checklists, job_checklist_results | Required output slots and self-QA per job type |
-| job_clarifications, job_revision_requests | Digitizer questions to Manager; structured revision feedback with reason codes |
+| job_clarifications, job_revision_requests | Designer questions routed via Leader to Manager; structured revision feedback with reason codes |
 | job_time_entries | Time per job for planning and standard times |
 | proofs, proof_decisions | Customer-visible proof versions and the customer's decision |
 | design_lineage | Links related items across orders for one customer account to support reuse |
-| partners, partner_orders, partner_handoffs | Outsourced patch manufacturing: Admin-managed partner directory, one partner order per confirmed Patch order (one selected partner covers its design items), immutable handoff pack record; Manager-visible by client assignment, never visible to customers or Digitizers |
+| partners, partner_orders, partner_handoffs | Outsourced patch manufacturing: Admin-managed partner directory, one partner order per confirmed Patch order (one selected partner covers its design items), immutable handoff pack record; Manager-visible by client assignment, never visible to customers or Designers |
 | receiving_checks, shipments | Receiving QC and dispatch/tracking for outsourced patches; customer sees a safe subset of shipments only |
 | partner_order_costs | Partner cost in PKR per partner order; entered and readable by Admin/Owner only; no payments |
 | customer_identity_groups | Admin-reviewed grouping of accounts verified to represent the same business identity; prevents duplicate automatic welcome-trial claims |
@@ -320,7 +321,7 @@ UI only collects and displays. Server/domain services own business rules. Databa
 - Security and access rules: [security.md](security.md)
 - Phases and acceptance gates: [implementation-plan.md](implementation-plan.md)
 - Full platform specification, all four surfaces: [platform-spec.md](platform-spec.md)
-- Digitizer and production workflow: [production-workflow.md](production-workflow.md)
+- Designer and production workflow: [production-workflow.md](production-workflow.md)
 - Existing business service and intake reference: [../service-catalog.md](../service-catalog.md)
 - Existing project rules: [../AGENTS.md](../AGENTS.md)
 - Existing public site PRD (older scope; new quote-led CRM requirements above supersede its portal non-goal): [../prd.md](../prd.md)

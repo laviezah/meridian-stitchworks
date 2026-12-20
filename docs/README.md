@@ -1,6 +1,6 @@
 # Meridian Stitchworks — Documentation Index
 
-This repository describes **one integrated application**: the public B2B website plus the authenticated Customer, Manager, Admin/Owner and Production workspaces. The active documents below form one specification set; they do not define separate applications or competing data stores.
+This documentation describes **one integrated application**: the public B2B website plus authenticated Customer, Manager, Admin/Owner and Production workspaces. Manager, Leader and Designer are distinct roles; the production hierarchy adds no separate workspace. The active documents below form one specification set; they do not define separate applications or competing data stores.
 
 ## Start here
 
@@ -8,9 +8,9 @@ This repository describes **one integrated application**: the public B2B website
 |---|---|
 | [platform-spec.md](platform-spec.md) | **Product and business authority:** user journeys, surfaces, business rules, accepted decisions, requirements and acceptance criteria. |
 | [architecture.md](architecture.md) | **Technical authority:** canonical data model, source of truth, domain operations, transactions, statuses and application integration. |
-| [security.md](security.md) | **Security authority:** identity realms, permission boundaries, Manager scoping, RLS, Storage and denial tests. |
+| [security.md](security.md) | **Security authority:** identity realms, permission boundaries, Manager client scoping, delegated Leader/Designer job scope, RLS, Storage and denial tests. |
 | [notifications.md](notifications.md) | **Notification authority:** customer milestones, staff/admin recipients, channels, reminders, privacy and delivery reliability. |
-| [production-workflow.md](production-workflow.md) | **Production-process authority:** Digitizer queues, job packets, skills, submissions, revisions, proof preparation and the outsourced patch handoff boundary. |
+| [production-workflow.md](production-workflow.md) | **Production-process authority:** Designer assignments in the **For Digitizer’s/Vector Team** section, Leader coordination, job packets, skills, submissions, revisions, proof preparation and the outsourced patch handoff boundary. |
 | [implementation-plan.md](implementation-plan.md) | **Delivery authority:** implementation sequence, exit gates, end-to-end checks and release controls. |
 | [activity-log.md](activity-log.md) | **Operational record:** what was done and verified each round, current gaps, and next steps. Update it every round. |
 | [../prd.md](../prd.md) | **Public website and acquisition authority:** marketing pages, content, SEO, navigation, accessibility and lead-entry points. Authenticated workflow details defer to the platform spec. |
@@ -20,11 +20,12 @@ This repository describes **one integrated application**: the public B2B website
 | Workspace | Route | Scope |
 |---|---|---|
 | Customer | `/portal/` | The user's own customer company and permitted customer-facing records. |
-| Production | `/production/` | Only the jobs actively assigned to the signed-in production employee; no prices, customer contact details or partner data. |
-| Manager | `/manager/` | Only customer accounts assigned by Admin; quote capability is separately granted. |
+| Production — Designer | `/production/` | In **For Digitizer’s/Vector Team**, the Designer performs only jobs assigned to them; no prices, customer contact details or partner data. |
+| Production — Leader | `/production/` | Supervises jobs within the Manager-delegated scope and assigns/coordinates a Designer per the shared-pool rule in platform-spec.md M6. |
+| Manager | `/manager/` | Only customer accounts assigned by Admin; manages orders/workload and assigns jobs to Leaders; quote capability is separately granted. |
 | Admin / Owner | `/admin/` | All business records, staff and settings; Admin-only partner costs and client assignment control. |
 
-Production skills are `digitizing`, `vector_art` and `patch_prep`. Patch manufacturing is outsourced; there is no in-house Patch Production role or partner login in the first release.
+**Role distinction:** The Manager owns assigned-client order/workload operations, creates jobs, assigns them to Leaders, and retains final operational review/approval. A Leader supervises production, performs the first completeness check, and assigns/coordinates the named Designer who performs the work. Preserve screenshot labels: individual assignee **Designer**, separate field/filter **Leader**, and section heading **For Digitizer’s/Vector Team**. Designer and Digitizer refer to the same production function/person, not separate roles. Production skills are `digitizing`, `vector_art` and `patch_prep`; patch manufacturing is outsourced, with no in-house Patch Production role or partner login in the first release.
 
 ## One source of truth
 
