@@ -3,16 +3,18 @@ import BaseLayout from '../layouts/BaseLayout.astro';
 import { HeroFlag3D } from '../meridian-2/components/HeroFlag3D';
 import { PatchStudio3D } from '../meridian-2/components/PatchStudio3D';
 import { EstimatorWrapper } from '../meridian-2/components/EstimatorWrapper';
-import { ArchiveWrapper } from '../meridian-2/components/ArchiveWrapper';
-
-import TrustBadges from '../components/TrustBadges.astro';
-import WhyUsMatrix from '../components/WhyUsMatrix.astro';
-import DomesticAdvantage from '../components/DomesticAdvantage.astro';
-import FaqAccordion from '../components/FaqAccordion.astro';
 import { PAGES_CONFIG } from '../lib/site-data';
 import { getCanonicalUrl } from '../lib/seo';
 
 const page = PAGES_CONFIG.home;
+
+// Compact trust strip: four proof points that carry the hero's promise.
+const BENCHMARKS = [
+  { metric: '100% Manual', label: 'US-calibrated stitch paths, zero outsourced auto-trace' },
+  { metric: '4–12 hrs', label: 'Same-day digitizing turnaround with DST & native EMB' },
+  { metric: '25 pcs', label: 'Custom patch minimums across twill, 3D PVC & chenille' },
+  { metric: 'Free Edits', label: 'Unlimited resizing & stitch adjustments before sew-out' },
+];
 ---
 
 <BaseLayout
@@ -20,23 +22,50 @@ const page = PAGES_CONFIG.home;
   description={page.metaDescription}
   canonicalUrl={getCanonicalUrl(page.url)}
 >
-  {/* 1. Hero Section with 3D Flag */}
-  <section class="relative w-full bg-navy-900 border-b border-charcoal-800 overflow-hidden">
-    <HeroFlag3D client:load />
-    
-    <div class="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16 lg:py-28 z-10 pointer-events-none">
+  {/* 1. HERO — full-bleed 3D flag backdrop behind a single focused column */}
+  <section id="top" class="relative w-full bg-navy-900 border-b border-charcoal-800 overflow-hidden">
+    {/* Full-bleed waving flag background (absolute so it never stacks as a strip) */}
+    <div class="absolute inset-0 z-0 pointer-events-none select-none">
+      <HeroFlag3D client:load />
+    </div>
+
+    {/* Mobile scrim so copy stays legible over the full-width flag */}
+    <div
+      aria-hidden="true"
+      class="lg:hidden absolute inset-0 bg-gradient-to-b from-[#0F233F]/90 via-[#0F233F]/74 to-[#0F233F]/94 pointer-events-none z-[1]"
+    />
+
+    {/* Desktop feather from navy into the vivid flag */}
+    <div
+      aria-hidden="true"
+      class="hidden lg:block absolute inset-y-0 left-0 w-[63%] bg-[linear-gradient(90deg,#0F233F_0%,#0F233F_75%,rgba(15,35,63,0.78)_86%,rgba(15,35,63,0.28)_95%,transparent_100%)] pointer-events-none z-[1]"
+    />
+
+    {/* Bottom blend into the next band */}
+    <div
+      aria-hidden="true"
+      class="absolute bottom-0 inset-x-0 h-14 bg-gradient-to-t from-[#0F233F] via-[#0F233F]/45 to-transparent pointer-events-none z-[1]"
+    />
+
+    <div class="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-16 lg:pt-28 pb-14 lg:pb-20">
       <div class="max-w-3xl">
+        <p class="text-xs font-semibold tracking-[0.18em] uppercase text-[#F2BDC4] mb-4">
+          American Craft Digitizing · Patch Standards
+        </p>
+
         <h1 class="text-4xl sm:text-6xl lg:text-7xl font-display font-extrabold text-ivory-50 tracking-tight leading-[0.95]">
           Commercial embroidery digitizing and custom patches.
         </h1>
+
         <svg class="mt-5 h-4 w-full max-w-md" viewBox="0 0 420 16" fill="none" aria-hidden="true">
           <path class="gold-thread-draw" d="M2 10 C 36 2, 64 14, 108 8 S 176 2, 214 10 292 3 360 9 400 6 418 8" stroke="#C6A66A" stroke-width="1.75" stroke-linecap="round" />
         </svg>
+
         <p class="mt-6 text-lg text-ivory-200/90 leading-relaxed max-w-xl">
           Machine-ready files in 12–24 hours, with a sew-out proof before the garment hits a production head. Built for American shops, uniform brands, and decorators.
         </p>
 
-        <div class="mt-8 flex flex-col sm:flex-row items-center gap-4 pointer-events-auto">
+        <div class="mt-8 flex flex-col sm:flex-row items-center gap-4">
           <a href="/get-a-quote/" class="w-full sm:w-auto min-h-[44px] px-8 py-4 bg-crimson-500 hover:bg-crimson-600 text-ivory-50 font-bold rounded shadow-craft hover:shadow-craft-lift transition-all duration-200 transform hover:-translate-y-0.5 active:translate-y-[1px] active:scale-[0.98] flex items-center justify-center gap-2 group cursor-pointer">
             Request a production quote
             <svg class="w-4 h-4 transition-transform duration-200 group-hover:translate-x-1" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
@@ -48,121 +77,26 @@ const page = PAGES_CONFIG.home;
           </a>
         </div>
 
-        <div class="mt-10 grid grid-cols-2 gap-3 max-w-lg">
-          <div class="ticket-stat">
-            <p class="font-mono text-[10px] tracking-[0.18em] uppercase text-gold-400">Turnaround</p>
-            <p class="mt-1 font-display text-3xl font-extrabold text-ivory-50 tabular-nums">Per project</p>
-            <p class="mt-1 text-xs text-ivory-300">Standard digitizing desk</p>
-          </div>
-          <div class="ticket-stat">
-            <p class="font-mono text-[10px] tracking-[0.18em] uppercase text-gold-400">Machine files</p>
-            <p class="mt-1 font-display text-3xl font-extrabold text-ivory-50">DST</p>
-            <p class="mt-1 text-xs text-ivory-300">Also PES, EXP, and EMB</p>
-          </div>
+        {/* Four proof points — one compact row, not a separate section */}
+        <div class="mt-10 grid grid-cols-2 sm:grid-cols-4 gap-x-6 gap-y-4 border-t border-white/15 pt-6">
+          {BENCHMARKS.map((item) => (
+            <div key={item.metric}>
+              <p class="font-display text-xl sm:text-2xl font-bold text-ivory-50 tabular-nums">{item.metric}</p>
+              <p class="mt-1 text-xs leading-snug text-ivory-300">{item.label}</p>
+            </div>
+          ))}
         </div>
       </div>
     </div>
   </section>
 
-  <div class="thread-marquee" aria-hidden="true">
-    <div class="thread-marquee-track">
-      <span>Embroidery digitizing</span>
-      <span>Cap and hat</span>
-      <span>3D puff</span>
-      <span>Left chest</span>
-      <span>Jacket backs</span>
-      <span>Appliqué</span>
-      <span>Chenille</span>
-      <span>Embroidered patches</span>
-      <span>Woven patches</span>
-      <span>PVC patches</span>
-      <span>Wholesale runs</span>
-      <span>Vector art</span>
-      <span>Embroidery digitizing</span>
-      <span>Cap and hat</span>
-      <span>3D puff</span>
-      <span>Left chest</span>
-      <span>Jacket backs</span>
-      <span>Appliqué</span>
-      <span>Chenille</span>
-      <span>Embroidered patches</span>
-      <span>Woven patches</span>
-      <span>PVC patches</span>
-      <span>Wholesale runs</span>
-      <span>Vector art</span>
-    </div>
-  </div>
+  {/* 2. INTERACTIVE 3D PATCH STUDIO (self-contained section) */}
+  <PatchStudio3D client:visible />
 
-  {/* 2. Format Ticker / Machine Strip */}
-  <TrustBadges variant="compact" class="border-b border-charcoal-800" />
+  {/* 3. COMMERCIAL ESTIMATOR + QUOTE (self-contained section) */}
+  <EstimatorWrapper client:visible />
 
-  {/* 3. Patch Visualizer */}
-  <section class="py-16 sm:py-24 bg-charcoal-900 border-b border-charcoal-800 overflow-hidden relative">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-      <div class="mb-10 grid items-end gap-4 md:grid-cols-[auto_minmax(0,1fr)_18rem]">
-        <p class="atelier-index">02</p>
-        <h2 class="text-3xl sm:text-4xl lg:text-5xl font-display font-extrabold text-ivory-50 tracking-tight">
-          Precision in every thread
-        </h2>
-        <p class="text-sm text-ivory-200/80 leading-relaxed md:text-right">
-          Turn the patch. Merrow, weave, chenille, and PVC sit on the same studio floor so a buyer can compare border and texture before a quote.
-        </p>
-      </div>
-      
-      <div class="h-[600px] w-full bg-charcoal-950 rounded-xl border border-charcoal-800 shadow-2xl overflow-hidden relative">
-        <PatchStudio3D client:visible />
-      </div>
-    </div>
-  </section>
-
-  {/* 4. Production Archives (ArchiveSection inside index page scope) */}
-  <section class="py-16 sm:py-24 bg-navy-900 border-b border-charcoal-800">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-      <div class="mb-10 grid items-end gap-4 md:grid-cols-[auto_minmax(0,1fr)_18rem]">
-        <p class="atelier-index">03</p>
-        <h2 class="text-3xl sm:text-4xl lg:text-5xl font-display font-extrabold text-ivory-50 tracking-tight">
-          Recent production archives
-        </h2>
-        <p class="text-sm text-ivory-200/75 leading-relaxed md:text-right">
-          Stitch density, underlay, and machine tolerance from production runs, shown before a lot goes on the head.
-        </p>
-      </div>
-      
-      <ArchiveWrapper client:visible />
-    </div>
-  </section>
-
-  {/* 5. Interactive Stitch & Turnaround Estimator */}
-  <section class="py-16 sm:py-24 bg-charcoal-900 border-b border-charcoal-800" id="estimator">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-      <div class="mb-10 grid items-end gap-4 md:grid-cols-[auto_minmax(0,1fr)_18rem]">
-        <p class="atelier-index">04</p>
-        <h2 class="text-3xl sm:text-4xl lg:text-5xl font-display font-extrabold text-ivory-50 tracking-tight">
-          Commercial project estimator
-        </h2>
-        <p class="text-sm text-ivory-200/80 leading-relaxed md:text-right">
-          Digitizing and patch pricing with volume breaks. No tape charge and no conversion fee hiding under the stitch count.
-        </p>
-      </div>
-      <EstimatorWrapper client:visible />
-    </div>
-  </section>
-
-
-  {/* 7. Why Shops Switch: Minimal 4-Point Comparison */}
-  <WhyUsMatrix />
-
-  {/* 8. Keep Work in the USA: High-Impact Domestic Commitment */}
-  <DomesticAdvantage />
-
-  {/* 9. FAQs */}
-  <FaqAccordion
-    faqs={page.faqs || []}
-    title="Frequently Asked Questions"
-    subtitle="Direct answers to file formats, turnaround times, and domestic orders."
-  />
-
-  {/* 10. Final High-Impact CTA */}
+  {/* 4. FINAL CTA */}
   <section class="py-20 sm:py-28 bg-navy-900 border-t border-charcoal-800 text-center">
     <div class="registration-frame max-w-3xl mx-auto px-6 py-12 sm:px-10">
       <h2 class="text-3xl sm:text-4xl lg:text-5xl font-display font-extrabold text-ivory-50 tracking-tight">
