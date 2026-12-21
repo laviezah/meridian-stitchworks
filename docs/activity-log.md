@@ -764,3 +764,64 @@ Phase 1 (database, authentication and security foundation).
 - `src/pages/quote/[id].astro`, `src/pages/manager/quote/[id].astro`
 - `.github/workflows/ci.yml`
 - `tests/api-e2e.test.mjs` (quote-flow + assignment fixture), `package.json` (`test:e2e:api`)
+
+---
+
+## Round 18 — atomic quote draft/edit + idempotent acceptance (Manager quote workflow)
+
+**Scope**
+Make the Manager quote workflow correct end-to-end: one authoritative model, atomic
+draft save/edit with pricing modes + shipping + trial grants, idempotent acceptance,
+and a usable quote editor/view. No competing pricing/status logic; no production
+migration/deploy/commit.
+
+**What changed**
+- Migrations `0018_quote_draft_and_accept.sql` (forward-only): `save_quote_draft`
+  (create/edit a draft version in one transaction; validates lines, pricing modes,
+  free-trial Digitizing-only + trial grant (auto welcome, else discretionary with
+  reason), per-line turnaround, discount, shipping `on_us`/`chargeable` (on_us forces
+  0), tax, terms, expiry; recomputes totals; sets request ready_to_quote; audits
+  quote.prepared/quote.draft_updated) and `accept_quote` (atomic: one order per
+  accepted version, full version total, order_items snapshot, audit quote.accepted;
+  idempotent on repeat/concurrent accept). Plus `orders_one_per_quote_version` backstop.
+- Migration `0019_quote_versions_updated_at.sql`: adds `quote_versions.updated_at`
+  + trigger (0018 wrote it; column was missing — correction via new migration, not edit).
+- `src/pages/api/manager/quote-requests/[id]/quote.ts` → calls `save_quote_draft`
+  (201 new / 200 edit; 400/403/404 mapped).
+- `src/pages/api/quote/[id]/respond.ts` → accept now calls `accept_quote` (idempotent,
+  full total); decline/revision logic preserved (revision → new draft v2 + manager notify).
+- `src/pages/api/quote/[id].ts` GET → also returns the originating request + line items.
+- `src/pages/manager/quote/[id].astro` → real editor: line table (add/remove, Priced /
+  Free-trial Digitizing-only, per-line turnaround), header (discount, shipping mode
+  On-us/Chargeable, shipping, tax, terms, expiry, default turnaround), live totals,
+  discretionary trial reason, Save draft / Send. Escapes all user values before
+  innerHTML (documented).
+- `src/pages/quote/[id].astro` → customer view: requested work, priced/free-trial lines
+  with totals, terms/turnaround/expiry, Accept/Decline/Request revision (with reason).
+- `tests/api-e2e.test.mjs` → +15 assertions (edit draft in place + recomputed totals,
+  on_us vs chargeable shipping, free-trial auto grant + vector/patches rejection +
+  post-automatic discretionary-required + discretionary-with-reason, idempotent double
+  accept with one order). Cleanup now clears trial_grants.
+
+**Verified (real output)**
+- `npm run test` (check+build+verify-dist) → exit 0, build Complete, 0 check errors.
+- `tests/api-e2e.test.mjs` → **53 passed, 0 failed**.
+- `npm run test:manager` → 14 pure + 22 db, 0 failed. `npm run test:rls` → 16/16.
+- `0018`/`0019` applied to the test/dev DB (`vluuyfwxyeswwrvdwoiw`) via
+  `supabase db push` (session pool). No production migration/deploy.
+
+**Known issues / risks**
+- `0015` remains absent (never created / retired); current sequence is `0019`. Flag for
+  documentation cleanup (do not renumber applied migrations).
+- Quote writes use the service client after explicit actor checks enforced inside the
+  RPCs; RLS still enforces customer reads (`quote_visible`) and notification/review scoping.
+- UI is functional and typechecks/builds; flows verified via authenticated API e2e, not a
+  rendered-browser pass (no browser automation here).
+- CI configured but not remotely executed. No commit/push/deploy (per operator preference).
+
+**Files added/changed (this round)**
+- `supabase/migrations/0018_quote_draft_and_accept.sql`, `0019_quote_versions_updated_at.sql`
+- `src/pages/api/manager/quote-requests/[id]/quote.ts`, `src/pages/api/quote/[id].ts`,
+  `src/pages/api/quote/[id]/respond.ts`
+- `src/pages/manager/quote/[id].astro`, `src/pages/quote/[id].astro`
+- `tests/api-e2e.test.mjs`

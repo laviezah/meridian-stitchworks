@@ -1,7 +1,7 @@
 ---
-import AuthenticatedLayout from '../../layouts/AuthenticatedLayout.astro';
-import { createSupabaseServerClient } from '../../lib/supabase/server';
-import { getSession, requireRole } from '../../lib/auth/session';
+import AuthenticatedLayout from '../../../layouts/AuthenticatedLayout.astro';
+import { createSupabaseServerClient } from '../../../lib/supabase/server';
+import { getSession, requireRole } from '../../../lib/auth/session';
 
 export const prerender = false;
 const id = Astro.params.id ?? '';
@@ -14,77 +14,301 @@ if (!ctx.user || !requireRole(ctx, 'manager', 'admin')) return Astro.redirect('/
 <AuthenticatedLayout title="Prepare quote" workspace="Manager" user={ctx.user?.user_metadata} roles={ctx.roles}>
   <h1 class="text-2xl font-bold text-ivory-100">Prepare quote</h1>
   <p class="mt-2 text-sm text-ivory-400">Request {id}. Review the work, set pricing, and send it to the customer.</p>
-  <div id="view" class="mt-6 space-y-4 text-ivory-200"><p class="text-sm text-ivory-400">Loading…</p></div>
+  <div id="view" class="mt-6 space-y-4 text-ivory-200">
+    <p class="text-sm text-ivory-400">Loading…</p>
+  </div>
+  <div id="live" class="sr-only" aria-live="polite"></div>
 </AuthenticatedLayout>
 
 <script>
-  const id = location.pathname.split('/').pop();
-  const el = document.getElementById('view');
-  const money = (n) => '$' + Number(n || 0).toFixed(2);
-  const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-
-  async function prepare(lines) {
-    const r = await fetch(`/api/manager/quote-requests/${id}/quote`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ lines }) });
-    return r;
+  interface Line {
+    description: string;
+    quantity: number;
+    unit_price: number;
+    pricing_mode: 'priced' | 'free_trial';
+    turnaround: string;
+    service_category?: string;
   }
-  async function send() {
-    const r = await fetch(`/api/manager/quote-requests/${id}/quote/send`, { method: 'POST' });
-    return r;
+  interface Header {
+    discount: number;
+    shipping_mode: 'chargeable' | 'on_us';
+    shipping: number;
+    tax: number;
+    terms: string;
+    expires_at: string;
+    turnaround_text: string;
+  }
+  interface State {
+    quote: any;
+    request: any;
+    requestItems: any[];
+    lines: Line[];
+    header: Header;
   }
 
-  function form() {
-    return `<form id="pf" class="space-y-3 rounded border border-charcoal-600 bg-charcoal-900/40 p-4 text-sm">
-      <h2 class="font-semibold text-ivory-100">Prepare a quote</h2>
-      <label class="block">Description <input name="description" value="Custom patch" class="mt-1 w-full rounded border border-charcoal-600 bg-charcoal-800 px-2 py-1 text-ivory-100" /></label>
-      <div class="grid grid-cols-2 gap-3">
-        <label class="block">Quantity <input name="quantity" type="number" min="1" value="1" class="mt-1 w-full rounded border border-charcoal-600 bg-charcoal-800 px-2 py-1 text-ivory-100" /></label>
-        <label class="block">Unit price (USD) <input name="unit_price" type="number" min="0" step="0.01" value="0" class="mt-1 w-full rounded border border-charcoal-600 bg-charcoal-800 px-2 py-1 text-ivory-100" /></label>
+  const el = document.getElementById('view')!;
+  const live = document.getElementById('live')!;
+  const id = location.pathname.split('/').pop()!;
+  const money = (n: number) => '$' + Number(n || 0).toFixed(2);
+  // All user-controlled values are escaped via esc() before being interpolated
+  // into innerHTML, so this markup is not an XSS sink.
+  const esc = (s: unknown) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c] as string));
+
+  const state: State = {
+    quote: null,
+    request: null,
+    requestItems: [],
+    lines: [] as Line[],
+    header: { discount: 0, shipping_mode: 'chargeable', shipping: 0, tax: 0, terms: '', expires_at: '', turnaround_text: '' },
+  };
+  let discretionaryReason = '';
+
+  const say = (m: string) => { live.textContent = m; };
+  // Typed DOM accessor: querySelector's default Element type lacks value/disabled.
+  const $ = <T extends Element = Element>(sel: string): T | null => el.querySelector(sel) as T | null;
+
+  function lineHtml(l: Line, i: number) {
+    const digitizing = state.request?.category === 'digitizing';
+    return `<div class="grid grid-cols-1 gap-2 rounded border border-charcoal-700 bg-charcoal-900/30 p-3 sm:grid-cols-12 sm:items-end">
+      <label class="sm:col-span-4"><span class="text-xs text-ivory-400">Description</span>
+        <input data-i="${i}" data-f="description" value="${esc(l.description)}" class="mt-1 w-full rounded border border-charcoal-600 bg-charcoal-800 px-2 py-1.5 text-ivory-100" /></label>
+      <label class="sm:col-span-2"><span class="text-xs text-ivory-400">Qty</span>
+        <input data-i="${i}" data-f="quantity" type="number" min="1" step="1" value="${esc(l.quantity)}" class="mt-1 w-full rounded border border-charcoal-600 bg-charcoal-800 px-2 py-1.5 text-ivory-100" /></label>
+      <label class="sm:col-span-2"><span class="text-xs text-ivory-400">Unit price (USD)</span>
+        <input data-i="${i}" data-f="unit_price" type="number" min="0" step="0.01" value="${esc(l.unit_price)}" class="mt-1 w-full rounded border border-charcoal-600 bg-charcoal-800 px-2 py-1.5 text-ivory-100" /></label>
+      <label class="sm:col-span-2"><span class="text-xs text-ivory-400">Pricing</span>
+        <select data-i="${i}" data-f="pricing_mode" class="mt-1 w-full rounded border border-charcoal-600 bg-charcoal-800 px-2 py-1.5 text-ivory-100">
+          <option value="priced" ${l.pricing_mode === 'priced' ? 'selected' : ''}>Priced</option>
+          <option value="free_trial" ${l.pricing_mode === 'free_trial' ? 'selected' : ''} ${digitizing ? '' : 'disabled'}>Free trial${digitizing ? '' : ' (Digitizing only)'}</option>
+        </select></label>
+      <label class="sm:col-span-1"><span class="text-xs text-ivory-400">Turnaround</span>
+        <input data-i="${i}" data-f="turnaround" value="${esc(l.turnaround)}" placeholder="e.g. 1 week" class="mt-1 w-full rounded border border-charcoal-600 bg-charcoal-800 px-2 py-1.5 text-ivory-100" /></label>
+      <button type="button" data-remove="${i}" class="rounded border border-charcoal-600 px-3 py-1.5 text-sm text-ivory-300 hover:bg-charcoal-800">Remove</button>
+    </div>`;
+  }
+
+  function totalsHtml() {
+    const subtotal = state.lines.reduce((s, l) => s + (l.pricing_mode === 'free_trial' ? 0 : l.quantity * l.unit_price), 0);
+    const discount = state.header.discount || 0;
+    const shipping = state.header.shipping_mode === 'on_us' ? 0 : state.header.shipping;
+    const tax = state.header.tax || 0;
+    const total = subtotal - discount + shipping + tax;
+    return `<div class="grid grid-cols-2 gap-2 text-sm sm:grid-cols-3">
+      <div><span class="text-ivory-400">Subtotal</span><div class="text-right font-semibold">${money(subtotal)}</div></div>
+      ${discount ? `<div><span class="text-ivory-400">Discount</span><div class="text-right">−${money(discount)}</div></div>` : ''}
+      <div><span class="text-ivory-400">Shipping</span><div class="text-right">${state.header.shipping_mode === 'on_us' ? 'On us ($0.00)' : money(shipping)}</div></div>
+      ${tax ? `<div><span class="text-ivory-400">Tax</span><div class="text-right">${money(tax)}</div></div>` : ''}
+      <div class="col-span-2 sm:col-span-3"><span class="text-ivory-400">Total (USD)</span><div class="text-right text-lg font-bold text-gold-300">${money(total)}</div></div>
+    </div>`;
+  }
+
+  function headerHtml() {
+    const onUs = state.header.shipping_mode === 'on_us';
+    return `<div class="grid grid-cols-1 gap-3 rounded border border-charcoal-700 bg-charcoal-900/30 p-3 sm:grid-cols-3">
+      <label><span class="text-xs text-ivory-400">Terms</span>
+        <textarea data-h="terms" rows="2" class="mt-1 w-full rounded border border-charcoal-600 bg-charcoal-800 px-2 py-1.5 text-ivory-100">${esc(state.header.terms)}</textarea></label>
+      <label><span class="text-xs text-ivory-400">Expires at (UTC)</span>
+        <input data-h="expires_at" type="datetime-local" class="mt-1 w-full rounded border border-charcoal-600 bg-charcoal-800 px-2 py-1.5 text-ivory-100" value="${esc(state.header.expires_at)}" /></label>
+      <label><span class="text-xs text-ivory-400">Turnaround (default)</span>
+        <input data-h="turnaround_text" value="${esc(state.header.turnaround_text)}" class="mt-1 w-full rounded border border-charcoal-600 bg-charcoal-800 px-2 py-1.5 text-ivory-100" /></label>
+      <label><span class="text-xs text-ivory-400">Discount (USD)</span>
+        <input data-h="discount" type="number" min="0" step="0.01" value="${esc(state.header.discount)}" class="mt-1 w-full rounded border border-charcoal-600 bg-charcoal-800 px-2 py-1.5 text-ivory-100" /></label>
+      <label><span class="text-xs text-ivory-400">Shipping mode</span>
+        <select data-h="shipping_mode" class="mt-1 w-full rounded border border-charcoal-600 bg-charcoal-800 px-2 py-1.5 text-ivory-100">
+          <option value="chargeable" ${state.header.shipping_mode === 'chargeable' ? 'selected' : ''}>Chargeable</option>
+          <option value="on_us" ${state.header.shipping_mode === 'on_us' ? 'selected' : ''}>On us (free)</option>
+        </select></label>
+      <label><span class="text-xs text-ivory-400">Shipping (USD)</span>
+        <input data-h="shipping" type="number" min="0" step="0.01" value="${esc(onUs ? 0 : state.header.shipping)}" ${onUs ? 'disabled' : ''} class="mt-1 w-full rounded border border-charcoal-600 bg-charcoal-800 px-2 py-1.5 text-ivory-100" /></label>
+      <label><span class="text-xs text-ivory-400">Tax (USD)</span>
+        <input data-h="tax" type="number" min="0" step="0.01" value="${esc(state.header.tax)}" class="mt-1 w-full rounded border border-charcoal-600 bg-charcoal-800 px-2 py-1.5 text-ivory-100" /></label>
+      ${state.request?.category === 'digitizing' ? `<label><span class="text-xs text-ivory-400">Discretionary trial reason (if the automatic trial is used up)</span>
+        <input id="discReason" value="${esc(discretionaryReason)}" placeholder="Required for a discretionary free trial" class="mt-1 w-full rounded border border-charcoal-600 bg-charcoal-800 px-2 py-1.5 text-ivory-100" /></label>` : ''}
+    </div>`;
+  }
+
+  function render() {
+    const v = state.quote?.quote_versions?.[0];
+    if (!v) {
+      el.innerHTML = `<section class="rounded border border-charcoal-600 bg-charcoal-900/40 p-4">
+        <h2 class="font-semibold text-ivory-100">Prepare a quote</h2>
+        <p class="mt-1 text-sm text-ivory-400">Lines come from the customer's request. Add or edit as needed.</p>
+        <div id="lines" class="mt-3 space-y-2">${state.lines.map(lineHtml).join('')}</div>
+        <button id="addLine" class="mt-2 rounded border border-charcoal-600 px-3 py-1.5 text-sm text-ivory-200 hover:bg-charcoal-800">+ Add line</button>
+        <div class="mt-3">${headerHtml()}</div>
+        <div id="totalsHost" class="mt-3">${totalsHtml()}</div>
+        <div class="mt-3 flex flex-wrap gap-3">
+          <button id="saveBtn" class="rounded bg-gold-500 px-4 py-2 font-semibold text-charcoal-900">Save draft</button>
+        </div>
+        <p id="err" class="mt-2 text-sm text-red-300"></p>
+      </section>`;
+      bind();
+      return;
+    }
+    const canEdit = v.status === 'draft';
+    el.innerHTML = `<section class="rounded border border-charcoal-600 bg-charcoal-900/40 p-4">
+      <div class="flex flex-wrap items-baseline justify-between gap-2">
+        <div><p class="text-sm text-ivory-400">Quote ${esc(v.version_number)} — <span class="text-ivory-200">${esc(v.status)}</span></p>
+        ${state.request ? `<p class="text-xs text-ivory-500">Category: ${esc(state.request.category)}</p>` : ''}</div>
+        <p class="text-3xl font-bold text-gold-300">${money(v.total)}</p>
       </div>
-      <label class="block">Turnaround <input name="turnaround_text" placeholder="e.g. 1 week" class="mt-1 w-full rounded border border-charcoal-600 bg-charcoal-800 px-2 py-1 text-ivory-100" /></label>
-      <button class="rounded bg-gold-500 px-4 py-2 font-semibold text-charcoal-900">Prepare draft</button>
-      <p class="text-xs text-ivory-400">You can edit the price before sending.</p>
-    </form>`;
+      ${canEdit ? `<div id="lines" class="mt-3 space-y-2">${state.lines.map(lineHtml).join('')}</div>
+        <button id="addLine" class="mt-2 rounded border border-charcoal-600 px-3 py-1.5 text-sm text-ivory-200 hover:bg-charcoal-800">+ Add line</button>
+        <div class="mt-3">${headerHtml()}</div>
+        <div id="totalsHost" class="mt-3">${totalsHtml()}</div>
+        <div class="mt-3 flex flex-wrap gap-3">
+          <button id="saveBtn" class="rounded bg-gold-500 px-4 py-2 font-semibold text-charcoal-900">Save draft</button>
+          <button id="sendBtn" class="rounded bg-gold-500 px-4 py-2 font-semibold text-charcoal-900">Send to customer</button>
+        </div>
+        <p class="mt-2 text-xs text-ivory-400">Sending notifies the customer. Sent versions are immutable; use a revision to change them.</p>` : `
+        <p class="mt-3 text-sm text-ivory-300">This quote is ${esc(v.status)} and can no longer be edited here.</p>`}
+      <p id="err" class="mt-2 text-sm text-red-300"></p>
+    </section>`;
+    if (canEdit) bind();
+  }
+
+  function collectLines(): Line[] {
+    const idxs = new Set<number>();
+    el.querySelectorAll<HTMLElement>('[data-f="description"]').forEach((n) => idxs.add(Number(n.dataset.i)));
+    return [...idxs].sort((a, b) => a - b).map((i) => {
+      const desc = el.querySelector<HTMLInputElement>(`[data-i="${i}"][data-f="description"]`)?.value ?? '';
+      const qty = Number(el.querySelector<HTMLInputElement>(`[data-i="${i}"][data-f="quantity"]`)?.value || 1);
+      const priceInput = el.querySelector<HTMLInputElement>(`[data-i="${i}"][data-f="unit_price"]`);
+      const mode = el.querySelector<HTMLSelectElement>(`[data-i="${i}"][data-f="pricing_mode"]`)?.value ?? 'priced';
+      const turn = el.querySelector<HTMLInputElement>(`[data-i="${i}"][data-f="turnaround"]`)?.value || '';
+      const unit_price = mode === 'free_trial' ? 0 : Number(priceInput?.value || 0);
+      return { description: desc, quantity: qty, unit_price, pricing_mode: mode as Line['pricing_mode'], turnaround: turn, service_category: state.request?.category ?? 'digitizing' };
+    }).filter((l) => l.description.trim() !== '');
+  }
+
+  function collectHeader(): Header {
+    const h: Record<string, string> = {};
+    el.querySelectorAll<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>('[data-h]').forEach((n) => { h[n.dataset.h!] = n.value; });
+    return {
+      discount: Number(h.discount || 0),
+      shipping_mode: (h.shipping_mode as Header['shipping_mode']) || 'chargeable',
+      shipping: Number(h.shipping || 0),
+      tax: Number(h.tax || 0),
+      terms: h.terms || '',
+      expires_at: h.expires_at ? new Date(h.expires_at).toISOString() : '',
+      turnaround_text: h.turnaround_text || '',
+    };
+  }
+
+  function bind() {
+    el.querySelectorAll<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>('[data-i]').forEach((n) => n.addEventListener('input', () => {
+      const i = Number(n.dataset.i), f = n.dataset.f!;
+      const l = state.lines[i] ?? (state.lines[i] = { description: '', quantity: 1, unit_price: 0, pricing_mode: 'priced', turnaround: '' });
+      if (f === 'pricing_mode' && n.value === 'free_trial') {
+        l.unit_price = 0;
+        const p = el.querySelector<HTMLInputElement>(`[data-i="${i}"][data-f="unit_price"]`);
+        if (p) p.value = '0';
+      }
+      (l as unknown as Record<string, unknown>)[f] = f === 'quantity' || f === 'unit_price' ? Number(n.value) : n.value;
+      const t = el.querySelector<HTMLElement>('#totalsHost');
+      if (t) t.innerHTML = totalsHtml();
+    }));
+    el.querySelectorAll<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>('[data-h]').forEach((n) => n.addEventListener('input', () => {
+      const f = n.dataset.h!;
+      (state.header as unknown as Record<string, unknown>)[f] = (f === 'discount' || f === 'shipping' || f === 'tax') ? Number(n.value || 0) : n.value;
+      if (f === 'shipping_mode') {
+        state.header.shipping_mode = n.value as Header['shipping_mode'];
+        const s = el.querySelector<HTMLInputElement>('[data-h="shipping"]');
+        if (s) { s.value = state.header.shipping_mode === 'on_us' ? '0' : String(state.header.shipping || 0); s.disabled = state.header.shipping_mode === 'on_us'; }
+      }
+      const t = el.querySelector<HTMLElement>('#totalsHost');
+      if (t) t.innerHTML = totalsHtml();
+    }));
+    el.querySelectorAll<HTMLButtonElement>('[data-remove]').forEach((b) => b.addEventListener('click', () => {
+      state.lines = state.lines.filter((_, idx) => idx !== Number(b.dataset.remove));
+      render();
+    }));
+    const add = el.querySelector<HTMLButtonElement>('#addLine');
+    if (add) add.addEventListener('click', () => {
+      state.lines.push({ description: '', quantity: 1, unit_price: 0, pricing_mode: 'priced', turnaround: '' });
+      render();
+    });
+    const save = el.querySelector<HTMLButtonElement>('#saveBtn');
+    if (save) save.addEventListener('click', saveDraft);
+    const send = el.querySelector<HTMLButtonElement>('#sendBtn');
+    if (send) send.addEventListener('click', sendQuote);
+    const dr = el.querySelector<HTMLInputElement>('#discReason');
+    if (dr) dr.addEventListener('input', () => { discretionaryReason = dr.value; });
+  }
+
+  async function saveDraft() {
+    const err = el.querySelector<HTMLParagraphElement>('#err');
+    if (err) err.textContent = '';
+    const lines = collectLines();
+    if (!lines.length) { if (err) err.textContent = 'Add at least one line with a description.'; return; }
+    const header = collectHeader();
+    const btn = el.querySelector<HTMLButtonElement>('#saveBtn');
+    if (btn) btn.disabled = true;
+    const r = await fetch(`/api/manager/quote-requests/${id}/quote`, {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ lines, ...header, discretionary_reason: discretionaryReason || null }),
+    });
+    if (btn) btn.disabled = false;
+    const j = await r.json().catch(() => ({}) as Record<string, unknown>);
+    if (!r.ok) { if (err) err.textContent = (j.error as string) || 'Could not save the draft.'; say('Could not save draft.'); return; }
+    say('Draft saved.');
+    await load();
+  }
+
+  async function sendQuote() {
+    const err = el.querySelector<HTMLParagraphElement>('#err');
+    if (err) err.textContent = '';
+    const btn = el.querySelector<HTMLButtonElement>('#sendBtn');
+    if (btn) btn.disabled = true;
+    const r = await fetch(`/api/manager/quote-requests/${id}/quote/send`, { method: 'POST' });
+    if (btn) btn.disabled = false;
+    const j = await r.json().catch(() => ({}) as Record<string, unknown>);
+    if (!r.ok) { if (err) err.textContent = (j.error as string) || 'Could not send the quote.'; say('Could not send quote.'); return; }
+    say('Quote sent to the customer.');
+    await load();
   }
 
   async function load() {
     const r = await fetch(`/api/quote/${id}`);
+    if (r.status === 401) { el.innerHTML = '<p class="text-sm text-ivory-300">Please log in.</p>'; return; }
     if (r.status === 403) { el.innerHTML = '<p class="text-sm text-ivory-300">You do not manage this request.</p>'; return; }
-    if (r.status === 404) { el.innerHTML = form(); bind(); return; }
+    if (r.status === 404) { el.innerHTML = '<p class="text-sm text-ivory-300">No quote has been prepared for this request yet.</p>'; return; }
     if (!r.ok) { el.innerHTML = '<p class="text-sm text-ivory-400">We could not load this request.</p>'; return; }
-    const { quote } = await r.json();
-    const v = quote.quote_versions?.[0];
-    if (!v) { el.innerHTML = form(); bind(); return; }
-    const items = v.quote_version_items ?? [];
-    el.innerHTML = `
-      <div class="rounded border border-charcoal-600 bg-charcoal-900/40 p-4">
-        <div class="flex flex-wrap items-baseline justify-between gap-2">
-          <p class="text-sm text-ivory-400">Quote ${esc(v.version_number)} — ${esc(v.status)}</p>
-          <p class="text-3xl font-bold text-gold-300">${money(v.total)}</p>
-        </div>
-        <ul class="mt-3 divide-y divide-charcoal-700 text-sm">
-          ${items.map((i) => `<li class="flex justify-between gap-4 py-2"><span>${esc(i.description)} <span class="text-ivory-400">(×${i.quantity})</span></span><span class="whitespace-nowrap">${money(i.amount)}</span></li>`).join('')}
-        </ul>
-        ${v.turnaround_text ? `<p class="mt-3 text-sm text-ivory-300">Turnaround: ${esc(v.turnaround_text)}</p>` : ''}
-      </div>
-      ${v.status === 'draft' ? `<div class="flex flex-wrap gap-3">
-          <button id="sendBtn" class="rounded bg-gold-500 px-4 py-2 font-semibold text-charcoal-900">Send quote to customer</button>
-        </div><p class="text-xs text-ivory-400">Sending notifies the customer.</p>`
-        : `<p class="text-sm text-ivory-300">This quote is ${esc(v.status)}.</p>`}
-    `;
-    const sb = document.getElementById('sendBtn');
-    if (sb) sb.addEventListener('click', async () => { sb.disabled = true; const r = await send(); if (r.ok) load(); else alert('Could not send the quote.'); });
+    const j = await r.json();
+    state.quote = j.quote; state.request = j.request; state.requestItems = j.requestItems ?? [];
+    const v = state.quote?.quote_versions?.[0];
+    if (!v) {
+      state.lines = (state.requestItems?.length ? state.requestItems : [{ description: 'Custom work', quantity: 1 }]).map((it: any) => ({
+        description: it.description || 'Custom work',
+        quantity: Number(it.quantity ?? 1),
+        unit_price: 0,
+        pricing_mode: 'priced' as const,
+        turnaround: '',
+      }));
+      if (!state.lines.length) state.lines = [{ description: 'Custom work', quantity: 1, unit_price: 0, pricing_mode: 'priced', turnaround: '' }];
+      state.header = { discount: 0, shipping_mode: 'chargeable', shipping: 0, tax: 0, terms: '', expires_at: '', turnaround_text: '' };
+      render();
+      return;
+    }
+    state.lines = (v.quote_version_items ?? []).map((it: any) => ({
+      description: it.description,
+      quantity: Number(it.quantity ?? 1),
+      unit_price: Number(it.unit_price ?? 0),
+      pricing_mode: it.pricing_mode ?? 'priced',
+      turnaround: it.turnaround ?? '',
+      service_category: it.service_category,
+    }));
+    state.header = {
+      discount: Number(v.discount ?? 0),
+      shipping_mode: v.shipping_mode ?? 'chargeable',
+      shipping: Number(v.shipping ?? 0),
+      tax: Number(v.tax ?? 0),
+      terms: v.terms ?? '',
+      expires_at: v.expires_at ? v.expires_at.slice(0, 16) : '',
+      turnaround_text: v.turnaround_text ?? '',
+    };
+    render();
   }
 
-  function bind() {
-    const f = document.getElementById('pf');
-    if (!f) return;
-    f.addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const fd = new FormData(f);
-      const lines = [{ description: fd.get('description'), quantity: Number(fd.get('quantity')), unit_price: Number(fd.get('unit_price')), service_category: 'patches' }];
-      const r = await prepare(lines);
-      if (r.ok) load(); else alert('Could not prepare the quote.');
-    });
-  }
   load();
 </script>

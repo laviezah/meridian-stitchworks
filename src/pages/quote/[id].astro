@@ -13,52 +13,186 @@ if (!ctx.user) return Astro.redirect(`/login/?next=/quote/${id}`);
 
 <AuthenticatedLayout title="Your quote" workspace="Customer" user={ctx.user?.user_metadata} roles={ctx.roles}>
   <h1 class="text-2xl font-bold text-ivory-100">Your quote</h1>
-  <p class="mt-2 text-sm text-ivory-400">Review the pricing and the work, then choose what you'd like to do.</p>
-  <div id="quote" class="mt-6 space-y-4 text-ivory-200"><p class="text-sm text-ivory-400">Loading…</p></div>
+  <p class="mt-2 text-sm text-ivory-400">Review the work and pricing, then choose what you'd like to do.</p>
+  <div id="quote" class="mt-6 space-y-4 text-ivory-200">
+    <p class="text-sm text-ivory-400">Loading…</p>
+  </div>
+  <div id="live" class="sr-only" aria-live="polite"></div>
 </AuthenticatedLayout>
 
 <script>
-  const id = location.pathname.split('/').pop();
-  const el = document.getElementById('quote');
+  interface QItem {
+    id: string;
+    line_number: number;
+    description: string;
+    quantity: number;
+    unit_price: number;
+    amount: number;
+    pricing_mode: 'priced' | 'free_trial';
+    service_category: string;
+    turnaround: string | null;
+  }
+  interface QVersion {
+    id: string;
+    version_number: number;
+    status: string;
+    subtotal: number;
+    discount: number;
+    shipping: number;
+    tax: number;
+    total: number;
+    shipping_mode: string;
+    turnaround_text: string | null;
+    terms: string | null;
+    expires_at: string | null;
+    accepted_at: string | null;
+    quote_version_items: QItem[];
+  }
+  interface Q { id: string; current_version_id: string; quote_versions: QVersion[]; }
+  interface RequestItem { id: string; line_number: number; description: string; quantity: number; specifications: Record<string, unknown> | null; }
+  interface Data { quote: Q | null; request: { id: string; category: string; account_id: string; status: string; created_at: string } | null; requestItems: RequestItem[]; }
 
-  const money = (n) => '$' + Number(n || 0).toFixed(2);
-  const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-  const statusLabel = (s) => ({ sent: 'Sent to you', accepted: 'Accepted', declined: 'Declined', superseded: 'Superseded', draft: 'Draft', ready_to_quote: 'Ready' }[s] || (s || 'Unknown'));
+  const id = location.pathname.split('/').pop()!;
+  const el = document.getElementById('quote')!;
+  const live = document.getElementById('live')!;
+  const money = (n: number) => '$' + Number(n || 0).toFixed(2);
+  // All user-controlled values are escaped via esc() before interpolation into
+  // innerHTML, so this markup is not an XSS sink.
+  const esc = (s: unknown) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c] as string));
+  const statusLabel = (s: string) => ({
+    draft: 'Draft', sent: 'Sent to you', accepted: 'Accepted', declined: 'Declined',
+    superseded: 'Superseded', expired: 'Expired', converted_to_order: 'Order placed',
+  }[s] || (s ? String(s) : 'Unknown'));
+
+  let data: Data = { quote: null, request: null, requestItems: [] };
+  let revising = false;
+  let revisionReason = '';
+
+  const say = (m: string) => { live.textContent = m; };
+  const $ = <T extends Element = Element>(sel: string): T | null => el.querySelector(sel) as T | null;
+
+  function modeBadge(m: 'priced' | 'free_trial') {
+    return m === 'free_trial'
+      ? '<span class="rounded bg-gold-500/20 px-2 py-0.5 text-xs font-semibold text-gold-300">Free trial</span>'
+      : '<span class="rounded bg-charcoal-700 px-2 py-0.5 text-xs text-ivory-300">Priced</span>';
+  }
+
+  function render() {
+    const v = data.quote?.quote_versions?.[0];
+    if (!v) {
+      el.innerHTML = '<p class="text-sm text-ivory-300">No quote has been prepared for this request yet.</p>';
+      return;
+    }
+    const items = v.quote_version_items ?? [];
+    const reqItems = data.requestItems ?? [];
+    const canRespond = v.status === 'sent';
+    const expired = v.expires_at ? new Date(v.expires_at) < new Date() : false;
+    const actionable = canRespond && !expired;
+
+    const requestBlock = reqItems.length ? `<div class="mt-4">
+      <h2 class="font-semibold text-ivory-100">What you asked for</h2>
+      <ul class="mt-2 divide-y divide-charcoal-700 text-sm">
+        ${reqItems.map((it) => `<li class="py-2">
+          <div>${esc(it.description)}</div>
+          <div class="text-ivory-400">Qty ${esc(it.quantity)}</div>
+          ${it.specifications && Object.keys(it.specifications).length ? `<div class="mt-1 whitespace-pre-line text-xs text-ivory-400">${esc(JSON.stringify(it.specifications))}</div>` : ''}
+        </li>`).join('')}
+      </ul>
+    </div>` : '';
+
+    const pricingBlock = `<div class="mt-4">
+      <h2 class="font-semibold text-ivory-100">Pricing</h2>
+      <ul class="mt-2 divide-y divide-charcoal-700 text-sm">
+        ${items.map((i) => `<li class="py-2">
+          <div class="flex flex-wrap items-baseline justify-between gap-2">
+            <span>${esc(i.description)} ${modeBadge(i.pricing_mode)}</span>
+            <span class="whitespace-nowrap">${money(i.amount)}</span>
+          </div>
+          <div class="text-xs text-ivory-400">Qty ${esc(i.quantity)} × ${money(i.unit_price)} each${i.turnaround ? ` · ${esc(i.turnaround)}` : ''}</div>
+        </li>`).join('')}
+      </ul>
+      <div class="mt-3 space-y-1 text-sm">
+        <div class="flex justify-between"><span class="text-ivory-400">Subtotal</span><span>${money(v.subtotal)}</span></div>
+        ${Number(v.discount) ? `<div class="flex justify-between"><span class="text-ivory-400">Discount</span><span>−${money(v.discount)}</span></div>` : ''}
+        <div class="flex justify-between"><span class="text-ivory-400">Shipping</span><span>${v.shipping_mode === 'on_us' ? 'On us ($0.00)' : money(v.shipping)}</span></div>
+        ${Number(v.tax) ? `<div class="flex justify-between"><span class="text-ivory-400">Tax</span><span>${money(v.tax)}</span></div>` : ''}
+        <div class="flex justify-between border-t border-charcoal-700 pt-2 text-base font-semibold"><span>Total (USD)</span><span class="text-gold-300">${money(v.total)}</span></div>
+      </div>
+    </div>`;
+
+    const metaBlock = `<div class="mt-4 space-y-1 text-sm">
+      ${v.turnaround_text ? `<div><span class="text-ivory-400">Turnaround:</span> ${esc(v.turnaround_text)}</div>` : ''}
+      ${v.terms ? `<div><span class="text-ivory-400">Terms:</span> ${esc(v.terms)}</div>` : ''}
+      ${v.expires_at ? `<div><span class="text-ivory-400">Expires:</span> ${esc(new Date(v.expires_at).toLocaleString())}</div>` : ''}
+    </div>`;
+
+    const actions = actionable ? `<div class="mt-4 flex flex-col gap-3 sm:flex-row">
+        <button data-act="accept" class="rounded bg-gold-500 px-4 py-2.5 font-semibold text-charcoal-900">Accept quote</button>
+        <button data-act="decline" class="rounded border border-charcoal-500 px-4 py-2.5 text-ivory-200">Decline</button>
+        <button data-act="revision" class="rounded border border-charcoal-500 px-4 py-2.5 text-ivory-200">Request a revision</button>
+      </div>
+      <p class="mt-2 text-xs text-ivory-400">You can respond while the quote is sent and before it expires.</p>`
+      : `<p class="mt-4 text-sm text-ivory-300">This quote is ${esc(statusLabel(v.status))}.${expired ? ' It has expired — ask your team for a new quote.' : ' No action needed right now.'}</p>`;
+
+    const revisionBox = revising ? `<div class="mt-3 rounded border border-charcoal-600 bg-charcoal-900/40 p-3">
+      <label for="revReason" class="text-sm font-medium">What would you like changed?</label>
+      <textarea id="revReason" rows="3" class="mt-1 w-full rounded border border-charcoal-600 bg-charcoal-800 px-2 py-1.5 text-ivory-100">${esc(revisionReason)}</textarea>
+      <div class="mt-2 flex flex-wrap gap-3">
+        <button id="sendRev" class="rounded bg-gold-500 px-4 py-2 font-semibold text-charcoal-900">Send revision request</button>
+        <button id="cancelRev" class="rounded border border-charcoal-600 px-4 py-2 text-ivory-200">Cancel</button>
+      </div>
+    </div>` : '';
+
+    el.innerHTML = `<section class="rounded border border-charcoal-600 bg-charcoal-900/40 p-4">
+      <div class="flex flex-wrap items-baseline justify-between gap-2">
+        <div>
+          <p class="text-sm text-ivory-400">Quote ${esc(v.version_number)} — <span class="text-ivory-200">${esc(statusLabel(v.status))}</span></p>
+          ${data.request ? `<p class="text-xs text-ivory-500">Category: ${esc(data.request.category)}</p>` : ''}
+        </div>
+        <p class="text-3xl font-bold text-gold-300">${money(v.total)}</p>
+      </div>
+      ${requestBlock}
+      ${pricingBlock}
+      ${metaBlock}
+      ${actions}
+      ${revisionBox}
+      <p id="err" class="mt-2 text-sm text-red-300"></p>
+    </section>`;
+
+    if (!actionable) return;
+    el.querySelectorAll<HTMLButtonElement>('[data-act]').forEach((b) => b.addEventListener('click', async () => {
+      const act = b.dataset.act;
+      if (act === 'revision') { revising = true; revisionReason = ''; render(); const r = document.getElementById('revReason') as HTMLTextAreaElement | null; if (r) r.focus(); return; }
+      if (act === 'accept' || act === 'decline') {
+        b.disabled = true;
+        const r = await fetch(`/api/quote/${id}/respond`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: act }) });
+        const j = await r.json().catch(() => ({}) as Record<string, unknown>);
+        if (r.ok) { say(act === 'accept' ? 'Quote accepted. An order has been created.' : 'Quote declined.'); await load(); }
+        else { b.disabled = false; const err = $<HTMLParagraphElement>('#err'); if (err) err.textContent = (j.error as string) || 'Could not update your quote.'; }
+      }
+    }));
+    const sendRev = $<HTMLButtonElement>('#sendRev');
+    if (sendRev) sendRev.addEventListener('click', async () => {
+      revising = false;
+      const r = await fetch(`/api/quote/${id}/respond`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'revision', reason: revisionReason }) });
+      const j = await r.json().catch(() => ({}) as Record<string, unknown>);
+      if (r.ok) { say('Revision requested. Your manager will follow up.'); await load(); }
+      else { revising = true; const err = $<HTMLParagraphElement>('#err'); if (err) err.textContent = (j.error as string) || 'Could not send the revision request.'; }
+    });
+    const cancelRev = $<HTMLButtonElement>('#cancelRev');
+    if (cancelRev) cancelRev.addEventListener('click', () => { revising = false; render(); });
+  }
 
   async function load() {
     const r = await fetch(`/api/quote/${id}`);
     if (r.status === 401) { el.innerHTML = '<p class="text-sm text-ivory-300">Please log in to view your quote.</p>'; return; }
     if (r.status === 404) { el.innerHTML = '<p class="text-sm text-ivory-300">No quote has been prepared for this request yet.</p>'; return; }
     if (!r.ok) { el.innerHTML = '<p class="text-sm text-ivory-300">We could not load your quote. Please try again.</p>'; return; }
-    const { quote } = await r.json();
-    const v = quote.quote_versions?.[0];
-    const items = v?.quote_version_items ?? [];
-    const canRespond = v && v.status === 'sent';
-    el.innerHTML = `
-      <div class="rounded border border-charcoal-600 bg-charcoal-900/40 p-4">
-        <div class="flex flex-wrap items-baseline justify-between gap-2">
-          <p class="text-sm text-ivory-400">Quote ${esc(v?.version_number ?? '')} — ${esc(statusLabel(v?.status))}</p>
-          <p class="text-3xl font-bold text-gold-300">${money(v?.total)}</p>
-        </div>
-        <ul class="mt-3 divide-y divide-charcoal-700 text-sm">
-          ${items.map((i) => `<li class="flex justify-between gap-4 py-2"><span>${esc(i.description)} <span class="text-ivory-400">(×${i.quantity})</span></span><span class="whitespace-nowrap">${money(i.amount)}</span></li>`).join('')}
-        </ul>
-        ${v?.turnaround_text ? `<p class="mt-3 text-sm text-ivory-300">Turnaround: ${esc(v.turnaround_text)}</p>` : ''}
-        ${v?.terms ? `<p class="mt-2 text-sm text-ivory-400">Terms: ${esc(v.terms)}</p>` : ''}
-      </div>
-      ${canRespond ? `<div class="flex flex-wrap gap-3">
-          <button data-act="accept" class="rounded bg-gold-500 px-4 py-2 font-semibold text-charcoal-900">Accept quote</button>
-          <button data-act="decline" class="rounded border border-charcoal-500 px-4 py-2 text-ivory-200">Decline</button>
-          <button data-act="revision" class="rounded border border-charcoal-500 px-4 py-2 text-ivory-200">Request a revision</button>
-        </div><p class="text-xs text-ivory-400">You can respond while the quote is sent.</p>`
-        : `<p class="text-sm text-ivory-300">This quote is ${esc(statusLabel(v?.status))}. No action needed right now.</p>`}
-    `;
-    el.querySelectorAll('[data-act]').forEach((b) => b.addEventListener('click', async () => {
-      const act = b.dataset.act;
-      b.disabled = true;
-      const r = await fetch(`/api/quote/${id}/respond`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: act }) });
-      if (r.ok) { load(); } else { const j = await r.json().catch(() => ({})); el.innerHTML = `<p class="text-sm text-red-300">${esc(j.error || 'Could not update your quote.')}</p>`; }
-    }));
+    const j = await r.json();
+    data = { quote: j.quote, request: j.request, requestItems: j.requestItems ?? [] };
+    revising = false;
+    render();
   }
+
   load();
 </script>

@@ -257,6 +257,69 @@ try {
   const cu2 = await login(users.cust2.email);
   const badResp = await api(`/api/quote/${qr2}/respond`, { method: 'POST', cookie: cu2, body: { action: 'accept' } });
   ok('non-owner customer cannot respond -> denied', badResp.status === 403 || badResp.status === 404, 'got ' + badResp.status);
+
+  console.log('\n=== Manager quote v2: edit draft, shipping, free trial, idempotent accept ===');
+  const mkReqCat = async (category) => {
+    const r = await cust1.from('quote_requests').insert({
+      account_id: accA, submitted_by_profile_id: users.cust1.id, category,
+      status: 'submitted', contact_preference: 'email', reference: 'MSW-E2E-V2' + Math.random().toString(36).slice(2),
+    }).select('id').single();
+    return r.data.id;
+  };
+
+  // A. Edit an existing draft: replaces lines, recomputes totals, keeps v1 draft.
+  const qrE1 = await mkReqCat('patches');
+  const p1 = await api(`/api/manager/quote-requests/${qrE1}/quote`, { method: 'POST', cookie: m1, body: { lines: [{ description: 'One', quantity: 1, unit_price: 10, service_category: 'patches' }] } });
+  ok('edit setup: prepare v1 -> 201 total 10', p1.status === 201 && p1.body?.total === 10, 'got ' + p1.status + ' ' + JSON.stringify(p1.body));
+  const p1b = await api(`/api/manager/quote-requests/${qrE1}/quote`, { method: 'POST', cookie: m1, body: { lines: [
+    { description: 'One', quantity: 2, unit_price: 5, service_category: 'patches' },
+    { description: 'Two', quantity: 1, unit_price: 7, service_category: 'patches' },
+  ] } });
+  ok('edit draft -> 200 (not a new version)', p1b.status === 200 && p1b.body?.is_new === false, 'got ' + p1b.status + ' ' + JSON.stringify(p1b.body));
+  ok('edit draft total = 17', p1b.body?.total === 17, 'got ' + p1b.body?.total);
+  const { data: v1 } = await admin.from('quote_versions').select('id, version_number, status').eq('id', p1.body.version_id).single();
+  ok('edit keeps same version v1 draft', v1?.version_number === 1 && v1?.status === 'draft', 'got v' + v1?.version_number + '/' + v1?.status);
+  ok('edit replaced lines (2 items)', (await admin.from('quote_version_items').select('id').eq('quote_version_id', p1.body.version_id)).data?.length === 2);
+
+  // B. Shipping: On us zeroes the charge; chargeable adds it.
+  const qrE2 = await mkReqCat('patches');
+  const s1 = await api(`/api/manager/quote-requests/${qrE2}/quote`, { method: 'POST', cookie: m1, body: { lines: [{ description: 'Item', quantity: 1, unit_price: 20, service_category: 'patches' }], shipping_mode: 'on_us', shipping: 100 } });
+  ok('on_us shipping -> total 20, shipping 0', s1.status === 201 && s1.body?.total === 20 && s1.body?.shipping === 0, 'got ' + s1.status + ' ' + JSON.stringify(s1.body));
+  const qrE3 = await mkReqCat('patches');
+  const s2 = await api(`/api/manager/quote-requests/${qrE3}/quote`, { method: 'POST', cookie: m1, body: { lines: [{ description: 'Item', quantity: 1, unit_price: 20, service_category: 'patches' }], shipping_mode: 'chargeable', shipping: 100 } });
+  ok('chargeable shipping -> total 120', s2.status === 201 && s2.body?.total === 120, 'got ' + s2.status + ' ' + JSON.stringify(s2.body));
+
+  // C. Free trial: digitizing OK (automatic grant); vector/patches rejected; after
+  // the automatic is used, a new free trial needs a discretionary reason.
+  const qrE4 = await mkReqCat('digitizing');
+  const ft1 = await api(`/api/manager/quote-requests/${qrE4}/quote`, { method: 'POST', cookie: m1, body: { lines: [{ description: 'Free digitizing', quantity: 1, unit_price: 0, pricing_mode: 'free_trial', service_category: 'digitizing' }] } });
+  const autoGrant = await admin.from('trial_grants').select('id').eq('grant_type', 'automatic_welcome').eq('account_id', accA).maybeSingle();
+  ok('free trial digitizing -> 201 total 0 + automatic grant', ft1.status === 201 && ft1.body?.total === 0 && !!autoGrant.data, 'got ' + ft1.status + ' ' + JSON.stringify(ft1.body));
+  const qrE5 = await mkReqCat('vector_art');
+  const ft2 = await api(`/api/manager/quote-requests/${qrE5}/quote`, { method: 'POST', cookie: m1, body: { lines: [{ description: 'Free vector', quantity: 1, unit_price: 0, pricing_mode: 'free_trial', service_category: 'vector_art' }] } });
+  ok('free trial vector_art -> 400 rejected', ft2.status === 400, 'got ' + ft2.status + ' ' + JSON.stringify(ft2.body));
+  const qrE6 = await mkReqCat('patches');
+  const ft3 = await api(`/api/manager/quote-requests/${qrE6}/quote`, { method: 'POST', cookie: m1, body: { lines: [{ description: 'Free patch', quantity: 1, unit_price: 0, pricing_mode: 'free_trial', service_category: 'patches' }] } });
+  ok('free trial patches -> 400 rejected', ft3.status === 400, 'got ' + ft3.status + ' ' + JSON.stringify(ft3.body));
+  const qrE7 = await mkReqCat('digitizing');
+  const ft4 = await api(`/api/manager/quote-requests/${qrE7}/quote`, { method: 'POST', cookie: m1, body: { lines: [{ description: 'Free digitizing 2', quantity: 1, unit_price: 0, pricing_mode: 'free_trial', service_category: 'digitizing' }] } });
+  ok('free trial after automatic used, no reason -> 400', ft4.status === 400, 'got ' + ft4.status + ' ' + JSON.stringify(ft4.body));
+  const qrE8 = await mkReqCat('digitizing');
+  const ft5 = await api(`/api/manager/quote-requests/${qrE8}/quote`, { method: 'POST', cookie: m1, body: { lines: [{ description: 'Discretionary free', quantity: 1, unit_price: 0, pricing_mode: 'free_trial', service_category: 'digitizing' }], discretionary_reason: 'Customer asked; discussed' } });
+  const discGrant = await admin.from('trial_grants').select('id').eq('grant_type', 'discretionary').eq('account_id', accA).maybeSingle();
+  ok('free trial with discretionary reason -> 201 + discretionary grant', ft5.status === 201 && ft5.body?.total === 0 && !!discGrant.data, 'got ' + ft5.status + ' ' + JSON.stringify(ft5.body));
+
+  // D. Idempotent accept: a repeat/race accept returns the same order, one order total.
+  const qrE9 = await mkReqCat('patches');
+  await api(`/api/manager/quote-requests/${qrE9}/quote`, { method: 'POST', cookie: m1, body: { lines: [{ description: 'Accept me', quantity: 3, unit_price: 4, service_category: 'patches' }] } });
+  await api(`/api/manager/quote-requests/${qrE9}/quote/send`, { method: 'POST', cookie: m1 });
+  const a1 = await api(`/api/quote/${qrE9}/respond`, { method: 'POST', cookie: cu, body: { action: 'accept' } });
+  const a2 = await api(`/api/quote/${qrE9}/respond`, { method: 'POST', cookie: cu, body: { action: 'accept' } });
+  const { data: q9 } = await admin.from('quotes').select('id').eq('quote_request_id', qrE9).single();
+  const { data: ordCount } = await admin.from('orders').select('id').eq('quote_id', q9.id);
+  ok('first accept -> converted_to_order', a1.status === 200 && a1.body?.status === 'converted_to_order', 'got ' + a1.status + ' ' + JSON.stringify(a1.body));
+  ok('second accept -> 200 idempotent, same order', a2.status === 200 && a2.body?.idempotent === true && a2.body?.order_id === a1.body?.order_id, 'got ' + a2.status + ' ' + JSON.stringify(a2.body));
+  ok('exactly one order for the quote', (ordCount ?? []).length === 1, 'got ' + (ordCount ?? []).length);
 } catch (e) {
   console.error('E2E error:', e.message);
   fail++;
@@ -266,6 +329,7 @@ try {
   try {
     const testUserIds = Object.values(users).map((u) => u.id);
     await admin.from('quote_requests').delete().eq('reference', ref);
+    await admin.from('trial_grants').delete().in('account_id', [accA, accB]);
     await admin.from('customer_accounts').delete().like('name', TAG + '%');
     await admin.from('notifications').delete().in('recipient_profile_id', testUserIds);
     await admin.from('manager_client_assignments').delete().in('manager_profile_id', [users.mgr1.id, users.mgr2.id]);
