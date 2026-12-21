@@ -9,6 +9,23 @@ Authority: implementation plan and platform spec remain the source of truth for
 
 ---
 
+## Round 17 — 2026-12-20 — Post-Round-16 alignment check (docs only)
+
+**Goal**
+Check what changed after Round 14 and confirm the docs, log and code state agree.
+
+**Findings**
+- Rounds 15–16 supersede the Round 14 "working rules": the badge is login-state (valid authenticated session), with no `last_seen_at`, heartbeat or 15-minute window; Managers and Leaders see it. Round 14's `last_seen_at` bullet is historical and no longer applies. platform-spec, security and implementation-plan already carry the Round 15–16 wording; no `last_seen_at` instruction remains in them.
+- Still open and deliberately not decided: availability/leave handling, over-capacity block-versus-warn, Admin badge visibility, Support's role and assignment authority (platform-spec Q19). Implement only the settled checks first.
+- Numbering: the entry headed "Round 11 — Manager review queue" (a code round) duplicates the docs-only Round 11. Rename it to the next free code-round number when convenient; history was not edited here.
+- Migrations: `0015` is absent from `supabase/migrations` (0014 → 0016). Confirm it was intentionally skipped or never applied before adding new migrations; the `leader` role migration must use the next free number.
+
+**Verified**
+- Read the activity log head, listed docs and migrations, and searched platform-spec, security and implementation-plan for stale heartbeat wording. Docs only; no code, migration or database change.
+
+**Files changed**
+- `activity-log.md`
+
 ## Round 11 — 2026-12-20 — Manager review queue + in-app notifications (quote → production handoff)
 
 **Goal**
