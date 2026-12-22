@@ -57,7 +57,7 @@ import BaseLayout from '../layouts/BaseLayout.astro';
     if (!errorEl) return;
     errorEl.classList.add('hidden');
     const data = Object.fromEntries(new FormData(form));
-    const res = await fetch('/api/auth/signup', {
+    const res = await fetch('/api/auth/signup/', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify(data),

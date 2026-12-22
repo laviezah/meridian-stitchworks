@@ -1,5 +1,6 @@
 import type { APIRoute } from 'astro';
-import { createSupabaseServerClient } from '../../../lib/supabase/server';
+import { createSupabaseServerClient, createAdminClient } from '../../../lib/supabase/server';
+import { createCustomerAccountFor } from '../../../lib/customer-account-create';
 
 export const prerender = false;
 
@@ -63,12 +64,15 @@ export const POST: APIRoute = async ({ request, cookies }) => {
   }
 
   // 2. Create the customer account + owner membership + provisional identity
-  //    group atomically via a security-definer RPC (auth.uid() is the owner).
-  const { data: accountId, error: accountError } = await supabase.rpc('create_customer_account', {
-    p_name: companyName.trim(),
-  });
-
-  if (accountError || !accountId) {
+  //    group atomically via the service-role client, keyed off the user id from
+  //    this server's own signUp response. This works before email confirmation
+  //    (the auth.uid()/session-based RPC cannot run in that state).
+  let accountId: string;
+  try {
+    const admin = createAdminClient();
+    accountId = await createCustomerAccountFor(admin, authData.user.id, companyName, authData.user.email);
+  } catch (err) {
+    console.error('[signup] customer account creation failed', err);
     return new Response(JSON.stringify({ error: 'Could not create the customer account.' }), {
       status: 500,
       headers: { 'content-type': 'application/json' },
