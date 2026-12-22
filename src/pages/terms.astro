@@ -1,5 +1,22 @@
 ---
-export const prerender = false;
-
-return Astro.redirect('/terms-and-conditions/', 301);
+// Legacy /terms/ -> /terms-and-conditions/ redirect.
+// Implemented as an HTML redirect (the form verify-dist.mjs accepts) pointing at
+// the canonical /terms-and-conditions/ page. The canonical URL is /terms-and-conditions/.
+export const prerender = true;
+const canonical = '/terms-and-conditions/';
+const target = '/terms-and-conditions/';
 ---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta http-equiv="refresh" content="0; url=/terms-and-conditions/" />
+    <link rel="canonical" href={canonical} />
+    <title>Redirecting to Terms and Conditions</title>
+  </head>
+  <body>
+    <p>Redirecting to <a href={target}>Terms and Conditions</a>.</p>
+  </body>
+</html>

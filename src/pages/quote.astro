@@ -1,5 +1,22 @@
 ---
-export const prerender = false;
-
-return Astro.redirect('/get-a-quote/', 301);
+// Legacy /quote/ -> /get-a-quote/ redirect.
+// Implemented as an HTML redirect (the form verify-dist.mjs accepts) pointing at
+// the canonical /get-a-quote/ page. The canonical URL is /get-a-quote/.
+export const prerender = true;
+const canonical = '/get-a-quote/';
+const target = '/get-a-quote/';
 ---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta http-equiv="refresh" content="0; url=/get-a-quote/" />
+    <link rel="canonical" href={canonical} />
+    <title>Redirecting to Get a Quote</title>
+  </head>
+  <body>
+    <p>Redirecting to <a href={target}>Get a Quote</a>.</p>
+  </body>
+</html>

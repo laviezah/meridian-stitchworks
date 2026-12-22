@@ -1,0 +1,63 @@
+---
+import AuthenticatedLayout from '../../layouts/AuthenticatedLayout.astro';
+import { createSupabaseServerClient } from '../../lib/supabase/server';
+import { getSession, hasRole } from '../../lib/auth/session';
+
+export const prerender = false;
+
+const supabase = createSupabaseServerClient(Astro.cookies, Astro.request.headers.get('cookie'));
+const ctx = await getSession(supabase);
+
+if (!ctx.user || !hasRole(ctx, 'manager')) {
+  return Astro.redirect('/login/?next=/manager/clients/');
+}
+
+// Accounts the signed-in Manager is actively assigned to (primary or cover),
+// with pending quote-request counts. customer_accounts SELECT now includes
+// managed_account_ids() (migration 0020), and quote_requests scope via
+// managed_account_ids() — so unassigned accounts are never visible.
+const { data: assignedIds } = await supabase.rpc('managed_account_ids');
+const ids = (assignedIds ?? []) as string[];
+
+let clients: any[] = [];
+if (ids.length) {
+  const { data: accounts } = await supabase
+    .from('customer_accounts')
+    .select('id, name, created_at')
+    .in('id', ids);
+  const { data: pending } = await supabase
+    .from('quote_requests')
+    .select('account_id')
+    .in('status', ['submitted','under_review','awaiting_customer_information','ready_to_quote']);
+  const counts = new Map<string, number>();
+  for (const r of pending ?? []) counts.set(r.account_id, (counts.get(r.account_id) ?? 0) + 1);
+  clients = (accounts ?? []).map((a: any) => ({ ...a, pending_requests: counts.get(a.id) ?? 0 }));
+}
+---
+
+<AuthenticatedLayout title="Assigned clients" workspace="Manager" user={ctx.user?.user_metadata} roles={ctx.roles}>
+  <h1 class="text-2xl font-bold text-ivory-100">Assigned clients</h1>
+  <p class="mt-2 text-sm text-ivory-400">
+    Only the client accounts Admin has assigned to you (primary or cover). Unassigned accounts are not visible.
+  </p>
+
+  <div class="mt-6 overflow-x-auto rounded-lg border border-charcoal-600">
+    <table class="w-full text-left text-sm">
+      <thead class="bg-charcoal-800 text-ivory-300">
+        <tr><th class="p-3">Client</th><th class="p-3">Pending requests</th><th class="p-3">Assigned since</th></tr>
+      </thead>
+      <tbody>
+        {clients.length === 0 && (
+          <tr><td colspan="3" class="p-4 text-ivory-400">No clients assigned to you yet.</td></tr>
+        )}
+        {clients.map((c: any) => (
+          <tr class="border-t border-charcoal-700">
+            <td class="p-3">{c.name}<span class="block text-xs text-ivory-500">{c.id}</span></td>
+            <td class="p-3">{c.pending_requests}</td>
+            <td class="p-3 text-xs text-ivory-400">{new Date(c.created_at).toLocaleDateString()}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  </div>
+</AuthenticatedLayout>

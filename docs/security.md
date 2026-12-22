@@ -9,13 +9,13 @@
 | Role | Scope |
 |---|---|
 | Customer | Own company account, submitted quote requests, received quotes, accepted orders, customer messages and approved deliverables |
-| Support / Quote Staff | Assigned quote requests, customer contact log, clarification, manual quote drafting and sending when granted quote permissions |
+| Support | Explicitly assigned customer-service cases, related customer communication, intake coordination and release of exact Manager-approved deliverable versions; no Manager or production-assignment authority |
 | Manager | Operational requests, quotes, orders, job planning and Leader assignments **for clients Admin has assigned to them only** |
 | Leader | Supervision of delegated jobs; Designer assignment/coordination from the shared work-available pool under the Manager’s client scope |
 | Designer | Individually assigned jobs, required specifications/files, own submissions and revisions; the production role represented by the screenshot’s **Designer** label |
 | Admin | Staff, role grants, client-to-Manager assignments, system configuration, business-wide oversight (all clients, orders and jobs in all categories) and audit |
 
-Digitizing, vector_art and patch_prep are staff skills/capabilities, not separate databases. Patch manufacturing is outsourced, so there is no in-house patch production role. Support/quote preparation is a permission capability that can be granted to approved support or manager accounts. Customer-company membership roles do not grant internal system privileges.
+Digitizing, vector_art and patch_prep are staff skills/capabilities, not separate databases. Patch manufacturing is outsourced, so there is no in-house patch production role. Support is a distinct trusted staff role, not a quote-pricing capability on a Manager account. Quote pricing and quote-version authority remain with an authorized Manager or Admin. Customer-company membership roles do not grant internal system privileges.
 
 Every account has an immutable `identity_kind` of `customer` or `staff`. Customer and staff realms never overlap: a staff login cannot be a customer-company member, and a customer login can never reach `/production/`, `/manager/` or `/admin/`.
 
@@ -25,18 +25,18 @@ No public signup can choose an internal role. Public signup creates only a custo
 
 | Information | Customer | Support | Manager | Production | Admin/Owner |
 |---|---|---|---|---|---|
-| Own customer account | Own only | Assigned clients only | Assigned clients only | No general access | All |
-| Quote request details/files | Own only | Assigned/authorized | Assigned clients only | Only job-required subset after conversion | All |
-| Call logs and internal notes | No | Assigned clients only | Assigned clients only | No | Yes |
-| Draft/sent quote amounts | Own sent quotes only | Authorized quote work, assigned clients only | Assigned clients only, with quote capability | No | Yes |
-| Confirmed orders | Own only | Assigned clients only | Assigned clients only | Only necessary assigned-job context | All |
-| Job assignments | No internal details | Limited as granted | Assigned clients' jobs | Own active assignments | All |
-| Working files | No | As needed, assigned clients only | Assigned clients only | Assigned jobs only | Yes |
-| Approved customer deliverables | Own only | Assigned clients only | Assigned clients only | No general customer access | Yes |
+| Own customer account | Own only | No customer identity realm; case context only | Assigned clients only | No general access | All |
+| Quote request details/files | Own only | Explicitly assigned cases only | Assigned clients only | Only job-required subset after conversion | All |
+| Call logs and internal notes | No | Assigned customer-service cases only | Assigned clients only | No | Yes |
+| Draft/sent quote amounts | Own sent quotes only | No draft or pricing access; may follow up on issued version for assigned case | Assigned clients only, with quote capability | No | Yes |
+| Confirmed orders | Own only | Case-specific customer progress only | Assigned clients only | Only necessary assigned-job context | All |
+| Job assignments | No internal details | No production assignment authority | Assigned clients' jobs | Own active assignments | All |
+| Working files | No | Intake files and Manager-approved deliverables for assigned cases only | Assigned clients only | Assigned jobs only | Yes |
+| Approved customer deliverables | Own only | Exact Manager-approved version for assigned case, for release only | Assigned clients only | No general customer access | Yes |
 | Manufacturing partner identity, partner orders, handoff packs | Progress only ("partner-manufactured"); never partner name | No | Assigned clients only | Never | Yes |
 | Partner cost (PKR) | Never | Never | Never | Never | Admin/Owner only |
-| Pricing mode (Priced / Free trial) | Own sent quotes only | Authorized quote work, assigned clients only | Assigned clients only, with quote capability; can set | Never | Yes |
-| Shipping quote line (USD / On us) | Own sent quotes only | Authorized quote work, assigned clients only | Assigned clients only; an authorized Manager can set | Never | Yes |
+| Pricing mode (Priced / Free trial) | Own sent quotes only | Never | Assigned clients only, with quote capability; can set | Never | Yes |
+| Shipping quote line (USD / On us) | Own sent quotes only | Never | Assigned clients only; an authorized Manager can set | Never | Yes |
 | Staff/role administration | No | No | No | No | Yes |
 | System configuration/audit | No | No | No | No | Yes |
 
@@ -71,18 +71,19 @@ Use trusted server-managed role assignments or trusted app metadata. Never autho
 - Customer cannot set an account ID, user ID, role, price, quote status, order status, assignee or approval status through request payloads.
 - Customer can view only their own account's quote requests and quote versions sent to them.
 - Customer can accept/decline only a currently sent, unexpired quote version belonging to their account. Acceptance must be a server transaction and idempotent.
-- Support can view only requests they are assigned or explicitly permitted to manage. They can record contact interactions and prepare/send quotes only with the quote-management capability.
-- Support cannot grant system roles, alter security settings or override Admin controls.
-- Manager can manage operational requests/orders, confirm accepted quotes, create and plan jobs, assign jobs to Leaders, and retain operational review/approval, **only for customer accounts with an active Admin-made assignment to that Manager**. A Leader may assign/coordinate a qualified Designer from the shared list of Designers available for work, only within the job/client scope delegated by the Manager; no Admin-mapped Leader-specific roster is required (platform-spec.md M6).
+- Support can view only customer-service cases explicitly assigned to them. They can record customer-contact interactions, coordinate missing information and publish only the exact Manager-approved deliverable version associated with the case.
+- Support cannot set or edit prices, create or amend quote versions, assign/reassign Leaders or Designers, change production job ownership, approve submissions, release unapproved files, grant system roles, alter security settings or override Admin controls.
+- Manager can manage operational requests/orders, confirm accepted quotes, create and plan jobs, assign jobs to Leaders, and retain final quality review/approval, **only for customer accounts with an active Admin-made assignment to that Manager**. A Leader may assign/coordinate a qualified Designer from the shared list of Designers available for work, only within the job/client scope delegated by the Manager; no Admin-mapped Leader-specific roster is required (platform-spec.md M6).
 - Leaders can view job details delegated by the Manager for supervision and Designer coordination; they cannot widen the Manager’s client scope or view other Managers’ clients. Designers can view/update only their active assigned jobs and required fields/files. Neither may see quoted amounts, other customers’ records or unrelated employees’ jobs.
 - Designers cannot self-assign. Only the Manager assigns a job to a Leader; the Leader assigns/coordinates its Designer. No submitter can approve their own final submission.
 - Admin-only operations must be protected server-side and by database policy.
-- Only a Manager with quote capability or Admin/Owner can set a quote line's pricing mode (Priced or Free trial) or the shipping mode (chargeable or On us). Customers, Designers and Support without quote capability are refused by the server and the database, including through request payloads. Each change creates a new quote version.
+- Only a Manager with quote capability or Admin/Owner can set a quote line's pricing mode (Priced or Free trial), shipping mode (chargeable or On us), quote terms and amounts. Support cannot set or edit any commercial value. Customers, Designers and Leaders are refused by the server and the database, including through request payloads. Each authorized change creates a new immutable quote version.
 
 ### 4.1 Surface isolation and Manager client scoping
 
 - **Realm separation.** Customer, Production, Manager and Admin are separate realms. Each route group requires the matching role and `identity_kind`, checked on the server for pages, APIs and file access. Cross-realm requests are denied, not redirected into data.
-- **Manager scope.** A Manager may access a customer account's records only while an active `manager_client_assignments` row links them to it. The check applies to the request and to every child record (items, quote versions, orders, jobs, files, messages, interactions, notes). Search, counts, exports, notifications and signed file links obey the same scope.
+- **Manager scope.** A Manager may access a customer account's records only while an active manager-client assignment links them to it. The check applies to the request and to every child record (items, quote versions, orders, jobs, files, messages, interactions, notes). Search, counts, exports, notifications and signed file links obey the same scope.
+- **Support case scope.** A Support user may access only cases explicitly assigned to that user, using a dedicated case-assignment check. A Support assignment does not imply access to every record for the customer's account or inherit a Manager's client assignment. The release action must re-check the Support case assignment and the exact Manager-approved submission version at write time.
 - **Client-to-Manager assignment is Admin-only.** Only Admin can create, change or end a client-to-Manager assignment. This does not replace the production job chain: Manager assigns the job to a Leader, and the Leader assigns/coordinates the Designer. A Manager cannot assign clients to themselves or others, or widen their own client scope.
 - **Immediate effect.** Ending an assignment removes the Manager's access to that client at once, including open file links. Jobs and history remain; only access changes.
 - **Unassigned clients** are visible only to Admin.
@@ -95,7 +96,7 @@ Use trusted server-managed role assignments or trusted app metadata. Never autho
 
 - Enable RLS on every exposed application table. Default deny; add only required policies and SQL grants.
 - Customer policies must check customer_account_membership against the parent quote_request/order, not merely auth.uid() being non-null. Apply the same parent-ownership check to child design items, quote-version items, attachments, interactions exposed to customers and other nested records; internal interactions remain staff-only.
-- Support policies must check the quote-management capability and assigned/authorized request scope.
+- Support policies must check the trusted Support role, the explicit Support case assignment and the specific customer-service or approved-release action. They must not depend on or imply quote-management capability or Manager client-wide assignment. Email-originated intake is permitted under the Q20/Q24 verification and membership rules in platform-spec.md §10.3.
 - Admin policies must check trusted role grants. Manager policies must check trusted role grants **and** an active `manager_client_assignments` row for the parent customer account, on every table that holds customer-owned data.
 - Production policies must check an active job assignment and restrict related order data to necessary fields.
 - Use USING and WITH CHECK for updates to prevent ownership/account reassignment, role escalation and forged assignments.
@@ -172,12 +173,12 @@ Additional surface-isolation and Manager-scope tests:
 - Partner cost lives in an Admin-only table. Manager, Support, Designer and customer cannot read it by UI, API, view, search, export or direct database access.
 - Only a Manager (with quote capability) or Admin/Owner can set a quote line's pricing mode. Customer, Designer and Support without quote capability cannot, including through request payloads.
 - Vector Artwork, Patches and shipping lines cannot use Free trial (Digitizing service lines only), enforced by the server and by a database constraint. A trial line must total USD $0.00 and a priced line must have a valid positive amount. Shipping is Chargeable or On us only; On us stores $0.00 and is never charged again during dispatch.
-- The automatic welcome trial can be redeemed only once per verified canonical business identity, even if another account is created. Duplicate candidates are evaluated using transparent business/contact signals and Admin review; do not use hidden device fingerprinting or reject a legitimate separate business on a single shared field. An authorized Manager/Admin discretionary free-trial grant remains possible after a prior trial, but must include a reason and an audit event. Server and database rules must distinguish the automatic welcome entitlement from an explicitly authorized discretionary grant.
+- Each verified business has one customer account and one Digitizing welcome Free trial entitlement for one eligible design. Additional employees/contacts must be members of that same account; another login/member cannot create a second account or redeem another trial. Before account creation, check verified business registration details where available, otherwise multiple independent verified business/contact signals including a verified contact channel. Hold ambiguous matches for Admin verification; do not expose the existing account, grant membership automatically or silently merge accounts. Do not use hidden device fingerprinting. Vector Artwork and Patches never receive a Free trial.
 - Designers cannot see pricing mode on any job, packet or file metadata.
-- With several eligible Digitizing designs in one request, only the first receives the automatic welcome trial; the others are priced unless a discretionary grant is recorded with a reason and audit event.
+- With several eligible Digitizing designs in one request, only the first eligible design can use the business's one-time welcome Free trial; all other designs are priced. There is no discretionary second-trial override.
 - Only a Manager with quote capability or Admin/Owner can set On us. Customers, Designers and Support without quote capability are refused by the server and the database.
 - A quote cannot be sent in a currency other than USD. Shipping is a separate USD line; `On us` must persist a $0.00 customer charge and cannot be charged again during dispatch.
-- Duplicate-account detection must use disclosed business/contact identity signals and Admin-reviewed identity grouping; it must not rely on hidden fingerprinting or a single shared contact field.
+- Duplicate-account prevention must run before account creation and use verified business/contact evidence with Admin review for ambiguous matches. Each verified business maps to one customer account; other people join as members after authorization. Do not reveal whether a matching account exists or grant membership based only on a matching email domain or other single signal.
 
 Run RLS, API authorization, Storage policy and role-based end-to-end tests for both allowed and denied access.
 
@@ -188,3 +189,65 @@ Run RLS, API authorization, Storage policy and role-based end-to-end tests for b
 - Use reviewed forward-only migrations; back up and test restore before production data changes.
 - No production migration, secret rotation, deployment or DNS change without explicit authorization.
 - Re-check current official Supabase/Astro guidance and package versions before implementation.
+
+
+## 11. Partner voice-note permissions — Round 23/24 defaults recorded
+
+The December 20 voice notes describe Support recording work received by email, assigning/changing names, viewing work after a Leader check and releasing submissions. The source interpretation and remaining decisions are in platform-spec.md §10.1. Q21/Q22 now define Support's authority and the review/release boundary; Q20/Q23/Q24 are resolved by platform-spec.md §10.3; Q25 remains open.
+
+**Support authority:** Support is a separate trusted staff role in the existing Manager workspace, not a fifth surface or a Manager permission bundle. Its customer-service case access is explicitly assigned and independent of Manager client-wide scope. Support records customer contact, coordinates missing information, routes cases to the responsible Manager, and may publish only the exact Manager-approved deliverable version for that case.
+
+**Production assignment and approval:** Support cannot assign Leaders or Designers, change production job ownership or bypass Manager → Leader → Designer. Designer submission receives Leader first completeness check and Manager final quality review/approval. Support cannot approve production work or alter the approved submission. It may publish the exact approved version to the Customer Portal and trigger the customer notice.
+
+**Required enforcement:** the release operation must re-check Support's case assignment, Manager approval state and exact submission version at write time; reject unapproved, superseded, altered or wrong-case versions; and record actor, time, version and outcome. UI hiding is not sufficient.
+
+**Intake and delivery policy:** inbound-email intake uses the same canonical Quote Request operation as portal intake only after verified sender/account matching and membership checks. Pending unmatched intake remains restricted to Support, with quarantined private attachments and no customer/production access. Creating an intake reference does not create a confirmed Order; quote acceptance and idempotent order conversion remain mandatory. Q23 permits ordinary portal deep links only; sign-in and current authorization are mandatory, and attachments/signed Storage URLs remain prohibited. Q25 must be resolved and separately approved before any PayPal/card collection or payment provider is added.
+
+**Required denial/allowance tests:** verify Support can read only explicitly assigned cases; cannot inherit Manager client-wide access; cannot price/amend quotes, assign production staff, change job ownership or approve work; cannot release unapproved, superseded or wrong-case versions; and cannot expose working drafts, partner costs or unrelated customer records. Test the Q20/Q24 external-intake path and all pending-verification denials. Email must not bypass portal authorization.
+
+
+## 12. Legacy screenshot access decisions — Q29 and Q33 defaults recorded
+
+The nine USA Digitizers screenshots are visual references, not permission authority. Meridian adopts these access defaults:
+- Leaders see Today/All production work delegated to them within the Manager's client scope. “All” never means all company quotes, customers or commercial orders. Any register row must be grounded in a delegated production job and expose only the production context needed for supervision.
+- Designers see only their own active assigned jobs and allow-listed Job Packet fields/files. They do not gain access to all orders, all vectors, quote records or other employees' jobs.
+- Production identity display is a safe internal customer code only. Hide raw customer/account identifiers, phone-like values, nicknames, email addresses and company/contact details.
+- Hide payment status, payable balances, quote amounts, payment terms and collection records from Leaders and Designers. The first release remains without online payment processing.
+- Print views, job sheets, reports, downloads and exports enforce the same row/field scope as their source screen. A generated PDF cannot bypass RLS or expose fields hidden in the UI.
+- A Process submission uploads files only to the currently assigned job and creates immutable versions. It cannot approve or release work. Leader first check and Manager final approval remain mandatory; Support may publish only the exact Manager-approved version under the separate release action.
+- These restrictions implement Q29 and Q33 as recorded defaults and apply until the Owner changes them through an explicit spec/security decision.
+
+
+## 13. Round 24 intake identity, email-link and reporting controls
+
+**Pending email intake**
+- Only explicitly authorized Support users may inspect pending-verification intake items assigned to their Support scope. Pending sender data and attachments stay in a private quarantine area; they are not visible to customers, Designers, Leaders or ordinary Manager client queries.
+- An email sender is matched by an exact verified email associated with the customer account/member only when the configured provider's message-authentication checks pass (for example aligned SPF/DKIM/DMARC), or by a confirmation recorded through a previously verified account-owner/authorized-contact channel. Domain, display name, signature, forwarded content or sender assertion alone is insufficient.
+- Do not create a canonical Quote Request, grant customer portal membership or move attachments into normal request storage until identity and company membership are verified. New customers use standard email verification/invitation and membership onboarding. Uncertain identity or duplicate-account decisions go to Admin review; never silently merge accounts.
+- The verified conversion to a canonical Quote Request must re-check Support authorization and the resolved account membership at write time, preserve file provenance, validate uploads and create one QT reference idempotently. It still does not create an Order.
+
+**Customer notification links**
+- Quote, order and file-ready notification emails may link to a first-party portal route, but that link does not grant access. Every page and file access requires a current authenticated customer session, current company membership, server-side authorization, RLS and Storage policy. Revalidate permission when the link is opened; revoked membership must produce a no-access result.
+- Do not attach deliverables, embed file content or send signed Storage URLs/bearer resource tokens. Standard identity verification, invitation and password-reset flows remain separate authentication mechanisms and must not be repurposed as file-access links.
+
+**Staff authentication and references**
+- Keep verified email/password as the staff login identifier with the existing MFA/session controls. A display handle is not an authentication identifier or role source.
+- QT/OR/VO references are discoverable labels, not secrets or grants. Every reference lookup and linked download must enforce the underlying record permissions.
+
+**Reports and print/export**
+- Designer report access is limited to that Designer's own production work; Leader to delegated team work; Manager to assigned-client production plus permitted quote funnel measures; Admin to all. Support has no general Designer report.
+- Reports, print sheets, PDFs and exports must enforce the same record and field scope as the source screen. Production outputs include only a safe customer code and required job fields; never expose customer contact details, raw customer IDs, payment status, balances, prices or payment terms.
+- Actor and date labels in print sheets are event-derived and cannot be edited in a print form. Each export must identify the exact approved submission version and respect current authorization at generation time.
+
+
+## 14. Round 26–27 confirmed controls and remaining Q19 gate
+
+**Confirmed business rules:** Q5, Q9, Q12 and Q16 are approved by the Owner. Round 27 confirms that a small edit retains the original OR and a last-resort full replacement uses a new OR linked to the original Order. Q19's additional availability/capacity rules remain proposals pending approval.
+
+- **Q9 one primary staff role:** Each staff identity has exactly one primary role (Manager, Leader or Designer; Admin and Support remain separate). Do not assign combined roles or infer access from a selected workspace. Admin-managed capability profiles may enable/withhold narrow capabilities within the assigned role (for example, quote preparation/sending authority for a Manager), but cannot grant another role or widen record scope. Baseline duties remain: Manager owns assigned-client commercial work and final approval; Leader supervises delegated production, assigns/co-ordinates Designers and performs the first completeness check; Designer sees own assigned jobs and submits versioned work; Support remains explicitly case-scoped, release-only after Manager approval and cannot price, assign production or approve. Every page/API/RPC checks the trusted role, capability and record scope; capability changes are audited. No one may approve their own submitted output.
+- **Q16 one customer account per business:** A verified business maps to one customer account; individuals join through authorized memberships. Signup must check verified business identity before account creation. Matching/ambiguous applicants are held for Admin verification without account disclosure or automatic membership. No hidden fingerprinting and no automatic merges. Enforce one welcome Free trial per verified business, for one Digitizing design only. No second/discretionary trial; Vector Artwork and Patches have no Free trial.
+- **Q12 photo-based sample approval:** When a physical patch sample is required, its high-resolution photograph is uploaded as a versioned, customer-visible proof for online approval in the authenticated Customer Portal. Do not routinely send physical samples to customers. Customer approval is tied to the exact image/sample version. The finished patch order still receives physical Meridian receiving/QC before dispatch; partner costs remain Admin-only.
+- **Q5 edit/replacement controls:** A small post-delivery change may reopen the linked Edit/revision workflow on the original order item and remains under the original Order/OR. A last-resort full replacement creates a separate official Order with a new OR linked to the original Order and a recorded reason. Preserve the delivered version, immutable commercial snapshots and activity; never overwrite/delete the original. Store the link in one immutable `order_relationships` record (`replacement_of`) with original Order ID, replacement Order ID, reason, actor and timestamp; both Orders must belong to the same customer account. The link cannot be changed, deleted or used to widen access. Enforce the same Manager/Admin scope, RLS and Storage checks on both Orders and the relationship record. A new OR does not itself create a new sale or charge. Scope changes require a separately accepted quote before extra work. A quality replacement to meet the accepted brief is not automatically chargeable. The replacement Order must use the canonical accepted-Quote-Version path; no direct privileged insert or alternate unguarded creation path.
+- **Q19 assignment eligibility (awaiting approval):** Proposed approved-leave/unavailable hard blocks, off-shift/capacity warnings and reasoned Leader/Manager overrides remain unimplemented until approval. Login presence is not work availability; an Inactive Designer may still be eligible where account, role, skills, scope and approved availability permit.
+
+Add RLS/API allowance and denial tests for the confirmed role, capability, identity, trial and sample rules. Test Q19 behavior only after the Owner approves it.

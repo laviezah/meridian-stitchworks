@@ -159,23 +159,26 @@ Required slots are generated from the order item and can be adjusted by the Mana
 
 ### 7.2 Proof gate for patches (and optional for digitizing)
 
-1. Designer submits proof or mockup.
-2. Manager reviews and publishes it to the customer.
-3. Customer approves or requests changes in the portal.
-4. A change request becomes a revision job with the customer's notes attached (internal copy only; the Designer sees the instructions, not the customer's identity).
-5. The partner handoff proceeds only after a recorded customer approval and an approved prep job.
+1. Designer submits the digital artwork proof/mockup.
+2. Manager reviews and publishes that proof to the customer.
+3. Customer approves or requests changes in the authenticated portal.
+4. A change request becomes a linked revision/edit job with the customer's notes attached (internal copy only; the Designer sees the instructions, not the customer's identity).
+5. If a physical patch sample is required, the partner produces the actual sample and sends high-resolution photographs to the Manager. The Manager uploads the exact sample images as a versioned customer proof in the portal.
+6. Customer approves the pictured physical sample or requests changes online. Do not routinely courier the physical sample to the customer. Bulk production starts only after the required sample-image approval and approved prep job.
+7. Preserve both the original digital artwork proof decision and the later physical-sample photo decision as separate events; one does not silently replace the other.
 
 For Digitizing, an Admin setting can require customer approval of the sew-out image before delivery. Default is off.
 
 ### 7.3 Outsourced patch production (Manager-run)
 
-After the prep job and customer proof are approved, the Manager takes over the outsourced fulfilment steps. Designers have no part in these steps and cannot see them.
+After the approved prep job and digital artwork proof, the Manager runs the outsourced fulfilment steps. Designers have no part in these steps and cannot see partner details.
 
 1. **Handoff pack** is generated from approved outputs and specs. It excludes customer name, contact details and price.
 2. **One partner order per confirmed Patch order** is recorded with the selected partner, reference or PO number and agreed lead time; that partner fulfils the order's approved design items. A different Patch order may use a different partner. The pack is sent outside the platform in this version and the send is logged. Partner cost (PKR) is recorded separately by Admin/Owner and is never visible to Managers.
-3. **Tracking:** partner confirmed, in production, shipped.
-4. **Receiving and quality check:** quantity count, result and photos. A failed check opens an issue and a remake or refund decision; the order item is not marked delivered.
-5. **Dispatch** to the customer with carrier and tracking.
+3. **Sample image approval (when required):** The partner produces an actual physical sample and sends high-resolution photographs to the Manager. The Manager uploads the exact image version to the Customer Portal; the customer approves or requests changes there. No routine physical sample shipment to the customer. Record sample-image version, customer decision and timestamps. Do not start bulk manufacturing until required approval is recorded.
+4. **Tracking:** partner confirmed, sample stage (when used), bulk in production, shipped.
+5. **Receiving and quality check:** the finished batch returns to Meridian; record quantity count, physical inspection result and photos. A failed check opens an issue and a remake or refund decision; the order item is not marked delivered.
+6. **Dispatch** to the customer with carrier and tracking.
 
 If the partner needs a change to the artwork or a spec is unclear, the Manager can raise a new prep job for a Designer with the partner's request written as ordinary instructions (without naming the partner). Full requirements and statuses: platform-spec.md §7.5.
 
@@ -248,3 +251,61 @@ Use the numbers to fix the process first: improve the form, the packet or the ch
 - Failed receiving QC does not mark the item delivered.
 - Job due time prefills from the accepted turnaround; manual changes are logged with a reason.
 - A Designer's packet for a free-trial line shows no pricing mode, amount or trial label, and no shipping line.
+
+
+## 12. Partner voice-note intake and Support release handoff — Round 23/24 defaults recorded
+
+The December 20 Roman Urdu transcripts describe Support receiving and recording work, generating a reference, assigning it to an employee, receiving Designer submissions after a Leader check and releasing completed work. See platform-spec.md §§10.1–10.3 for the source interpretation and the Q20/Q23/Q24 intake and delivery defaults.
+
+**Support role:** Support is a separate least-privilege staff role in the existing Manager workspace. It works only on explicitly assigned customer-service cases and does not inherit a Manager's client-wide scope. Support records customer communications and routes a case to the responsible Manager; it does not assign/reassign production jobs or change their ownership.
+
+**Production assignment chain:** Manager assigns each production job to a Leader. The Leader assigns or coordinates the named Designer. The Designer sees the permitted Job Packet, instructions and comments in their own production queue, then uploads a versioned submission.
+
+**Review and release chain:** Leader performs the first completeness check. Manager performs final quality review/approval. Only the exact Manager-approved submission version enters the Support release queue. Support may publish that version to the Customer Portal and trigger the customer notice; Support cannot approve, alter, replace or release unapproved work. The release event records Support actor, timestamp, approved submission version and outcome.
+
+**Intake and delivery remain bounded:** Support may create an email-originated Quote Request only after the Q24 sender/account verification and membership checks; unmatched messages remain in restricted pending verification and cannot enter production. The quote-first invariant remains. Q23 permits an ordinary portal deep link in the email notice, but sign-in and current authorization are required. Email attachments and signed Storage links remain prohibited.
+
+The screenshots are described separately in §13 and platform-spec.md §12.
+
+
+## 13. Screenshot-backed Job Detail, Process and print sheet reference
+
+The nine supplied legacy USA Digitizers screenshots in `web.zip` show a Leader account dashboard, quote/order/vector registers, an Order Detail page, a separate Process page, a one-page printable work sheet and a date-filtered Designer report. Their full interpretation and the related Q28–Q35 defaults are in platform-spec.md §§10.3 and 12. Treat them as workflow references, not as permission rules or a pixel-perfect Meridian design.
+
+**Job Detail / Process separation:** The reference Order Detail page exposes the request/order requirements, Customer Instructions, Admin Instructions, assigned Designer and a `For Digitizer's/Vector Team` technical section. Its separate Process page carries the job information forward, provides production input fields, has per-option Upload Files controls, comments, and Send/Reset actions. Meridian should present the authorized specification and instructions in the Job Packet, then provide a separate submission form for production outputs. Sending submits a version for the Leader's first completeness check and Manager's final quality approval; it does not directly complete the customer order. Only after Manager approval may Support publish that exact version through the separate release action.
+
+**Additional technical fields shown in the reference:** machine count, machine condition, needle count, thread, needle brand, backing (Pique/Jersey), brand, backing (Cotton/Twill), model, cap backing, needle number, number of heads and production comments. These need Phase 0 classification as customer constraint, Manager/Leader instruction or Designer-entered actual. Display only fields relevant to the job's service type. Do not expose partner data, prices, payment status or unnecessary customer identity.
+
+**Production outputs / variants:** the Process screen shows Option A and B with Height, Width and Stitches plus file upload controls. The print sheet shows Option A, B and C with Height, Width, Stitches, Colors, Trims, Sewout and Machine. Q32 is resolved: use zero or more repeatable named size/format variants attached to the submission version; each variant carries applicable requested and actual technical fields and its own immutable deliverable-file versions. A different design is a separate job; a correction is a new revision/submission version.
+
+**Printable production sheet:** consider a one-page print view/PDF containing the order/job reference, dates, design/PO, required format, dimensions, placement, fabric, colors, urgency, design type, customer instructions, internal/additional comments, Designer note, output variants and audit-derived approval/sent/digitized details. It must be generated from canonical records, respect the viewer's scope and never become another editable source of truth. Q35 defines the approval/sent/digitized and release-date semantics.
+
+**Role boundary:** The example account is labelled Leader but can navigate Today's/All Quotes, Today's/All Orders and Today's/All Vectors. Under resolved Q29, Meridian Leaders see Today/All production jobs delegated to them within the Manager's client scope, not global commercial registers. New/Edit/Revision/Free meanings are set by Q31 in platform-spec.md §10.2; Q34 defines report counting rules and visibility in platform-spec.md §10.3.
+
+
+## 14. Round 24 Designer reports and printable job-sheet rules
+
+**Designer report model (Q34)**
+- Reports are read-only summaries derived from canonical job classifications and workflow events, not manually maintained counters.
+- Count a New or Edit Job once when its first Manager final approval occurs in the selected range. Count each Revision cycle once when its corrected submission receives final Manager approval; do not count individual uploads, autosaves or repeat submissions as new completed work.
+- Free is shown as a non-additive subset of eligible Digitizing jobs whose accepted quote line is Free trial. It is not another job classification and is not added to New/Edit totals.
+- All Quotes means distinct Quote Requests with a sent Quote Version in range. Edit Quotes means distinct requests with a revised/replacement Quote Version sent in range. Quotes Converted to Order means distinct accepted Quote Versions that created an Order in range. These are commercial funnel measures for Manager/Admin views, not Designer/Leader production totals.
+- Edits on Designer's Original Jobs links later Edit Jobs to the Designer associated with the original completed job. Display it as context/lineage, not automatic fault, performance scoring or production credit.
+- Report ranges use America/Chicago local dates converted to UTC. Designer sees only own production; Leader sees delegated-team production; Manager sees assigned-client production and authorized quote funnel measures; Admin sees all. Support receives no general Designer report. Do not expose customer identifiers, payment or quote amounts to Production.
+
+**Print-sheet event mapping (Q35)**
+- Generate the sheet from the authorized Job Packet, Order Item, repeatable output variants, immutable submission versions and audit events. Never create a second editable worksheet record.
+- Display **Approved By** as the Manager who approved the exact submission version, with event time and version.
+- Replace the ambiguous legacy **Sent By** label with **Assigned to Designer by**, derived from the Leader assignment event and timestamp.
+- Display **Digitized By** as the Designer who submitted the approved output variant/version. When variants have different submitters, show the actor per variant.
+- Display **Customer Release Date** as the Support publication time for that exact approved version in the Customer Portal. A customer's download is a separate event and must not be inferred from the release timestamp.
+- The print/export action applies the same record/field permissions as the screen. For Leader/Designer output, use the safe customer code and exclude Customer Nick, raw account IDs, contact details and all payment/financial fields.
+
+
+## 15. Round 26–27 confirmed small-edit and replacement policy (Q5)
+
+For a small customer change after delivery, the Manager reopens the linked Edit/revision workflow against the original order item. It remains under the original Order and retains the original OR reference. Preserve the delivered version, original instructions, accepted quote/order snapshot and full activity history. The reopened work receives a new submission/revision version and passes through the normal Leader completeness check and Manager final quality approval; Support may publish only the exact newly approved version.
+
+A full replacement is the last resort, not the default response to a small change. When a separate replacement Order is genuinely necessary, create a new official Order with a new OR reference explicitly linked to the original Order, and record the reason. Never overwrite, delete or silently duplicate the original. Keep the original commercial snapshot and delivery history. The new OR is a new operational reference, not automatically a new sale or charge. A quality correction or replacement needed to satisfy the accepted brief is not automatically chargeable. A customer request outside accepted scope requires a separately quoted and accepted change before additional work; preserve the original commercial snapshot.
+
+Every replacement Order must follow the canonical accepted-Quote-Version-to-Order rule. Before implementation, define how a no-charge quality replacement is authorized within that rule; do not add a direct/manual Order-creation bypass. The Manager records whether the request is a small edit/revision, a quality correction, an out-of-scope change or a full replacement, with the reason and source version. Admin resolves disputed classifications. Do not create a second Free trial to cover a correction or replacement; the one-time Digitizing trial entitlement is separate from quality/revision handling.

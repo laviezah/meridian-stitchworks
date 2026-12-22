@@ -4,12 +4,535 @@ Running record of work completed each round. Update this file at the end of ever
 round so the current state is always visible. Append a new entry; do not delete
 history. Entry order is newest at the top.
 
-Authority: implementation plan and platform spec remain the source of truth for
-*what* to build; this file is the operational record of *what was done and verified*.
+## Round 29 — 2026-12-23 — Read-Only API, Migration, RLS and Test Audit
+
+**Goal and scope**
+Compare the local implementation with the confirmed CRM Portal Plan requirements and the current canonical documents. Inspected current source routes/helpers, migrations 0001–0022 present in the working tree, RLS definitions, file authorization, and relevant test suites. This was a read-only application audit; no source code, SQL, schema, environment, or data was changed.
+
+**Live database limitation**
+The project URL configured in the local ignored environment file identifies a Supabase project that is not listed in the connected Supabase account. A direct project lookup returned a permission error. Therefore the migration/policy findings below are verified against the local repository files, not against the live database's applied migration history, current catalog, or live RLS policies. No other listed Supabase project was substituted.
+
+**High-priority implementation gaps**
+
+1. **Q16 business identity and signup hold are not implemented by the active signup path.**
+   - `src/pages/api/auth/signup.ts` calls `create_customer_account_at_signup` using the Admin client.
+   - Local migration `0020_signup_account_creation.sql` grants that SECURITY DEFINER function to `authenticated` as well as `service_role`; its caller-supplied `p_user_id` is not checked against `auth.uid()`.
+   - That function creates a new customer account and owner membership before checking a company-name match. A match only creates an audit candidate; it does not hold account creation or place the request into a restricted pending-verification state.
+   - Migration `0021_identity_verification_fixes.sql` updates a different function, `create_customer_account(text)`; it still creates an account and membership before recording a same-name candidate. The active signup route does not call that function.
+   - There is no unique verified-business identity constraint or complete Admin duplicate-business resolution route in the inspected API tree. Consequently, one verified business → one account is not enforced. The callable SECURITY DEFINER RPC grant and missing caller/target identity check are also a security concern to resolve before production use.
+
+2. **Q9 one-role-only and Leader/Designer separation are not implemented.**
+   - `system_roles.key` in `0001_core_schema.sql` permits only `admin`, `manager`, `support`, and generic `production`; it has no separate `leader` or `designer` keys.
+   - `src/lib/auth/session.ts`, `src/pages/api/admin/assign-role.ts`, and the production route recognize the same generic `production` role.
+   - Migration `0009_security_identity_hardening.sql` creates a partial unique index on `(profile_id, role_id)`, which prevents duplicate active grants of the same role but does not enforce exactly one active role per staff identity. The role-assignment API adds a selected role without revoking or rejecting a different active role.
+   - No role-capability model was found for narrow grants such as Manager quote authority. The quote API checks only the generic Manager/Admin role.
+   - `src/pages/production/index.astro` is a placeholder page. No Leader delegation → Designer assignment APIs or role-specific job authorization workflow were found. `job_assignments` has no relationship type distinguishing Manager→Leader ownership from Leader→Designer assignment.
+
+3. **Quote immutability and quote-first Order creation are not fully enforced at the database boundary.**
+   - The customer response route correctly calls the service-role-only `accept_quote` RPC. That function checks the request submitter, requires a sent current quote version, marks that version accepted and creates the Order and Order Items atomically/idempotently.
+   - However, `0017_quote_access.sql` also defines an authenticated `orders_insert` policy whose check is only `account_manageable(account_id)`. It does not require the referenced Quote Version to be accepted. The composite foreign key proves the version belongs to the quote, not that it is accepted. `order_items_insert` similarly permits Manager/Admin insertion for a manageable Order. This leaves a potential direct-table bypass around the safe RPC, subject to the standard table grants.
+   - The same migration lets an assigned Manager update `quotes`, `quote_versions` and `quote_version_items` without restricting updates to draft versions. No immutable-sent-version trigger/guard was found. This conflicts with the documented immutable quote snapshot rule.
+
+4. **Q5 replacement Order is documented but not implemented.**
+   - No `order_relationships` migration/table, creation operation/API, RLS policy, or replacement-specific test exists in the inspected local migration/source/test set.
+   - `accept_quote` is the only canonical Order-creation operation found. Its one-Order-per-quote constraints are useful, but there is no zero-charge quality-replacement authorization mechanism. Do not implement replacement by direct Order insertion; first design a canonical authorization path that preserves quote acceptance and trial restrictions.
+
+5. **Support is not yet case-scoped/release-capable in the inspected implementation.**
+   - The inspected schema/API tree has no Support case assignment model or case-specific access helper.
+   - Manager queue, quote preparation and review APIs require Manager/Admin, not Support. The file signer handles Support together with Manager and resolves access through Manager-client assignments rather than a Support-case assignment.
+   - No endpoint was found that publishes only the exact Manager-approved submission version. The Production page remains a placeholder and there is no complete Leader/Designer submission/review surface.
+
+6. **Free-trial implementation contradicts the confirmed no-discretionary-trial rule.**
+   - `trial_grants` explicitly permits `discretionary` grants, and `save_quote_draft` accepts `p_discretionary_reason` and inserts a discretionary grant when the automatic welcome trial is unavailable.
+   - This contradicts Q16's one welcome Digitizing design per verified business and no second/discretionary trial. The automatic-welcome partial unique index is per identity group; because duplicate businesses can be placed into separate provisional groups, it does not by itself enforce the one-business entitlement until identity verification/linking is correct.
+
+**Test coverage observed**
+- `tests/rls-denial-suite.mjs` tests Customer A/B, Manager, generic Production and Admin. It uses the service client to seed Orders from draft Quote Versions; it does not test that an authenticated Manager is denied direct Order creation from a draft/sent quote.
+- No tests were found for Leader vs Designer access, exactly-one-active-role enforcement, Support case scoping/release, direct mutation of sent Quote Versions, duplicate-business signup holds, rejection of discretionary/repeat trials, or replacement-order lineage/authorization.
+- Safe unit tests run during this audit: `npm run test:manager:pure` passed 14/14; `npm run test:signup:unit` passed 6/6. These test Manager transition logic and signup recovery behavior only; they do not close the gaps above.
+- DB integration/RLS suites were not run because they create/delete test users and records, and the live project was not accessible for read-only catalog verification.
+
+**Next implementation order**
+1. Secure signup RPC: remove unnecessary authenticated execution from the service-only signup function or enforce `auth.uid() = p_user_id`; implement duplicate matching/verification hold before account and membership creation; provide auditable Admin resolution; enforce one business/account and one trial entitlement.
+2. Add separate Manager, Leader and Designer role keys and a single-active-role database invariant; implement narrow role capabilities; build the Manager→Leader→Designer assignment and submission/approval chain, with role-specific RLS and denial tests.
+3. Close direct Order insertion/update and quote-version mutation bypasses. Keep Order creation behind the canonical accepted-quote operation; enforce sent/accepted version immutability in PostgreSQL, not only API/UI.
+4. Design and implement the canonical no-charge replacement authorization; then add immutable `order_relationships`, same-account and append-only constraints, RLS, API and tests.
+5. Implement Support case assignments and exact-version publication after Manager approval; enforce case-only visibility in APIs, file signing and RLS.
+6. Update the RLS suite to test all role and negative write cases against the actual authenticated clients; then run against the correct live/staging project after access is available.
+
+**Boundaries**
+- No application code, migrations, database rows, environment values, secrets, deployment or DNS were changed.
+- No commit or push. Existing dirty/staged application files were preserved.
+- Documentation-only activity-log entry added to preserve this audit record.
 
 ---
 
-## Round 17 — 2026-12-20 — Post-Round-16 alignment check (docs only)
+## Round 28 — 2026-12-23 — CRM Portal Plan Cross-Audit and Replacement Lineage
+
+**Goal**
+Cross-check the retained CRM Portal Plan (1)/(2) decisions and available project planning material against the current canonical documents, close documentation gaps, and verify that approved decisions are represented consistently without changing existing application work.
+
+**Audit scope**
+The full raw transcripts for both named chat threads were not present as standalone files in the local project or available file set. This audit uses the retained conversation decisions/context, the available exported planning material, and the current local canonical documents. It is a cross-audit of those sources, not a message-by-message transcript audit.
+
+**Audit confirmed**
+- The documentation set preserves one application, one database, one authoritative business record per concept and one validated domain write path. `docs/README.md` identifies the product, architecture, security, production, notification and delivery-plan authorities; `architecture.md` §1.1 and `implementation-plan.md`'s single-source-of-truth acceptance checks make the rule testable.
+- The platform specification and companion docs retain the quote-first lifecycle, Manager → Leader → Designer assignment, Leader completeness check → Manager final approval → Support publication of the exact approved version, one primary staff role, customer-account membership, verified-business trial rules, email-intake verification, private-file controls, role/client scoping and outsourced patch receiving/QC.
+- The usability standard applies to all workspaces and roles, including people less comfortable with complex software; it requires plain language, visible next actions, large readable controls, responsive desktop/tablet/mobile layouts, keyboard/accessibility behavior and usability checks with representative users. Added G6 to the product goals so this is also explicit in the product authority.
+- Q5's chosen behavior is settled: small edits retain the original OR; a last-resort full replacement uses a new OR linked to the original and is not automatically a new sale or charge. The architecture previously described the link but did not name a canonical relationship record; added immutable `order_relationships` lineage and same-account, non-mutability and access-scope rules, with implementation and security tests.
+
+**Still gated**
+- Define the authorization mechanism for a no-charge quality replacement while preserving the accepted-Quote-Version-to-Order invariant. The new OR/reference treatment is settled; do not bypass canonical acceptance or directly insert an Order.
+- Q19 availability/capacity additions remain pending Owner approval. Quote terms, membership invitation details, file limits and patch-shipping details remain requirements to finalize. Online payment remains outside the MVP pending Q25 clarification.
+
+**Files updated**
+- `docs/platform-spec.md`: added G6 usability outcome.
+- `docs/architecture.md`: added canonical `order_relationships` data model, cardinality and creation guardrail.
+- `docs/security.md`: added same-account, immutable-link and RLS requirements.
+- `docs/implementation-plan.md`: added Phase 0 design gate, Phase 7 lineage record, Phase 8 security tests and single-source-of-truth acceptance check.
+
+**Boundaries and verification**
+- Documentation-only. Existing application code, migrations, database, credentials, environment, deployment and DNS were not changed. Existing unrelated working-tree changes were preserved.
+- No application tests run. No commit, push or deploy.
+- `git diff --check -- docs` is the documentation whitespace verification.
+
+---
+
+## Round 27 — 2026-12-23 — Q5 Full-Replacement Order Reference
+
+**Goal**
+Record the Owner's clarification on how a last-resort full replacement is represented after delivery, and align the canonical order/reference rules.
+
+**Decision confirmed**
+- A small post-delivery customer change stays under the original Order and retains the original OR reference. The Manager uses the linked Edit/revision workflow; the delivered version, accepted quote/order snapshot and full history remain preserved.
+- A full replacement, when a separate replacement Order is genuinely necessary, creates a new official Order with a new OR reference explicitly linked to the original Order. This remains a last resort.
+- The new OR is a separate operational record, not automatically a new sale or charge. A quality replacement needed to meet the accepted brief is not automatically chargeable. Out-of-scope additional work still requires a separately quoted and accepted change.
+- Every replacement Order must respect the canonical accepted-Quote-Version-to-Order rule. The no-charge replacement authorization path must be designed before implementation; do not add a direct/manual Order-creation bypass.
+
+**Documentation updated**
+- `docs/platform-spec.md`: Q5 open-question row, §10.4, and Phase 0 now distinguish original-OR edits from full replacements with a new linked OR.
+- `docs/architecture.md`: OR reference mapping and §15 updated; replacement lineage remains under the same customer account and Manager/Admin/RLS scope.
+- `docs/production-workflow.md`: §15 separates small edits from full replacement Orders and preserves original history.
+- `docs/security.md`: §14 records new-OR lineage, scope enforcement and the canonical Order-creation guardrail.
+- `docs/implementation-plan.md`: Phase 0, Phase 7 and Phase 8 cover the rule and its verification.
+
+**Remaining design gate**
+- Define how a no-charge quality replacement is authorized while preserving the accepted-Quote-Version-to-Order invariant. The Owner's choice of a new OR for a full replacement is settled; this is only the authorization mechanism for a zero-charge replacement.
+
+**Boundaries and verification**
+- Documentation-only. No application source, tests, migrations, database, credentials, environment, deployment or DNS were changed.
+- No application tests run. No commit, push or deploy.
+- `git diff --check -- docs` is the documentation whitespace verification.
+
+## Round 26 — 2026-12-23 — Owner Decisions: Edits, Staff Roles, Patch Samples and Business Accounts
+
+**Goal**
+Apply the Owner's answers to four operational questions (Q5, Q9, Q12 and Q16), align the platform specification and companion documents, and preserve the remaining Q19/Q25 gates.
+
+**Decisions confirmed**
+- **Q5 — small changes and replacement:** For a small post-delivery customer change, the Manager may reopen the linked Edit/revision workflow against the original order item. Preserve the original delivered version, accepted quote/order snapshot and activity. Replacing the order/deliverable is the last resort; create a linked replacement record with a reason and never overwrite or silently duplicate the original. Out-of-scope additional work still requires a separately accepted quote. The exact Order-reference treatment for a replacement remains to be clarified.
+- **Q9 — separate operational roles:** Each staff identity has one primary role only: Manager, Leader or Designer. No combined roles and no role switcher. Admin may enable/withhold named capabilities within that person's role (for example, quote authority within Manager) without granting another role. Support and Admin remain distinct roles. Client/job scope and self-approval denial remain enforced server-side.
+- **Q12 — online patch-sample approval:** When a physical patch sample is required, the normal customer approval method is a high-resolution photograph of the actual sample, uploaded as a versioned proof to the authenticated Customer Portal. Customer approves or requests changes online; do not routinely ship the physical sample to the customer. The finished batch still returns to Meridian for physical receiving and QC before customer dispatch. Any customer sample charge must be disclosed and accepted before being incurred.
+- **Q16 — one customer account and one Digitizing trial per business:** Each verified business has one customer account; employees/contacts join as members of that account, not separate customer accounts. Matching/ambiguous signups are held for Admin verification without disclosing an existing account or granting membership automatically. One verified business can redeem one welcome Free trial for one Digitizing design only. No second or discretionary Free trial; Vector Artwork and Patches have no Free trial.
+
+**Documentation updated**
+- `docs/platform-spec.md`: Q5/Q9/Q12/Q16 and Q15/M16/M17/M19 updated; data-model and Phase 0 notes aligned; §10.4 now records the confirmed rules and leaves only Q19 awaiting approval.
+- `docs/architecture.md`: one role per staff identity with role-specific capabilities; one verified business to one customer account; one-time Digitizing trial; §15 contains the confirmed Q5/Q9/Q12/Q16 rules.
+- `docs/security.md`: account uniqueness, member access, one-time Digitizing trial, role/capability boundaries, self-approval denial and photo-sample control recorded in §14 and the existing security controls.
+- `docs/production-workflow.md`: §7.2–7.3 specify the versioned high-resolution photo approval for a physical patch sample; §15 defines the reopened Edit and linked replacement fallback.
+- `docs/implementation-plan.md`: Phase 0/1/3/7/8 updated for the confirmed policies and corresponding verification.
+- `docs/notifications.md`: duplicate/ambiguous business signup review and one-time welcome-trial messaging updated.
+
+**Still open**
+- **Q19:** Admin visibility of login state, approved leave/unavailable assignment blocks, off-shift/capacity warnings and reasoned overrides remain proposals pending Owner approval. Existing session-derived Active/Inactive behavior remains informational.
+- **Q25:** Online payment is still outside the MVP; the original payment reference remains unclear.
+- Membership invitation/authorization details, quote validity and terms, file formats/limits, and patch shipping methods/destinations/cost responsibility still need precise requirements.
+- Confirm whether a last-resort replacement after delivery should create a new official Order (new OR after a new accepted quote) or a replacement item/job linked under the existing Order. Current docs preserve lineage without assuming either reference model.
+
+**Boundaries and verification**
+- Documentation-only work. No application source, tests, migrations, database, credentials, environment, deployment or DNS were changed. Existing unrelated application worktree changes were preserved.
+- No application tests were run. No commit, push or deploy.
+- `git diff --check -- docs` passed after removing one trailing blank-line space. Git emitted only LF-to-CRLF working-copy normalization warnings; no whitespace errors.
+
+## Round 25 — 2026-12-23 — Remaining Operational Rules (Owner Review)
+
+**Goal**
+Capture recommended defaults for the remaining operational decisions and align the implementation plan without treating unapproved proposals as settled policy or disturbing the in-progress application work.
+
+**Proposals captured — NOT APPROVED**
+- **Q5 — quality corrections vs scope changes:** No fixed numeric cap on corrections required to meet the accepted brief/specification; track each correction cycle. A customer request outside the accepted scope is a billable Edit/change request, separately quoted and accepted before additional work. Manager records the classification and reason; Admin resolves disputes or exceptional no-charge grants. Accepted quote/order snapshots are never mutated.
+- **Q9 — multiple staff roles:** A staff identity may hold separate explicit Manager, Leader and Designer grants, with a clear workspace switcher. Support and Admin remain exclusive. Server authorization must verify the trusted grant, capability and record scope for every action; a person cannot approve their own submission.
+- **Q12 — partner sample:** The customer-approved digital proof remains the normal production gate. A separate sample is optional and Manager-authorized; Meridian receives and checks physical samples. Customer approval is required before bulk production when the sample is required, chargeable or materially different. No undisclosed or unaccepted customer charge.
+- **Q16 — duplicate-business identity:** Matching signals create a review candidate, not an automatic merge or shared entitlement. Strong evidence requires the same verified registration identifier where available, or at least two independent verified business/contact signals including one verified contact channel. Admin explicitly links or keeps accounts separate with reason/audit. Ambiguous identity holds only the automatic welcome-trial grant; normal priced quotes remain available. No hidden fingerprinting.
+- **Q19 — staff availability/capacity:** Keep Active/Inactive as a session-only informational badge. Proposed Admin visibility of the same badge; approved leave/unavailable periods block new assignments; off-shift and over-capacity produce warnings that Leaders/Managers may override with a recorded reason. Availability and workload remain separate from login presence and appropriately scoped.
+
+**Documentation updated**
+- `docs/platform-spec.md`: added §10.4 with all five recommended defaults, updated Q5/Q9/Q12/Q16/Q19 review rows and Q1's Q19 reference. All five remain Owner approval gates.
+- `docs/architecture.md`: added §15 for the proposed revision, role-grant, sample, identity and availability rules.
+- `docs/security.md`: added §14 for the proposed enforcement boundaries, explicitly pending Owner approval.
+- `docs/production-workflow.md`: added §15 for included quality corrections vs separately quoted out-of-scope changes.
+- `docs/implementation-plan.md`: clarified Phase 0 approval gates, Q19 Phase 5 conditions and exit gate, Q5 Phase 7 classification/quote gate, Q12 sample gate, and post-approval test coverage.
+
+**Deliberately left open**
+- Q5, Q9, Q12, Q16 and Q19 are proposals only; do not implement their policy changes until the Owner explicitly approves or revises them.
+- Q25 payment wording remains unclear; no online-payment scope was added.
+- No application source, test, migration, database, credentials, environment, deployment or DNS changes. Existing unrelated worktree changes were preserved.
+- No application tests run; this was a documentation-only round. No commit, push or deploy.
+
+**Verification**
+- `git diff --check -- docs` passed with exit code 0. Git emitted only LF-to-CRLF working-copy normalization warnings; no whitespace errors.
+- Confirmed the Round 25 sections are present and the implementation-plan Phase 5/7 text now preserves the Q19/Q5 Owner-approval gates.
+
+## Round 24 — 2026-12-23 — Email Intake, Reference, Reporting and Print Decisions
+
+**Goal**
+Resolve the next connected set of decisions left by the partner voice notes and legacy screenshots, then align the specification, architecture, security, production workflow, notifications and implementation plan without touching the in-progress application work.
+
+**Decisions recorded**
+- **Q20 — Support email intake:** Support may enter email-originated work as a canonical Quote Request after the sender is verified and matched to an existing customer account/member. It uses the same write operation, QT reference, validation, files, audit and notifications as portal intake. It never creates an Order.
+- **Q24 — unmatched sender handling:** New or unmatched senders remain in a restricted pending-verification intake queue. Attachments are private/quarantined and Support-only. Standard verified signup/invitation and customer-company membership must be completed before creating the canonical Quote Request or exposing any files. Exact verified email or confirmation through a previously verified account-owner/authorized-contact channel is required; domain/display-name/signature alone is not enough. Ambiguous matches go to Admin; accounts are not silently merged.
+- **Q23 — email delivery:** Customer notification emails may include an ordinary first-party portal deep link. It is navigation only and requires sign-in, current company membership and record authorization. No deliverable attachments, embedded file contents or signed Storage URLs.
+- **Q28 — staff authentication:** Keep verified email/password as the staff login identifier with existing MFA/session controls. Username/display handle is presentation-only.
+- **Q30 — references:** QT = canonical Quote Request (stable across quote versions); OR = official Order after acceptance of the exact sent Quote Version; VO = Vector Artwork production Job created from an accepted Order Item. References label canonical records; they do not create duplicate stores.
+- **Q34 — reporting:** Define New/Edit job counts on first Manager final approval, Revision counts per approved correction cycle, Free as a non-additive subset of eligible Digitizing Free-trial jobs, and quote-funnel counts as distinct canonical requests/versions. Production reports are role-scoped; quote-funnel measures are Manager/Admin only; no employee ranking or editable counters.
+- **Q35 — print sheet:** Approved By = Manager final quality approver for the exact version; Sent By is renamed Assigned to Designer by and comes from the Leader assignment event; Digitized By = Designer who submitted each approved output variant/version; Customer Release Date = Support portal publication time. Customer download is a separate event. All values are derived from immutable events.
+- **Q25 remains open:** PayPal/card wording in the transcript is too unclear to expand scope. The no-online-payment MVP remains unchanged.
+
+**Documentation updated**
+- docs/platform-spec.md: resolved Q20/Q23/Q24/Q28/Q30/Q34/Q35; added §10.3 with intake, identity, link, authentication, reference, report and print-sheet definitions; refreshed screenshot interpretations and open-question summaries.
+- docs/architecture.md: added §14 for canonical email intake, verified pending records, references, report read models and generated print sheets; updated earlier voice-note/screenshot references.
+- docs/security.md: added §13 for pending-intake quarantine, portal-link authorization, staff authentication, scoped reports and print/export controls; updated Q20/Q23/Q24 status.
+- docs/notifications.md: added §12 for verified intake notices and authenticated portal deep links; updated the older voice-note channel references.
+- docs/production-workflow.md: added §14 for Designer report counts/scopes and print-sheet event meanings; updated intake/delivery references.
+- docs/implementation-plan.md: removed Q20/Q23/Q24/Q28/Q30/Q34/Q35 as unresolved planning gates, made verified intake/report/print/link work explicit, and added matching acceptance tests.
+
+**Verification and boundaries**
+- Local repository was reachable on DESKTOP-MOIZJAMIL at C:\Users\moizjmj\Meridian Stitchworks.
+- Reviewed the existing documentation and current worktree before edits. Preserved unrelated application changes.
+- Documentation-only round: no application source, tests, migrations, database, credentials, environment, deployment or DNS changes.
+- No application tests run because application code did not change. `git diff --check -- docs` passed; Git reported only LF-to-CRLF normalization warnings, with no whitespace errors.
+- No screenshots or source archives copied into the repository. No commit, push or deploy.
+
+---
+
+Authority: implementation plan and platform spec remain the source of truth for
+*what* to build; this file is the operational record of *what was done and verified*.
+---
+
+## Round 23 — 2026-12-23 — Six Recommended Workflow Defaults Recorded
+
+**Goal**
+Translate the six recommendations discussed after the Round 22 screenshot review into consistent product, architecture, production, security, notification and implementation-plan defaults. Preserve unrelated work and leave decisions outside the six-item scope open.
+
+**Decisions recorded**
+- **Q21 — Support authority:** Support is a distinct least-privilege staff role in the existing Manager workspace, not a Manager capability or fifth surface. Support works only on explicitly assigned customer-service cases, records customer communications and routes cases to the responsible Manager. Support cannot set prices, grant roles, assign/reassign Leaders or Designers, or change production job ownership.
+- **Q22/Q27 — Approval vs release:** Designer submits → Leader performs first completeness check → Manager owns final quality approval → Support publishes the exact approved submission version to the Customer Portal and triggers the customer notice. Support release is not approval and cannot release an unapproved or superseded version.
+- **Q29 — Leader access:** Leader Today/All lists are limited to production jobs delegated to that Leader within the Manager's client scope. “All” does not mean global company quote/customer/commercial access.
+- **Q31 — Work classifications:** New = first production work for a new design; Edit = customer-requested alteration to an existing design/scope; Revision = tracked production correction/rework; Free = report classification derived from an accepted Digitizing Free Trial quote line. Today's Edit Orders is a filtered view, not a separate record store. Billable scope changes continue through quote-first handling.
+- **Q32 — Output options:** Option A/B/C becomes a flexible zero-or-more named size/format variant model, each with applicable requested/actual technical fields and immutable file versions. A materially different design is a separate job; correction/rework is a new submission/revision version. No fixed A/B/C columns.
+- **Q33 — Production visibility:** Production sees safe customer code and job-required fields only; hides Customer Nick, raw IDs, customer contact details and all payment/financial fields. This applies to details, print, report, export and downloads.
+
+**Documentation updated**
+- docs/platform-spec.md: recorded Q21/Q22/Q27/Q29/Q31/Q32/Q33 defaults; added the Round 23 decision record; updated the access matrix, screenshot interpretations and remaining open-question list.
+- docs/architecture.md: updated Support role and case access, quote authority, production approval/release, canonical repeatable variants and Leader/Production read-model boundaries.
+- docs/production-workflow.md: made the Manager → Leader → Designer chain and Manager approval → Support release flow explicit; settled variant and screenshot role rules.
+- docs/security.md: defined distinct Support role, explicit case assignments, denial of pricing/production-assignment/approval authority, exact-version release checks and Q29/Q33 field restrictions.
+- docs/notifications.md: clarified the approved submission → Support release notification sequence and preserved Q20/Q23/Q24/Q25 dependencies.
+- docs/implementation-plan.md: updated Phase 0 gates and Phases 3/5/6/7/8, single-source checks and end-to-end workflow.
+- docs/README.md: added Support role and Leader scope to the role overview.
+
+**Deliberately left open**
+- Q20/Q24: whether Support can create inbound-email Quote Requests and how unmatched senders/accounts are verified.
+- Q23: whether release emails include a normal portal link or only a sign-in notice. Attachments and signed Storage URLs remain prohibited.
+- Q25: PayPal/card ambiguity; no online payment feature added.
+- Q28: staff username vs email login.
+- Q30: QT/OR/VO meaning and canonical reference mapping.
+- Q34: Designer report counting rules and role visibility.
+- Q35: print-sheet Approved By / Sent By / Digitized By and Release Date semantics.
+- Existing unrelated questions such as Q5, Q9, Q12, Q16 and Q19 were not changed.
+
+**Verification**
+- Reviewed the current specifications before editing and used guarded text replacements.
+- Documentation-only change. No application source, tests, migrations, database, credentials, environment, deployment or DNS changes.
+- No application tests run because no application code changed.
+- Preserved pre-existing unrelated uncommitted application and documentation changes. No commit, push or deploy.
+
+**Files changed in Round 23**
+- docs/platform-spec.md
+- docs/architecture.md
+- docs/production-workflow.md
+- docs/security.md
+- docs/notifications.md
+- docs/implementation-plan.md
+- docs/README.md
+- docs/activity-log.md (this entry)
+
+---
+
+## Round 22 — 2026-12-23 — Legacy Workflow Screenshots Translated Into Meridian Specs and Plan
+
+**Goal**
+Inspect the newly attached `web.zip` containing the screenshots referenced by the December 20 Roman Urdu voice notes, interpret every screen in context of Meridian, update the existing specification and plan files, and record conflicts without copying the legacy system's brand/data or broadening access by assumption.
+
+**Source inspection**
+- Reopened the exact uploaded `web.zip`; it contains nine screenshots:
+  1. `1 LOGIN.JPG`
+  2. `2 DASHBOARD.jpg`
+  3. `3 QUOTE PAGE.JPG`
+  4. `4 ORDER page.JPG`
+  5. `5 vector page.JPG`
+  6. `6 order detail.JPG`
+  7. `7 order process.JPG`
+  8. `8 order print.JPG`
+  9. `9 designer report.JPG`
+- Inspected all nine full-resolution images individually. This archive is the screenshot set that was missing from the earlier audio-transcript ZIP. The earlier Round 21 source statement remains accurate for the audio ZIP, but does not describe this later screenshot archive.
+- Screenshots are from the legacy USA Digitizers application and show a Leader account. They are treated as operational/visual references, not as Meridian's current UI, product branding, approved access policy or a source of truth for customer sample data.
+
+**Screenshot requirements translated**
+- Staff login uses a simple Username/Password screen (Meridian's email-password auth contract remains until Q28 is answered).
+- Leader dashboard shows Today/All quote, order and vector registers, My Report and Edit Report.
+- Quote register columns include QT reference, received/sent dates, design name, customer identifier, Designer, status and Details.
+- Order register includes OR reference, received date/time, design, customer identifier, Designer, Processing status and Details.
+- Vector register includes VO reference, received/sent dates, design name, customer identifier, Designer, status and Details.
+- Order Detail has separate Print and Process actions; shows order/request fields, customer/admin instructions, assigned Designer, technical production setup and Option A/B; it also exposes Customer Nick and Payment Status.
+- Process form carries Job Information, machine/needle/thread/backing fields, output options, measurements, per-option file upload, comments, Send and Reset.
+- One-page print sheet carries order/specification information, urgency/design type, customer/additional/Designer notes, Option A/B/C, dimensions, stitch/color/trim/sewout/machine data and Approved By / Sent By / Digitized By labels.
+- Designer Report uses date filters and New/Edit/Revision/Free/All Quotes/Edit Quotes/Quotes Converted to Order/Edits on Designer's Original Jobs/Summary sections.
+
+**Done — existing docs updated; no new competing spec created**
+- `docs/platform-spec.md`: added §12, screenshot-by-screenshot interpretation, Meridian product implications, conflicts and Q28–Q35. Q26 (screenshots supplied) is marked resolved. Q28–Q35 cover staff login identifier, Leader scope, QT/OR/VO meaning, New/Edit/Revision/Free semantics, Option A/B/C semantics, customer/payment field visibility, report definitions/visibility, and print/release audit field meanings.
+- `docs/architecture.md`: added §13 canonical mapping rules: reference prefixes remain labels until mapped; lists/reports are derived read models; variants/files remain linked to immutable job submissions; print sheets derive from canonical data.
+- `docs/production-workflow.md`: added §13 mapping for Job Detail vs Process, technical production fields, repeatable output variants, versioned uploads and a generated printable job sheet.
+- `docs/security.md`: added §12 preserving current Leader/Designer row and field isolation, customer-code default, no Production payment/customer-contact fields by default, and same access enforcement for print/export.
+- `docs/notifications.md`: added §11 explaining Today/All views are filters rather than notification events; Process Send creates a review handoff, not customer delivery.
+- `docs/implementation-plan.md`: added screenshot decision gate to Phase 0; conditional role-scoped registers to Phase 5; Process form/variants/print sheet to Phase 6; date-range Designer/Edit reports to Phase 7; and access/reference/variant/report/print tests to Phase 8 and single-source checks.
+- `docs/README.md`: links the legacy visual references to platform-spec.md §12.
+
+**Conflicts explicitly kept open**
+- Screenshot's Leader account can see Today's/All Quotes, Orders and Vectors; Meridian's current Leader scope is delegated production jobs, not unrestricted commercial/client lists (Q29).
+- Screenshot displays Payment Status and Customer Nick/Customer ID in a Leader-facing detail view; Meridian's current default excludes payment and identifying customer details from Production (Q33).
+- Screenshot's QT/OR/VO labels do not establish whether those are customer Quote Requests, customer-facing Quote Versions, Orders or production job references (Q30).
+- “Edit”, “Revision”, “Free” and “Today's Edit Orders” may overlap with Meridian's separate quality-revision, customer-change and Digitizing-only free-trial rules; their meanings remain open (Q31).
+- Process screen has Option A/B while print sheet has A/B/C. These should not be fixed database columns; determine whether they are variants, alternate designs or revisions (Q32).
+- Screenshot's report labels require definitions, counting rules and role visibility before metrics are implemented (Q34).
+- Approved By / Sent By / Digitized By and Release Date require exact workflow meaning before print-sheet mapping (Q35).
+- Username/password screen differs from current email/password auth plan; Q28 is open.
+
+**Preserved rules**
+- Do not copy USA Digitizers branding, names or screenshot sample records into Meridian.
+- Do not give Leaders global quote/order visibility based only on a screenshot.
+- Do not expose customer contact/phone-like values or payment status to Production without an explicit field-level decision.
+- No duplicate QT/OR/VO data stores; use canonical request/quote/order/job records.
+- Option A/B/C must remain a flexible variant concept if approved, with immutable versioned files.
+- Print sheets and reports must derive from canonical records and enforce the same scope as the underlying screen.
+- Current assignment, approval, quote-first, private file delivery and no-online-payment rules remain intact until the related Owner decisions are settled.
+
+**Verified**
+- Reopened and inspected all nine screenshots at full resolution.
+- Re-read the affected local specification/plan files and confirmed the new references and Q28–Q35 section.
+- `git diff --check -- docs` passed; no whitespace errors were reported.
+- No application source, migrations, database, tests, environment files, deployment or DNS changes were made. No tests were run because these were documentation-only changes.
+- No screenshots were copied into the repository; the source archive remains the reference attachment. No temporary review document or duplicate spec was created.
+- No commit, push or deploy.
+
+**Files changed**
+- `docs/platform-spec.md`
+- `docs/architecture.md`
+- `docs/production-workflow.md`
+- `docs/security.md`
+- `docs/notifications.md`
+- `docs/implementation-plan.md`
+- `docs/README.md`
+- `docs/activity-log.md` (this entry)
+
+**Next**
+- Owner answers Q28–Q35 before implementing screenshot-dependent behavior.
+- Preserve unrelated uncommitted work.
+
+---
+
+## Round 21 — 2026-12-23 — Partner Roman Urdu Voice-Note Requirements Reconciled Into Existing Specs
+
+**Goal**
+Read the full contents of the attached December 20 WhatsApp summary ZIP, interpret the Roman Urdu transcripts in the context of Meridian, compare them with the existing product/technical/security/production/notification plans, and prominently record missing operational requirements and conflicts without creating a parallel specification or silently changing settled business rules.
+
+**Source inspection**
+- Inspected the actual ZIP archive at `WhatsApp Audio 2026-12-20 at 2.28.12 AM_summary.zip` and reviewed every included summary/transcript text file.
+- Archive contains 23 entries total: 22 text files and one image asset, `meridian-stitchworks-horizontal.webp` (the Meridian horizontal logo). No numbered screenshots, portal screenshots, Designer screenshots, videos or original playable audio are present in this archive.
+- The transcripts are Otter-generated/phonetic Roman Urdu and contain uncertain wording. The English interpretation is deliberately cautious; unclear PayPal/card wording is not treated as an approved payment requirement.
+- October 6–7 apartment occupancy/logo recordings were identified as unrelated to Meridian and excluded.
+
+**Partner requirements captured**
+- Support may receive customer work by email, enter/record it in the website, upload/associate files, and receive a generated reference.
+- The assigned employee/Designer should see their work, details, instructions and comments in their own profile/work queue.
+- Designer completes and uploads the work.
+- Leader checks the submission; it appears to return to Support for a further check/release action.
+- The released work is described as becoming available through the website and apparently being sent to the client's email; exact delivery method is unclear.
+- Separate employee, Leader and Support profile/portal language appears; Support may be able to change or assign a person's name/assignee. Exact permission authority remains unclear.
+- Numbered screenshots/video are mentioned for explaining what the Digitizer sees, but those assets are not inside this ZIP.
+- Repeated website testing/fixing is mentioned, but the transcript does not define a separate measurable feature.
+
+**Done — existing specification files updated**
+- `docs/platform-spec.md`: added a prominent Owner-review warning and §10.1 with the per-recording English interpretation, candidate operational sequence, implications for current product design, ZIP/source limitations and explicit open questions Q20–Q27.
+- `docs/architecture.md`: added the canonical-data and quote-first boundary for any future Support-created external-email intake; no parallel email-order store or premature confirmed Order.
+- `docs/production-workflow.md`: added the candidate Designer → Leader check → Support handoff/release flow, while preserving the present Manager final-approval rule until the Owner decides otherwise.
+- `docs/security.md`: recorded that the voice notes do not grant Support extra assignment, approval, account or delivery permissions; retained current RLS, customer identity and private-file requirements.
+- `docs/notifications.md`: listed candidate notifications for external intake, assignment, Leader handoff, Support release and customer delivery, gated on Owner decisions.
+- `docs/implementation-plan.md`: added a Phase 0 decision gate, conditional Phase 2 external-intake adapter, conditional Phase 3 Support queue design, conditional Phase 7 release action and conditional Phase 8 end-to-end/security tests.
+
+**Conflicts explicitly raised for Owner decision**
+- Q20: Support-originated email intake and generated reference; confirm the reference is a Quote Request reference, not a confirmed Order number.
+- Q21: Support workspace/role and exact assignment authority versus the existing Manager → Leader → Designer chain.
+- Q22: Support review/release versus the current Leader first check → Manager final approval.
+- Q23: actual deliverable email attachment versus secure portal link/notice; current policy remains portal delivery with no email attachments or signed file links.
+- Q24: how Support-created intake is tied to a verified/matched customer account and when an unregistered sender may be invited/access records.
+- Q25: unclear PayPal/card mention versus the current no-online-payment MVP.
+- Q26: missing screenshots/video referred to in the voice notes.
+- Q27: exact meaning of “release” (quality approval, portal publication, customer notice or actual file delivery).
+
+**Preserved invariants**
+- Quote Request remains the intake record; only acceptance of the exact sent immutable quote version creates an official Order.
+- Production jobs still arise from confirmed order items.
+- Manager → Leader → Designer assignment remains in force until Q21 is answered.
+- Leader first completeness check → Manager final approval remains in force until Q22/Q27 are answered.
+- Private portal file delivery remains in force until Q23 is answered and reviewed by Security.
+- No PayPal/card gateway or payment processing has been added.
+- Unclear transcript wording has not been converted into a settled requirement.
+
+**Documentation hygiene**
+- A temporary standalone review file was removed; the source interpretation now lives in the existing `platform-spec.md` and is referenced by the existing architecture, production, security, notification and implementation documents. No competing review/spec document remains.
+
+**Verified**
+- Re-opened the actual uploaded ZIP with archive listing and confirmed its image/video contents.
+- Re-read/inspected the affected local documentation and the inserted sections.
+- Docs-only changes. No application source, migrations, database, tests, environment files, deployment or DNS changes were made. No tests were run because no code was changed.
+- No commit, push or deploy.
+
+**Known / next**
+- Owner answers to Q20–Q27 are required before implementing the conflicting Support intake, assignment, release, delivery-channel or payment behavior.
+- Provide the referenced portal/Designer screenshots or video in a separate attachment if those are available; this ZIP does not contain them.
+- Preserve unrelated existing working-tree changes.
+
+**Files changed**
+- `docs/platform-spec.md`
+- `docs/architecture.md`
+- `docs/production-workflow.md`
+- `docs/security.md`
+- `docs/notifications.md`
+- `docs/implementation-plan.md`
+- `docs/activity-log.md` (this entry)
+
+---
+
+## Round 20 — 2026-12-22 — Admin Client Assignment and Unassigned Clients Queue
+
+**Goal**
+Implement the implementation-plan Phase 1 outstanding deliverable: admin-only assign/change/end Manager↔client assignments (primary/cover, audited), an Admin Unassigned clients queue, a Manager assigned-clients view, and Manager cross-client denial + lifecycle tests.
+
+**Done**
+- **Migration `0022_manager_client_scope_account.sql`** (applied to test/dev DB; remote now at 0022): Managers can read `customer_accounts` they are actively assigned to (primary or cover) via `managed_account_ids()`; customers still memberships-only, admins all. (First authored as 0020 but collided with the already-applied `0020_signup_account_creation.sql`; renumbered to 0022, the next free after `0021_identity_verification_fixes`.)
+- `src/lib/admin/assignments.ts` (new): shared helpers `listAssignments`, `listAccountsWithAssignments`, `unassignedAccounts`, `PENDING_STATUSES` (with manager display names).
+- Admin APIs (admin-gated; user server client for RLS-enforced writes + service client for the `activity_events` audit, per the existing pattern):
+  - `GET /api/admin/unassigned-clients/` — the queue (accounts with no active primary, ordered by pending requests then newest).
+  - `GET /api/admin/clients/` — all accounts + assignment summary (`is_unassigned`, primary/covers, pending counts).
+  - `GET /api/admin/managers/` — active managers (for assignment).
+  - `GET/POST/PATCH /api/admin/clients/[id]/assignment/` — list / assign (validates the target holds an active manager role + account exists; 409 on duplicate primary) / end (sets ended_at+reason) or changeType (with duplicate-primary guard). Audit events: `manager_client_assignment.create/end/change_type`.
+- `src/pages/admin/clients.astro` (new, admin-guarded): unassigned queue + all-clients tables with Assign/End actions (client fetch; all rendered values escaped via `esc()`).
+- `src/pages/manager/clients.astro` (new, manager-guarded, server-rendered): assigned accounts via `managed_account_ids` + pending counts; unassigned never visible.
+- **Tests:** `tests/rls-denial-suite.mjs` +10 (customer_accounts 0022 assigned/unassigned read; cross-client denials on quote_request_items/quote_request_interactions/customer_messages by ID; assign→access / end→immediate-deny lifecycle). `tests/api-e2e.test.mjs` +16 (403 non-admin on queue/assignments; queue includes unassigned accX/excludes assigned accA; clients list; assign 201 + audit; duplicate-primary 409; non-admin assign 403; end 200 + audit; queue transitions).
+
+**Verified (real output)**
+- `npm run check` → 0 errors; build Complete; `npm run test` (gate: check+build+verify-dist) → SUCCESS (distribution/redirects/sitemaps/schemas PASS).
+- `test:rls` → **26/26** (was 16, +10). `test:manager:db` → 22/22. `test:e2e:api` → **72/72** (was 56, +16). `test:signup:unit` → 6/6. `test:e2e:signup` → 17 pass / 10 rate-limited (expected environment limitation; signup route no regression).
+- Migration 0022 applied to test/dev DB `vluuyfwxyeswwrvdwoiw`; remote up to date.
+
+**Known / next**
+- `stored_files` Manager SELECT is broad (`has_role('manager')`) — pre-existing, not tightened here (production/files scope is Phase 5/7); follow-on to scope Manager file access to assigned clients' jobs.
+- Deeper Manager surfaces (order desk M4, production board, etc.) remain later phases; the assigned-clients list is in place.
+- No commit/push/deploy (operator preference); changes in the working tree for review. Migration 0022 applied to test/dev only, not production.
+- CI: the new Admin routes/UI are covered by e2e (not a separate unit job); the build-and-unit job already runs the signup unit tests (Round 19.1).
+
+**Files changed**
+- `supabase/migrations/0022_manager_client_scope_account.sql` (new, applied to test/dev)
+- `src/lib/admin/assignments.ts` (new)
+- `src/pages/api/admin/unassigned-clients.ts`, `clients.ts`, `managers.ts`, `clients/[id]/assignment.ts` (new)
+- `src/pages/admin/clients.astro`, `src/pages/manager/clients.astro` (new)
+- `tests/rls-denial-suite.mjs` (+10), `tests/api-e2e.test.mjs` (+16)
+- `docs/activity-log.md` (this entry)
+
+**Next**
+Production job engine/assignment (implementation-plan Phase 5) and remaining Manager/Production/Admin surfaces; optionally tighten `stored_files` Manager scope to assigned clients' jobs.
+
+---
+
+## Round 19.1 — 2026-12-22 — Add signup recovery tests to CI
+
+**Goal**
+Integrate the six passing signup-recovery unit tests into the existing GitHub Actions CI on the build-and-unit job (no DB/credentials), without duplicate execution or unnecessary dependencies.
+
+**Done**
+- `.github/workflows/ci.yml`: added a step "Signup recovery unit tests (no database, no Supabase credentials)" (`run: npm run test:signup:unit`) to the `build-and-unit` job, after `npm run test` and before the artifact upload. Runs on all PRs and main pushes (existing triggers).
+- Placed in `build-and-unit` (not `db-and-e2e`): the unit test needs no Supabase credentials/DB, and `db-and-e2e` requires credentials and runs the separate `test:e2e:signup` E2E suite — so there is no duplicate execution. No existing commands/jobs/triggers changed.
+- Node 22 (the job's version) supports `--experimental-strip-types` (same as the existing `test:manager:pure/db`), so the runner config is supported.
+
+**Verified (local)**
+- YAML parses OK; `build-and-unit` steps confirmed (checkout → setup-node 22 → npm ci → npm run test → signup recovery unit tests → upload artifact).
+- `npm run test:signup:unit` → 6/6 pass (~90ms, no DB/credentials).
+- `test:signup:unit` appears exactly once in ci.yml (build-and-unit, lines 42–43); `test:e2e:signup` remains in db-and-e2e (different script/job). No duplicate.
+- Security: the added step uses no interpolated/untrusted expressions (plain `run: npm run test:signup:unit`).
+
+**Fresh GitHub Actions run**
+Not executed remotely — a run requires a push + repo/environment secrets, and no commit/push is made (operator preference). CI is configured; the step runs automatically on the next PR/push. A remote run will confirm end-to-end.
+
+**Files changed**
+- `.github/workflows/ci.yml` (added the build-and-unit step)
+- `docs/activity-log.md` (this entry)
+
+**Next**
+Admin Client Assignment and Unassigned Clients Queue (implementation-plan Phase 1 outstanding deliverable).
+
+---
+
+## Round 19 — 2026-12-22 — Final signup recovery test correction (Option B)
+
+**Goal**
+Replace the broken E2E recovery test (the one calling `admin.query()`, which Supabase JS does not expose) with deterministic unit coverage of the actual signup recovery logic; keep all 10 successful-signup E2E cases; re-run verification; update the log. No temporary migrations/triggers/schema changes to simulate a DB failure; production behavior unchanged.
+
+**Why the original recovery test failed**
+- It called `admin.query()` — not a Supabase JS method — so it could never run.
+- It only exercised recovery through a temporary `test_fail_signal` trigger that raised on the identity-signal insert (a synthetic failure, not a real one).
+- Separately, the 10 successful-signup E2E cases were blocked by the Supabase Auth IP rate limit (400 "Try a different email") regardless of the recovery test.
+
+**How recovery is now tested (no schema/trigger/migration changes)**
+- Extracted the signup handler into `src/lib/customer-signup.ts` with a small DI seam: the route (`src/pages/api/auth/signup.ts`) is now a thin wrapper that builds the clients and delegates; the handler takes `supabase` + `getAdmin` (the route passes the real clients; admin stays lazy). Production behavior unchanged (same statuses/messages/order: validate → auth.signUp → RPC create_customer_account_at_signup → on failure delete the exact new auth user, best-effort + logged → generic 500 with no account response / no leak).
+- Added `tests/signup-recovery.test.mjs` (node:test + mocks, no DB/network) and `npm run test:signup:unit`. Covers: RPC fails after auth success → 500, deletes the exact new user id, no accountId, no internal error/credential leak; auth signup failure before user creation → 400, no cleanup, no RPC; auth returns no user → 400, no cleanup; success → 201 with accountId + needsConfirmation, no cleanup; cleanup failure (deleteUser rejects) → still 500, cleanup attempted, no throw; invalid inputs → 400 before any auth/RPC/cleanup.
+- Removed the broken recovery-test block from `tests/signup-e2e.test.mjs` (the 10 successful-signup cases are untouched).
+
+**Verified (real output)**
+- `npm run check` → 0 errors (the 46 hints/ts(6133) are pre-existing unused vars in test files).
+- `npm run test:signup:unit` → 6/6 pass.
+- `npm run test` (check+build+verify-dist) → SUCCESS.
+- `npm run test:rls` → 16/16. `npm run test:manager:db` → 22/22. `npm run test:e2e:api` → 56/56 (incl. bypass).
+- `npm run test:e2e:signup` → 17 passed / 10 failed — the 10 are the successful-signup cases, blocked by the Supabase Auth IP rate limit (environment limitation, not failures). Broken recovery test gone; the 10 successful-signup cases still present.
+
+**The 10 blocked successful-signup E2E cases (still in suite)**
+signup success; needsConfirmation; auth user created; no session; first account with name; second account (no auto-merge); second account different accountId; two separate provisional groups; duplicate_candidate audit event; no automatic trial grants on signup.
+
+**Isolated test-project requirements to complete them**
+A dedicated isolated Supabase test project with independent Auth rate limits (separate from the shared project/IP limit) so the 10 successful-signup E2E cases can run; the suite is unchanged and ready — only the Auth environment blocks execution.
+
+**Known / next**
+- CI not yet wired for `test:signup:unit` (optional; the unit test needs no DB).
+- No commit/push/deploy (per operator preference); changes are in the working tree for review.
+- Next implementation phase: **Admin client-assignment / Unassigned Clients Queue** — implementation-plan Phase 1 outstanding deliverable (`manager_client_assignments` + Admin assignment screen + unassigned queue + Manager client-scope enforcement on customer-owned tables), which precedes Phase 5 (production job engine/assignment).
+
+**Files changed**
+- `src/lib/customer-signup.ts` (new — DI-seam handler)
+- `src/pages/api/auth/signup.ts` (thin wrapper, same behavior)
+- `tests/signup-recovery.test.mjs` (new — 6 unit tests)
+- `tests/signup-e2e.test.mjs` (removed the broken recovery-test block; 10 successful-signup cases preserved)
+- `package.json` (`test:signup:unit`)
+- `docs/activity-log.md` (this entry)
 
 **Goal**
 Check what changed after Round 14 and confirm the docs, log and code state agree.

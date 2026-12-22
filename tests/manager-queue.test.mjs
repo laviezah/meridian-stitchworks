@@ -1,6 +1,7 @@
 // DB integration: submit → auto-assign manager + notify manager/admin;
 // status change → notify customer; notifications RLS (own read/update, admin all);
 // manager scoping (can review assigned account, not others). Pure logic via review.ts.
+import './lib/env.mjs';
 import { createClient } from '@supabase/supabase-js';
 import assert from 'node:assert/strict';
 import { canReview, isValidTransition } from '../src/lib/manager/review.ts';

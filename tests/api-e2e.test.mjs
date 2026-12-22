@@ -8,20 +8,17 @@
 //
 // Requires: a production build (npm run build) and .env.local with Supabase keys.
 import { spawn } from 'node:child_process';
-import { readFileSync } from 'node:fs';
 import { setTimeout as sleep } from 'node:timers/promises';
+import './lib/env.mjs';
 
 const ROOT = process.cwd();
-const envTxt = readFileSync(`${ROOT}/.env.local`, 'utf8');
-const env = {};
-for (const line of envTxt.split('\n')) {
-  const m = line.match(/^\s*([A-Z0-9_]+)\s*=\s*(.*)\s*$/);
-  if (m) env[m[1]] = m[2].replace(/^["']|["']$/g, '');
+const URL = process.env.SUPABASE_URL;
+const ANON = process.env.SUPABASE_PUBLISHABLE_KEY;
+const SVC = process.env.SUPABASE_SECRET_KEY;
+if (!URL || !ANON || !SVC) {
+  console.error('Missing Supabase env (SUPABASE_URL / keys). Provide via .env.local locally or CI secrets in CI.');
+  process.exit(2);
 }
-const URL = env.SUPABASE_URL;
-const ANON = env.SUPABASE_PUBLISHABLE_KEY;
-const SVC = env.SUPABASE_SECRET_KEY;
-if (!URL || !ANON || !SVC) { console.error('Missing Supabase env in .env.local'); process.exit(2); }
 
 const PORT = 4599;
 const BASE = `http://127.0.0.1:${PORT}`;
@@ -76,6 +73,14 @@ const cust2 = await signInClient(users.cust2.email);
 const accB = (await cust2.rpc('create_customer_account', { p_name: TAG + ' B' })).data;
 if (!accA || !accB) throw new Error('account create failed');
 
+// Confirm identity groups for testing automatic welcome trial
+const { data: groupsA } = await admin.from('customer_identity_group_members').select('group_id').eq('account_id', accA);
+const { data: groupsB } = await admin.from('customer_identity_group_members').select('group_id').eq('account_id', accB);
+const groupIds = [...(groupsA ?? []), ...(groupsB ?? [])].map(g => g.group_id);
+if (groupIds.length > 0) {
+  await admin.from('customer_identity_groups').update({ status: 'confirmed' }).in('id', groupIds);
+}
+
 await admin.from('manager_client_assignments').insert([
   { manager_profile_id: users.mgr1.id, account_id: accA, assignment_type: 'primary', assigned_by: users.admin.id, status: 'active', ended_at: null },
   { manager_profile_id: users.mgr2.id, account_id: accB, assignment_type: 'primary', assigned_by: users.admin.id, status: 'active', ended_at: null },
@@ -128,7 +133,7 @@ async function api(path, { method = 'GET', body, cookie } = {}) {
 
 // --- start server ---
 const server = spawn('node', ['dist/server/entry.mjs'], {
-  env: { ...process.env, ...env, PORT: String(PORT), HOST: '127.0.0.1' },
+  env: { ...process.env, PORT: String(PORT), HOST: '127.0.0.1' },
   stdio: 'ignore',
 });
 let serverUp = false;
@@ -309,6 +314,30 @@ try {
   const discGrant = await admin.from('trial_grants').select('id').eq('grant_type', 'discretionary').eq('account_id', accA).maybeSingle();
   ok('free trial with discretionary reason -> 201 + discretionary grant', ft5.status === 201 && ft5.body?.total === 0 && !!discGrant.data, 'got ' + ft5.status + ' ' + JSON.stringify(ft5.body));
 
+  // E. Bypass: a PROVISIONAL (unconfirmed identity) account must NOT receive an
+  //    automatic welcome trial (requires confirmed identity per 0021); a discretionary
+  //    grant with a reason is still allowed. This proves the confirmed-only gate.
+  const cust3 = await mkUser('cust3');
+  users.cust3 = cust3;
+  const cust3c = await signInClient(cust3.email);
+  const accC = (await cust3c.rpc('create_customer_account', { p_name: TAG + ' C' })).data;
+  await admin.from('manager_client_assignments').insert({
+    manager_profile_id: users.mgr1.id, account_id: accC, assignment_type: 'primary',
+    assigned_by: users.admin.id, status: 'active', ended_at: null,
+  });
+  const mkReqC = async () => (await cust3c.from('quote_requests').insert({
+    account_id: accC, submitted_by_profile_id: cust3.id, category: 'digitizing',
+    status: 'submitted', contact_preference: 'email', reference: 'MSW-E2E-BYP' + Math.random().toString(36).slice(2),
+  }).select('id').single()).data.id;
+  const qrB1 = await mkReqC();
+  const bt = await api(`/api/manager/quote-requests/${qrB1}/quote`, { method: 'POST', cookie: m1, body: { lines: [{ description: 'Free digitizing provisional', quantity: 1, unit_price: 0, pricing_mode: 'free_trial', service_category: 'digitizing' }] } });
+  const autoGrantC = await admin.from('trial_grants').select('id').eq('grant_type', 'automatic_welcome').eq('account_id', accC).maybeSingle();
+  ok('provisional account free trial -> 400 (no automatic grant without confirmed identity)', bt.status === 400, 'got ' + bt.status + ' ' + JSON.stringify(bt.body));
+  ok('provisional account got no automatic welcome grant', !autoGrantC.data, 'got ' + JSON.stringify(autoGrantC.data));
+  const qrB2 = await mkReqC();
+  const dt = await api(`/api/manager/quote-requests/${qrB2}/quote`, { method: 'POST', cookie: m1, body: { lines: [{ description: 'Discretionary provisional', quantity: 1, unit_price: 0, pricing_mode: 'free_trial', service_category: 'digitizing' }], discretionary_reason: 'Manual review approved' } });
+  ok('provisional account free trial WITH discretionary reason -> 201', dt.status === 201, 'got ' + dt.status + ' ' + JSON.stringify(dt.body));
+
   // D. Idempotent accept: a repeat/race accept returns the same order, one order total.
   const qrE9 = await mkReqCat('patches');
   await api(`/api/manager/quote-requests/${qrE9}/quote`, { method: 'POST', cookie: m1, body: { lines: [{ description: 'Accept me', quantity: 3, unit_price: 4, service_category: 'patches' }] } });
@@ -320,6 +349,38 @@ try {
   ok('first accept -> converted_to_order', a1.status === 200 && a1.body?.status === 'converted_to_order', 'got ' + a1.status + ' ' + JSON.stringify(a1.body));
   ok('second accept -> 200 idempotent, same order', a2.status === 200 && a2.body?.idempotent === true && a2.body?.order_id === a1.body?.order_id, 'got ' + a2.status + ' ' + JSON.stringify(a2.body));
   ok('exactly one order for the quote', (ordCount ?? []).length === 1, 'got ' + (ordCount ?? []).length);
+
+  // E. Admin client-assignment + unassigned queue (Round 20).
+  {
+    const cust4 = await mkUser('cust4');
+    users.cust4 = cust4;
+    const c4 = await signInClient(cust4.email);
+    const accX = (await c4.rpc('create_customer_account', { p_name: TAG + ' X' })).data;
+    ok('setup: unassigned accX created', !!accX);
+    const adm = await login(users.admin.email);
+    ok('non-admin (cust1) cannot GET unassigned queue -> 403', (await api('/api/admin/unassigned-clients/', { cookie: c1 })).status === 403);
+    ok('non-admin (cust1) cannot GET assignments -> 403', (await api(`/api/admin/clients/${accX}/assignment/`, { cookie: c1 })).status === 403);
+    const q0 = await api('/api/admin/unassigned-clients/', { cookie: adm });
+    ok('admin GET unassigned queue -> 200', q0.status === 200);
+    ok('queue includes unassigned accX', (q0.body?.queue ?? []).some((a) => a.account_id === accX));
+    ok('queue excludes assigned accA', !(q0.body?.queue ?? []).some((a) => a.account_id === accA));
+    const cl = await api('/api/admin/clients/', { cookie: adm });
+    ok('admin GET clients -> 200', cl.status === 200);
+    ok('clients list shows accX unassigned', (cl.body?.clients ?? []).some((c) => c.account_id === accX && c.is_unassigned === true));
+    const assign = await api(`/api/admin/clients/${accX}/assignment/`, { method: 'POST', cookie: adm, body: { managerProfileId: users.mgr1.id, assignmentType: 'primary' } });
+    ok('admin POST assign mgr1 to accX -> 201', assign.status === 201, 'got ' + assign.status + ' ' + JSON.stringify(assign.body));
+    const assignId = assign.body?.assignmentId;
+    ok('assign wrote an audit event', assignId ? !!(await admin.from('activity_events').select('id').eq('action', 'manager_client_assignment.create').eq('entity_id', assignId).maybeSingle()).data : false);
+    ok('duplicate primary assign -> 409', (await api(`/api/admin/clients/${accX}/assignment/`, { method: 'POST', cookie: adm, body: { managerProfileId: users.mgr2.id, assignmentType: 'primary' } })).status === 409);
+    ok('non-admin cannot assign -> 403', (await api(`/api/admin/clients/${accX}/assignment/`, { method: 'POST', cookie: c1, body: { managerProfileId: users.mgr1.id, assignmentType: 'primary' } })).status === 403);
+    const q1 = await api('/api/admin/unassigned-clients/', { cookie: adm });
+    ok('queue excludes accX after assign', !(q1.body?.queue ?? []).some((a) => a.account_id === accX));
+    const end = await api(`/api/admin/clients/${accX}/assignment/`, { method: 'PATCH', cookie: adm, body: { assignmentId: assignId, action: 'end' } });
+    ok('admin PATCH end assignment -> 200', end.status === 200, 'got ' + end.status + ' ' + JSON.stringify(end.body));
+    ok('end wrote an audit event', !!(await admin.from('activity_events').select('id').eq('action', 'manager_client_assignment.end').eq('entity_id', assignId).maybeSingle()).data);
+    const q2 = await api('/api/admin/unassigned-clients/', { cookie: adm });
+    ok('queue includes accX after end', (q2.body?.queue ?? []).some((a) => a.account_id === accX));
+  }
 } catch (e) {
   console.error('E2E error:', e.message);
   fail++;
@@ -328,8 +389,9 @@ try {
   // cleanup: remove tagged test rows, then the users
   try {
     const testUserIds = Object.values(users).map((u) => u.id);
+    const taggedAccts = (await admin.from('customer_accounts').select('id').like('name', TAG + '%')).data ?? [];
     await admin.from('quote_requests').delete().eq('reference', ref);
-    await admin.from('trial_grants').delete().in('account_id', [accA, accB]);
+    await admin.from('trial_grants').delete().in('account_id', taggedAccts.map((a) => a.id));
     await admin.from('customer_accounts').delete().like('name', TAG + '%');
     await admin.from('notifications').delete().in('recipient_profile_id', testUserIds);
     await admin.from('manager_client_assignments').delete().in('manager_profile_id', [users.mgr1.id, users.mgr2.id]);

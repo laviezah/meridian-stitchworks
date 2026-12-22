@@ -1,6 +1,6 @@
 # Meridian Stitchworks — Documentation Index
 
-This documentation describes **one integrated application**: the public B2B website plus authenticated Customer, Manager, Admin/Owner and Production workspaces. Manager, Leader and Designer are distinct roles; the production hierarchy adds no separate workspace. The active documents below form one specification set; they do not define separate applications or competing data stores.
+This documentation describes **one integrated application**: the public B2B website plus authenticated Customer, Manager, Admin/Owner and Production workspaces. Manager, Leader and Designer are distinct roles; the production hierarchy adds no separate workspace. The active documents below form one specification set; they do not define separate applications or competing data stores. The nine legacy USA Digitizers screenshots supplied in `web.zip` are interpreted in [platform-spec.md §12](platform-spec.md); they are workflow references, not authority to copy branding, sample data or legacy permissions.
 
 ## Start here
 
@@ -21,11 +21,12 @@ This documentation describes **one integrated application**: the public B2B webs
 |---|---|---|
 | Customer | `/portal/` | The user's own customer company and permitted customer-facing records. |
 | Production — Designer | `/production/` | In **For Digitizer’s/Vector Team**, the Designer performs only jobs assigned to them; no prices, customer contact details or partner data. |
-| Production — Leader | `/production/` | Supervises jobs within the Manager-delegated scope and assigns/coordinates a Designer per the shared-pool rule in platform-spec.md M6. |
-| Manager | `/manager/` | Only customer accounts assigned by Admin; manages orders/workload and assigns jobs to Leaders; quote capability is separately granted. |
+| Production — Leader | `/production/` | Supervises jobs delegated by the Manager, sees Today/All views only within that scope, and assigns/coordinates a Designer per the shared-pool rule in platform-spec.md M6. |
+| Support | `/manager/` | Separate least-privilege role; works assigned customer-service cases and publishes exact Manager-approved deliverable versions. Cannot price quotes, assign production staff or approve work. |
+| Manager | `/manager/` | Only customer accounts assigned by Admin; manages orders/workload, sets/sends quotes and assigns jobs to Leaders; retains final quality approval. |
 | Admin / Owner | `/admin/` | All business records, staff and settings; Admin-only partner costs and client assignment control. |
 
-**Role distinction:** The Manager owns assigned-client order/workload operations, creates jobs, assigns them to Leaders, and retains final operational review/approval. A Leader supervises production, performs the first completeness check, and assigns/coordinates the named Designer who performs the work. Preserve screenshot labels: individual assignee **Designer**, separate field/filter **Leader**, and section heading **For Digitizer’s/Vector Team**. Designer and Digitizer refer to the same production function/person, not separate roles. Production skills are `digitizing`, `vector_art` and `patch_prep`; patch manufacturing is outsourced, with no in-house Patch Production role or partner login in the first release.
+**Role distinction:** The Manager owns assigned-client order/workload operations, creates jobs, assigns them to Leaders, and retains final quality approval. A Leader supervises delegated production, performs the first completeness check, and assigns/coordinates the named Designer. Support is a separate limited staff role in the same Manager workspace; it works assigned customer-service cases and publishes only Manager-approved deliverables after approval. Preserve screenshot labels: individual assignee **Designer**, separate field/filter **Leader**, and section heading **For Digitizer’s/Vector Team**. Designer and Digitizer refer to the same production function/person, not separate roles. Production skills are `digitizing`, `vector_art` and `patch_prep`; patch manufacturing is outsourced, with no in-house Patch Production role or partner login in the first release.
 
 ## One source of truth
 

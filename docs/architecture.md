@@ -19,7 +19,7 @@
 - **Patches are manufactured by an outside partner, not in-house.** In-house staff prepare artwork, digitizing and proofs; the Manager runs the partner order, receiving/quality check and shipping (platform-spec.md §7.5). Customers see patch items labelled as partner-manufactured.
 - **Turnaround is quoted per quote line/design**, set by the Manager after reviewing the artwork. The accepted line-level turnaround is copied to the corresponding order item and provides the default for its jobs. It is measured in business hours on the Admin-configured US Central business calendar (`America/Chicago`); timestamps are stored in UTC.
 - **Currency and money.** All customer quotes and orders are in USD. Outsourced patch cost is recorded in PKR in an Admin-only table, as a record only; partners are not paid through the platform. Managers never see partner cost.
-- **Pricing mode.** Each quote line is either **Priced** or **Free trial**, chosen in the price dropdown by an authorized Manager or Admin/Owner. Free trial is available only for Digitizing—not Vector Artwork or Patches—and is never customer-selectable. The first eligible Digitizing design for a verified new customer identity receives the automatic welcome trial by default; an authorized Manager or Admin may also grant a discretionary free Digitizing line after discussing it with the client, with a reason and audit event. Every free-trial line is USD $0.00 and follows the normal immutable quote, customer-acceptance, order and production flow. Designers never see pricing mode.
+- **Pricing mode.** Each quote line is either **Priced** or **Free trial**, chosen in the price dropdown by an authorized Manager or Admin/Owner. Exactly one welcome Free trial is available per verified business/customer account, for one eligible Digitizing design only. No second or discretionary Free trial is allowed. Vector Artwork and Patches never qualify, and the customer cannot select a trial on the request form. The trial line is USD $0.00 and follows the normal immutable quote, customer-acceptance, order and production flow. Designers never see pricing mode.
 - **Shipping.** Customer shipping is a separate USD quote line. The Manager or Admin/Owner may mark it **On us**; then the customer's shipping charge is $0.00 and the accepted quote shows the covered line. Do not add the same shipping amount again to the total or at dispatch. Customer shipping charges are distinct from internal partner/manufacturing costs, which remain PKR and Admin-only.
 - One shared source of truth for customers, requests, quotes, orders, jobs, files, status and activity.
 - No online payment processing is required for the first release.
@@ -41,7 +41,7 @@ There is one authoritative source for each kind of business information. No work
 | Patch partner fulfilment | One `partner_orders` row per confirmed Patch order | Exactly one selected partner covers every approved design item in that order; another order may use a different partner. |
 | File metadata/version/visibility | `stored_files` records; private Storage object holds the bytes | The database record controls ownership, parent, purpose, version and visibility. Do not create public duplicate copies. |
 | Workflow state | Persisted request, quote, order and job status fields changed only through validated domain transitions | UI badges, customer progress and dashboard counts are derived views, not separate status stores. |
-| Trial entitlement and grant history | Canonical customer identity grouping plus immutable trial/grant audit records linked to quote lines | One automatic welcome trial per verified business identity; discretionary Manager/Admin grants require a reason and remain auditable. |
+| Trial entitlement and grant history | One verified business identity mapped to one canonical customer account, plus an immutable trial-redemption record linked to its Digitizing quote line | Exactly one welcome Free trial for one Digitizing design per verified business account; no second/discretionary Free trial, regardless of the number of company members. |
 | Customer shipping terms | Shipping line and coverage flag in the immutable quote version, copied to the accepted order snapshot | One USD line; `On us` means customer charge $0.00; do not create a second charge during fulfilment. |
 | Activity and notifications | Append-only activity events and notification delivery records | Email/in-app messages report an event; they do not become the business record. Failed notification delivery must not roll back a saved business action. |
 
@@ -51,7 +51,7 @@ Implementation rules:
 - Use one shared domain/service layer for each write operation: quote submission, clarification, quote drafting/sending/versioning, quote acceptance/order conversion, job creation, assignment, submission, review and delivery. Every UI calls these same operations.
 - Define shared typed contracts and validation schemas once and reuse them in browser forms and server operations. Server validation is authoritative; database constraints and RLS remain the final data/security enforcement.
 - Define category values, status values, transition rules, permission capabilities, pricing modes and customer-facing labels centrally. Do not independently re-create enums or transition logic in components, API handlers and dashboards.
-- Resolve duplicate customer identities through transparent business/contact signals and an Admin-reviewed identity group. Do not use hidden device fingerprinting. Keep legitimate separate businesses distinct; record duplicate resolution and account merges.
+- Enforce one customer account per verified business identity. Employees/contacts join as members of that account. Check verified registration details where available, otherwise multiple independent verified business/contact signals including a verified contact channel. Hold a matching/ambiguous signup for Admin verification; do not expose an existing account, automatically grant membership or silently merge accounts. Admin verifies membership or a genuinely separate business and records the decision/reason. Do not use hidden device fingerprinting.
 - Use database constraints, foreign keys, unique indexes and transactions to prevent duplicate requests/orders/jobs and invalid relationships. Idempotency keys protect retryable create/accept actions.
 - Calculate dashboard counters, queue totals and progress from canonical records. Do not persist separate editable copies of counts or statuses. Add caching only with an explicit invalidation strategy and no change to the authoritative source.
 - Existing quote forms, estimator, portal and staff workspaces must call the same quote/order services. Retire parallel email-only, in-memory or local-storage submission paths once the unified path is verified.
@@ -92,20 +92,20 @@ Existing service, pricing, portfolio and resource pages. Every relevant CTA goes
 Customers see only their own account's records. Internal call notes, staff notes, quote drafts, staff assignments and working files remain private.
 
 ### Support / Manager Workspace — /manager/
-**Scope rule:** every screen, list, search, count and download in this workspace is limited to the customer accounts Admin has manually assigned to the signed-in Manager (platform-spec.md §5.3). Unassigned clients are visible only to Admin. Support/quote staff is a capability on a Manager account and is scoped the same way.
+**Scope rule:** Manager screens, lists, searches, counts and downloads are limited to customer accounts Admin has assigned to the signed-in Manager. Support is a distinct least-privilege staff role in the same Manager workspace, but is not a Manager capability: Support sees only explicitly assigned customer-service cases and the approved-release queue for those cases. It does not inherit a Manager's client-wide scope. Unassigned clients are visible only to Admin.
 - Operations Overview: new quote requests, requests needing contact, quotes awaiting customer action, accepted quotes, confirmed orders, jobs awaiting assignment, jobs in progress, review queue and overdue work.
 - Quote Inbox: filter by category, status, date, customer and assigned support person.
 - Quote Request Review: inspect submission, artwork and service details; ask for missing information.
 - Customer Contact Log: record call/email date, contact outcome, summary, next action and follow-up date. This is a CRM log, not a phone-system integration.
 - Quote Editor: add one or more line items, manually set USD amounts or choose the Free trial pricing mode (Digitizing lines only), optional discount/fees/shipping/tax where applicable, turnaround, terms and expiry. Save draft, send, version and resend. Sending notifies the client user for final approval.
-- Customer/Account Records: contacts, requests, quotes, orders and communication history, including prior free-trial history shown as an advisory warning before any discretionary grant.
+- Customer/Account Records: contacts, requests, quotes, orders and communication history, including the business-level one-time Digitizing welcome Free trial status and redemption history (read-only; no second-trial override).
 - Order Desk: confirmed orders, specifications and customer-visible status.
 - Production Planner: create/split jobs, define dependencies, priority and due dates.
 - Assignment Board: assign/reassign to active staff with matching skills and visible workload.
 - Quality Review: inspect submissions, approve or request revision.
 - Customer Communication: send customer-visible clarification and update messages; keep internal notes separate.
 
-Support pricing permission belongs to an explicitly authorized support/quote-management capability. It can be assigned to approved staff; it does not require a separate backend or separate application.
+Support does not set, edit or approve quote prices, create or amend quote versions or change commercial terms. The Manager (with quote capability) or Admin owns pricing and the immutable quote version. Support may handle customer follow-up on the issued version within its assigned case; it does not create a second quote workflow.
 
 ### Admin Workspace — /admin/
 - Business Overview and reports.
@@ -223,14 +223,14 @@ Minimum quantities, manufacturing feasibility, production lead time, shipping an
 2. System saves the request and files; status is Submitted. It appears in the Support/Manager Quote Inbox.
 3. Support reviews the request, checks the artwork/specifications and records any call/email interaction.
 4. Support may ask the customer for missing information; request becomes Awaiting Customer Information. Customer replies/upload additional files in the portal.
-5. Authorized support/manager prepares the official quote manually: line descriptions, quantities, unit/flat prices, adjustments, currency, turnaround, terms and expiry.
-6. Support sends a specific quote version. The sent version is immutable; amendments create a new version.
+5. The Manager (with quote capability) or Admin prepares and authorizes the official quote manually: line descriptions, quantities, unit/flat prices, adjustments, currency, turnaround, terms and expiry.
+6. The Manager sends the specific immutable quote version. Support may follow up with the customer on that issued version but cannot edit its price, terms or contents; amendments go through the Manager quote workflow.
 7. Customer views and accepts, declines or requests clarification on that exact version.
 8. On acceptance, one transaction creates a confirmed Order and snapshots the accepted quote's scope/amounts into its order items. Unique constraints/idempotency prevent duplicate orders.
 9. Manager creates one or multiple production jobs for each order item, adding dependencies where needed.
 10. Manager assigns each planned job to a Leader. The Leader assigns or coordinates the named Designer; the Designer completes work and submits versioned files.
-11. Leader checks completeness; Manager retains final review/approval for assigned clients and may approve or return work for revision with instructions.
-12. Only approved customer deliverables are published to the portal. Order progress and completion are updated; all actions are recorded.
+11. Leader checks completeness; Manager retains final quality review/approval for assigned clients and may approve or return work for revision with instructions.
+12. The approved version enters the Support release queue for its assigned case. Support may publish that exact Manager-approved version to the Customer Portal and trigger the customer notice; Support cannot approve, alter or substitute the version. Order progress and completion are updated; all actions are recorded.
 13. Patch orders follow platform-spec.md §7.5 after the prep job and customer proof: one partner order, a handoff pack that excludes customer identity and price, receiving with a mandatory Meridian quality check, and then dispatch with tracking. Customers see progress and tracking only, never the partner's identity or cost.
 
 ## 6. Core data model
@@ -240,7 +240,7 @@ Use UUID keys, foreign keys, constraints, timestamps, indexes for queue/search f
 | Entity | Purpose |
 |---|---|
 | profiles | Auth-linked user profile |
-| system_roles / user_role_assignments | Trusted Admin, Manager, Support and Production role grants |
+| system_roles / user_role_assignments | One trusted primary staff role per staff identity: Admin, Manager, Leader, Designer or Support; role-specific capabilities are separate from role membership |
 | customer_accounts / customer_account_memberships | Customer company and its authorized users |
 | staff_profiles / staff_skills | Staff details, active state and capabilities |
 | quote_requests | Parent intake record; one selected category, customer, contact preference, deadline and project-level notes |
@@ -248,6 +248,7 @@ Use UUID keys, foreign keys, constraints, timestamps, indexes for queue/search f
 | quote_request_interactions | Internal call/email/follow-up records; separate from customer-visible messages |
 | quotes / quote_versions / quote_version_items | One logical offer per request; each immutable version owns a snapshot of service and separate shipping lines, prices, pricing mode/grant provenance, currency, scope, per-line turnaround, terms and expiry |
 | orders / order_items | Created only after quote acceptance; accepted commercial scope snapshot |
+| order_relationships | Append-only lineage for last-resort full replacement Orders: original_order_id, replacement_order_id, relationship_type (`replacement_of`), reason, actor and timestamp |
 | production_jobs | Internal tasks linked to order items |
 | job_assignments | Manager-to-Leader ownership and Leader-to-Designer production assignments, each with relationship type, current/historical status, assigner and dates |
 | job_dependencies | Required upstream job(s) before downstream work |
@@ -257,7 +258,7 @@ Use UUID keys, foreign keys, constraints, timestamps, indexes for queue/search f
 | activity_events | Append-only business/audit events |
 | notifications | In-app/email notification delivery state |
 | profiles.identity_kind | `customer` or `staff`; set at creation, never user-editable; keeps customer and staff realms separate |
-| staff_profiles / system_roles / user_role_assignments | Trusted staff profile and role grants. Staff-account activation is separate from the informational login-state badge. Current migrations seed `production` and `support` as role keys but do not seed `leader`; the docs describe Designer as a role and Support as a capability, so the role/grant mapping must be reconciled in a forward-only migration before Leader assignment. Derive Designer Active/Inactive from whether a valid authenticated session exists; do not add `last_seen_at`, a heartbeat or a separate editable presence status. |
+| staff_profiles / system_roles / user_role_assignments | Trusted staff profile with exactly one primary role assignment. Manager, Leader and Designer are distinct roles, as are Admin and Support. Role-specific capabilities (for example, Manager quote authority) are separately administered within the person's one role and never add another role. Staff-account activation is separate from the informational login-state badge. Current migrations seed `production` and `support` as role keys but do not seed `leader`; reconcile the role/grant mapping in a forward-only migration before Leader assignment. Derive Designer Active/Inactive from whether a valid authenticated session exists; do not add `last_seen_at`, a heartbeat or a separate editable presence status. |
 | manager_client_assignments | Admin-made Manager ↔ customer-account assignment (primary/cover, status, who/when/why); drives all Manager visibility |
 | staff_availability | Intended source for working hours, leave/unavailability and capacity. The current 0001 schema has only one daily `work_start`/`work_end` window and `max_hours_per_day`; it does not yet model leave periods, off-shift exceptions or explicit unavailable periods. Final enforcement follows Q19. Login-state badge is separate and does not determine work availability. |
 | job_deliverable_requirements, job_checklists, job_checklist_results | Required output slots and self-QA per job type |
@@ -268,18 +269,19 @@ Use UUID keys, foreign keys, constraints, timestamps, indexes for queue/search f
 | partners, partner_orders, partner_handoffs | Outsourced patch manufacturing: Admin-managed partner directory, one partner order per confirmed Patch order (one selected partner covers its design items), immutable handoff pack record; Manager-visible by client assignment, never visible to customers or Designers |
 | receiving_checks, shipments | Receiving QC and dispatch/tracking for outsourced patches; customer sees a safe subset of shipments only |
 | partner_order_costs | Partner cost in PKR per partner order; entered and readable by Admin/Owner only; no payments |
-| customer_identity_groups | Admin-reviewed grouping of accounts verified to represent the same business identity; prevents duplicate automatic welcome-trial claims |
-| trial_grants | Immutable automatic or discretionary trial-grant/redemption record linked to the quote line, actor, identity group and reason; automatic welcome grant is unique per verified business identity |
-| quote_version_items.pricing_mode | `priced` or `free_trial`; Free trial only on Digitizing service lines, USD $0.00 total; copied onto order items; discretionary grants require actor/reason audit |
+| customer_identity_groups | Stable verified business-identity key mapped to one canonical customer account; prevents duplicate account creation and duplicate welcome-trial claims. Additional people are memberships within that one account. |
+| trial_grants | Immutable redemption record for the single automatic Digitizing welcome Free trial per verified business account, linked to the quote line, actor and identity key; no second/discretionary Free trial grant |
+| quote_version_items.pricing_mode | `priced` or `free_trial`; Free trial only for the one-time Digitizing welcome entitlement, USD $0.00 total; copied onto order items; reject any second/discretionary Free trial grant |
 
 Cardinalities:
-- Customer identity group → one or more customer accounts after Admin-reviewed duplicate resolution; automatic welcome-trial eligibility is unique at the group level.
+- Verified customer business identity → exactly one canonical customer account; account → one or more verified customer-member profiles. A second signup for the same business is held for Admin verification and must resolve to membership in the existing account or evidence of a genuinely separate business. The business-level welcome Free trial is redeemed once, independent of member count.
 - Customer account → many members and quote requests.
 - Quote request → one or more design items, multiple interactions and files, and zero or one logical quote in MVP.
 - Quote request item → one or more related quote-version items when the offer is split into commercial lines.
 - Quote → multiple immutable quote versions; each version → its own line items. Never edit a sent version or reuse mutable line items across versions.
 - At most one quote version can be accepted for a quote; the accepted quote → at most one official order.
 - Order → one or more order items.
+- Each full replacement Order has exactly one immutable `order_relationships` record (`replacement_of`) linking it to its original Order. Both Orders must belong to the same customer account. The relationship cannot point to the same Order, be re-pointed or be deleted; it does not itself grant access. An original Order remains unchanged.
 - Order item → one or more production jobs.
 - Job → assignment history, dependencies, comments, file versions and reviews.
 
@@ -300,7 +302,7 @@ The initial intake is a quote_request, not an order. Do not create an order befo
 | Astro routes/layouts | Public site and server-rendered private routes |
 | React workspace components | Interactive role-specific screens |
 | Server API/domain actions | Authentication, validation, authorization and transactions |
-| Domain services | Quote intake, manual quote preparation, acceptance/conversion, jobs, assignments and files |
+| Domain services | Quote intake, manual quote preparation, acceptance/conversion, authorized replacement-order creation (after its no-charge path is approved), jobs, assignments, files and order lineage |
 | Supabase | Auth, PostgreSQL/RLS and private Storage |
 
 UI only collects and displays. Server/domain services own business rules. Database constraints and RLS are the final enforcement boundary. No sensitive business rule may exist only in a React component.
@@ -352,3 +354,100 @@ Design every public and private screen for busy trade customers and staff who ma
 - Test representative workflows with actual customers and staff, including people who are less comfortable with software. Observe task completion and confusion; simplify before adding features.
 
 **Usability acceptance:** A first-time user should be able to identify the next action without training. Core flows must be usable at common desktop/tablet/mobile widths, with keyboard access, readable contrast, non-colour status cues, and no loss of entered information on recoverable errors.
+
+
+## 12. Partner voice-note workflow boundary — Round 23/24 defaults recorded
+
+The December 20 Roman Urdu voice-note transcripts describe Support recording customer work received by email, obtaining a generated reference, assigning it to an employee, receiving work after a Leader check and releasing completed work. The source interpretation and remaining questions are recorded in platform-spec.md §10.1.
+
+**Support role and assignment:** Support is a distinct, least-privilege staff role in the existing Manager workspace, not a Manager capability or a fifth surface. Its customer-service case access is explicitly assigned and does not inherit the Manager's client-wide scope. Support records customer communications and routes the case to the responsible Manager. Production assignments remain Manager → Leader → Designer; Support cannot assign/reassign production staff or change job ownership.
+
+**Canonical email-originated intake (Q20/Q24 defaults recorded):** Support-created external email intake must use the same canonical request operation and quote-request records as portal intake. It must not create a parallel email-order store, local-only reference or direct confirmed Order. Save the canonical request first, generate its durable Quote Request reference, and record intake source/actor as auditable metadata. Unmatched senders remain in restricted pending verification under the identity and consent controls in platform-spec.md §10.3; no account or file access is granted before verification.
+
+**Quote-first invariant:** A reference generated at Support intake identifies a received request. It is not a confirmed customer Order. A confirmed Order still requires acceptance of the exact sent quote version.
+
+**Review and release:** Designer submits versioned work; Leader performs the first completeness check; Manager performs final quality approval. Support then receives only the exact approved version in its case-scoped release queue and may publish that version to the Customer Portal and trigger the customer notice. This Support action is not approval, cannot change the submission and cannot release an unapproved or superseded version. Record a distinct idempotent release event with actor, time, exact submission version and outcome.
+
+**Delivery boundary:** Portal publication and notification remain the release behavior. Email attachments and signed Storage URLs remain prohibited. Q23 is resolved: notification email may include a normal first-party portal deep link, but the customer must sign in and pass current authorization checks. PayPal/card references remain unconfirmed and do not alter the no-online-payments MVP (Q25).
+
+**Visual references:** The nine screenshots are mapped in platform-spec.md §12; legacy branding, sample data and access rights are not copied.
+
+
+## 13. Screenshot reference mapping — legacy USA Digitizers workflow
+
+The nine screenshots in the supplied `web.zip` (login, Leader dashboard, quote list, order list, vector list, order detail, Process form, one-page print sheet and Designer report) are workflow references only. The full screen-by-screen reading and Owner questions Q28–Q35 are in platform-spec.md §12. Do not copy the USA Digitizers branding, sample data or its displayed access rights.
+
+Canonical mapping rules for Meridian:
+- Login remains Supabase Auth with trusted role grants, verified server sessions and required MFA. Q28 settles staff authentication as verified email/password with the existing MFA/session controls; the screenshot's Username label does not create a separate credential or role claim.
+- QT / OR / VO are candidate human-readable reference prefixes. Under Q30, QT labels a canonical Quote Request, OR labels the accepted Order, and VO labels a Vector Artwork production Job; none creates a duplicate table or replaces canonical Quote Requests, immutable Quote Versions, Orders, Order Items or Production Jobs.
+- Today/All production registers are read models over canonical records. Leader lists show only jobs delegated to that Leader within the Manager's client scope; “All” means all authorized delegated production work, not global quote/customer/commercial records (Q29 resolved). Every query, count, export and detail action enforces the same row/field scope.
+- The Process form's machine/needle/thread/backing fields must be classified by source and responsibility: customer-requested constraints, Manager/Leader instructions, or actual production values recorded by the Designer. Do not treat every field as customer input or require irrelevant fields for Vector/Patch work.
+- Output options are settled as zero or more named size/format variants for one production job (Q32 resolved). Model variants and deliverables as child records linked to a job/submission version; do not create fixed Option A/B/C columns or overwrite prior output files. A materially different design is a separate job; a correction is a new submission/revision version.
+- The printable production sheet is generated from the authorized canonical order/job packet and versioned outputs. Approval/sent/digitized actor names and timestamps must be derived from workflow/audit events, not typed into an independent duplicate record. Q35 defines their intended meanings.
+- The Designers Report / Edit Report is a derived, date-filtered view over canonical work, quote, order and revision events. New/Edit/Revision/Free classifications follow platform-spec.md §10.2 (Q31 resolved); Q34 defines the detailed counting rules and role visibility in platform-spec.md §10.3. Do not store report totals as independently editable counters.
+- Production visibility is settled by Q33: show a safe customer code and job-required fields only; hide Customer Nick, raw identifiers, contact details, payment status and all financial data from Leader/Designer screens, print sheets, reports and exports.
+
+
+## 14. Round 24 canonical intake, references, reporting and print decisions
+
+This section translates platform-spec.md §10.3 into canonical data and read-model rules. It does not authorize a second order path or weaken account/RLS boundaries.
+
+**Email-originated intake**
+- The portal and Support email-entry interface are adapters to the same canonical Quote Request creation operation. The adapter records source, creating staff actor, matched verified customer contact, idempotency key and audit event; the request receives the same QT reference and request-item/file model as portal intake.
+- An email from an unverified or unmatched sender is not yet a Quote Request. It remains a restricted pending-verification intake item with private/quarantined attachments and explicit verification state. It cannot enter quote, customer portal, production or reporting queries until a verified customer identity and company membership are established.
+- A verified sender match must use an exact verified email on an existing customer account/member plus successful configured provider message-authentication checks (for example aligned SPF/DKIM/DMARC), or a confirmation recorded through a previously verified account-owner/authorized-contact channel. Domain resemblance and sender-supplied display/signature text are not identity proof. New customer onboarding uses the standard verified signup/invitation and membership process; ambiguous linking requires Admin review. Do not silently merge accounts.
+- Converting a verified pending intake into a Quote Request is an auditable, idempotent operation. The original email/attachment provenance is preserved. It does not create an Order; only acceptance of the exact sent Quote Version creates the canonical Order.
+
+**Reference mapping**
+- QT is the stable public reference for one Quote Request. Quote versions are represented as versions under QT.
+- OR is the public reference for each official Order created from an accepted Quote Version. A last-resort full replacement is a separate Order with a new OR explicitly linked to the original Order; small edits retain the original OR. The replacement reference does not itself create a new sale or charge. The replacement relationship must remain within the same customer account and be enforced by the same Manager/Admin scope and RLS as the linked Orders.
+- VO is the public reference for a Vector Artwork production Job created from an accepted Order Item. It is not a separate Vector Order table or commercial quote.
+- Reference strings are labels over canonical IDs, not authorization secrets. Every lookup, list, report and file route still enforces role scope, company membership and RLS. Do not use QT/OR/VO to create duplicate business records.
+
+**Authentication**
+- Staff continue to authenticate with verified email and password under the existing MFA/session contract. A staff display name or handle is presentation-only and cannot become a second credential, role claim or authorization key.
+
+**Reporting read models**
+- Production activity counts derive from canonical Job classifications and Manager approval/revision events. Count each New/Edit Job once at first final Manager approval in the selected range. Count each Revision cycle once when its corrected submission is finally approved; file uploads and repeated submissions do not create extra completed-job counts.
+- Free is a non-additive subset of eligible Digitizing jobs whose accepted quote line is Free trial. Do not add it a second time to New/Edit totals.
+- Quote funnel measures are distinct commercial measures: All Quotes = distinct Quote Requests with a sent version in range; Edit Quotes = distinct requests with a replacement/revised version sent in range; Quotes Converted to Order = distinct accepted Quote Versions that created an Order in range.
+- Edits on Designer's Original Jobs is a lineage relationship to a prior job/Designer, not a score or automatic responsibility attribution.
+- Report filters use America/Chicago date boundaries converted to UTC. All totals are recomputed from canonical events and scoped to the viewer; they are never editable counters.
+
+**Generated print sheet**
+- A print sheet is a generated projection of the authorized Order, Job, output variants, immutable submission versions and audit events. It is never a second editable record.
+- Approved By is the Manager final-approval actor for the exact submission version. Sent By is displayed as Assigned to Designer by and comes from the Leader's assignment event. Digitized By is the Designer who submitted each displayed approved output variant/version.
+- Customer Release Date is the Support publication event for that exact approved version in the Customer Portal. Download activity is recorded separately and is not implied by publication.
+- The projection includes only fields permitted to the viewer, including Q33's safe customer code for Production. PDF/print export must reuse the same authorization and field allow-list as the source packet.
+
+
+## 15. Round 25–27 operational rules
+
+**Status:** Q5, Q9, Q12 and Q16 are Owner-confirmed business requirements from Rounds 26–27. Q19 remains partly resolved; its additional availability/capacity policy still awaits Owner approval.
+
+**Small edits and full replacement (Q5)**
+- For a small customer change after delivery, the Manager reopens the linked Edit/revision workflow against the original order item. It remains under the original Order and retains the original OR reference. Preserve the delivered version, original brief, accepted quote/order snapshot and activity history.
+- A full replacement is the last resort. When a separate replacement Order is genuinely necessary, create a new canonical official Order with a new OR reference explicitly linked to the original Order and record the reason. The original Order, delivered files, quote/order snapshot and history remain intact; never overwrite, delete or silently duplicate the original. A new OR denotes a separate operational replacement record, not automatically a new sale or charge. A quality replacement to meet the accepted brief is not automatically chargeable. A request outside accepted scope still requires a separately quoted and accepted change before additional work.
+- Persist each full replacement as an immutable `order_relationships` record (`relationship_type = replacement_of`) containing the original Order ID, replacement Order ID, reason, actor and timestamp. Each replacement Order has exactly one such link; both Orders must belong to the same customer account. The link is append-only, cannot point to itself or be re-pointed/deleted, and does not widen role or customer access.
+- Every replacement Order must obey the canonical accepted-Quote-Version-to-Order rule. Specify the no-charge replacement authorization path before implementation; do not create a manual Order bypass or silently create a new Order outside the canonical accept operation.
+- Keep each reopened edit/revision, submission, Leader check and Manager final approval as separate events/versions. Manager classifies and records the reason; disputed scope/quality classification goes to Admin.
+
+**Separate staff roles and capabilities (Q9)**
+- Each staff identity has exactly one primary role: Manager, Leader or Designer. Do not assign combined roles or provide a role/workspace switcher. Admin and Support are separate roles.
+- Admin manages role-specific capability profiles and may enable/withhold narrow named capabilities within the assigned role (for example, quote preparation/sending authority for a Manager). A capability does not confer another role or widen client/job scope. Baseline role duties remain separate: Manager owns Admin-assigned client communication, quote/order operations, Leader assignment and final quality approval; Leader sees delegated production, coordinates/assigns Designers and performs the first completeness check; Designer sees own active assigned jobs and submits versioned work. Support remains case-scoped and cannot price, assign production or approve; Admin controls staff and access. Every optional capability and record scope is checked server-side and audited.
+- A person cannot approve their own submitted work; final quality approval belongs to a different authorized Manager.
+
+**Patch sample approval by high-resolution photo (Q12)**
+- When a sample is required, the normal customer review is a high-resolution photograph of the actual physical patch sample. The Manager uploads the exact image/sample version to the authenticated Customer Portal; the customer approves or requests changes online. Do not routinely ship the sample to the customer.
+- Record who requested the sample, partner/sample reference, image version, customer decision and timestamps. Do not start bulk manufacturing until the required sample image has customer approval.
+- Disclose and obtain customer acceptance for any sample charge before incurring it. Regardless of online sample approval, the finished patch order must be received and physically QC-checked at Meridian before customer dispatch. Partner cost remains Admin-only.
+
+**One customer account and one Digitizing welcome trial per business (Q16)**
+- A verified business has one customer account. Additional employees/contacts are members of that account, not separate customer accounts or separate trial holders.
+- Before creating an account, check verified business registration details where available; otherwise use multiple independent verified business/contact signals including at least one verified contact channel. Hold ambiguous/matching signup attempts for Admin verification. Do not expose an existing account, automatically add a member, merge accounts or create a second account from an unverified match. Admin verifies membership or confirms the applicant is a genuinely separate business and records the reason/audit.
+- Exactly one welcome Free trial may be redeemed per verified business, for one Digitizing design only. No second/discretionary Free trial is allowed, including through another member. Vector Artwork and Patches have no Free trial. Do not use hidden device fingerprinting.
+
+**Availability and capacity (Q19 — still awaiting approval)**
+- Keep authenticated-session presence distinct from staff account activation, work availability and workload capacity.
+- Proposed: expose the session-derived Active/Inactive badge in Admin staff management as well as the authorized Leader/Manager views; do not store a heartbeat or last-seen timer.
+- Proposed availability rules: configured working windows and approved leave/unavailable intervals; approved leave blocks new assignments; off-shift or estimated-capacity overload shows a warning that a Leader/Manager may override with a reason. Capacity derives from estimated effort and active assigned workload, not login presence. Enforce only after Owner approval.

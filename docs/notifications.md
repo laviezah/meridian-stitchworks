@@ -124,9 +124,9 @@ Legend: **A** Action, **M** Milestone, **I** Info, **S** Security. "—" means n
 |---|-------|----------|---------|--------|-------|----------|
 | 52 | New request with no Manager action after the threshold (business hours) | — | First: A reminder | — | Then: A escalation | — |
 | 53 | Customer email bounced or failed after retries | — | **A**: "Contact the customer another way" | — | M (aggregated) | — |
-| 54 | Daily digest (business hours, once) | — | — | — | **M**: unassigned clients, accepted quotes, completed orders, overdue jobs, QC issues, failed deliveries, possible duplicate identities awaiting review, discretionary trial grants made | — |
-| 55 | Possible duplicate business identity found (identity group) | — | — | — | **A**: review, then link or keep separate. Not sent to the customer or the Manager | — |
-| 56 | Discretionary free-trial grant recorded on a quote | — (sees the "Free trial" line in #15) | I (grant confirmed to the granting Manager) | — | D (in digest) | — |
+| 54 | Daily digest (business hours, once) | — | — | — | **M**: unassigned clients, accepted quotes, completed orders, overdue jobs, QC issues, failed deliveries, duplicate/ambiguous business signup attempts awaiting review, one-time Digitizing welcome Free trial redemptions | — |
+| 55 | Duplicate or ambiguous business signup attempt held for verification | — | — | — | **A**: verify whether the applicant is an authorized member of an existing customer account or a genuinely separate business. Do not disclose an existing account or add membership automatically. Not sent to the customer or the Manager | — |
+| 56 | One-time welcome Digitizing Free trial applied to a quote | — (sees the "Free trial" line in #15) | I (information for the assigned Manager) | — | D (in digest) | — |
 
 **D** = included only in the Admin daily digest, not sent as its own notification.
 
@@ -195,3 +195,49 @@ The values above are starting suggestions. Admin sets the real ones; none of the
 - A free-trial line appears as "Free trial" on the quote notice and in the portal only after sign-in; no Designer notification or packet shows the label or an amount.
 - The duplicate-identity notice (#55) goes only to Admin. The customer and the Manager receive nothing about it.
 - The shipping notice (#48) says "On us" when covered and never states or implies a second charge.
+
+
+## 10. Partner voice-note notification candidates — Round 23/24 handoffs and channel defaults
+
+The December 20 Roman Urdu transcripts appear to describe email-originated intake by Support, assignment to an employee, Designer submission, Leader checking, Support review/release and customer delivery. Q20/Q24 now allow canonical email intake only after verified sender/account matching; unmatched messages remain pending verification. Q21/Q22 define the case-scoped Support role and the Leader-check/Manager-approval/Support-release handoff. Q23 permits a normal portal deep link requiring sign-in; file attachments and signed Storage links remain prohibited. See platform-spec.md §§10.1–10.3.
+
+| Candidate event | Potential recipient | Candidate notification | Decision dependency |
+|---|---|---|---|
+| Support records an externally emailed request and a Quote Request reference is generated | Submitting customer/contact (where identity and consent allow); responsible Support/Manager | Confirmation with the reference and next step; internal intake record created | Q20, Q24 |
+| Production job is assigned or reassigned | Newly assigned Leader and/or Designer; previous assignee; Manager | Assignment, changed owner and next required action | Existing Manager → Leader → Designer chain; Support does not assign production staff |
+| Designer submits versioned work | Leader | Submission waiting for first completeness check | Existing event #32; Leader performs the first check |
+| Manager approves a Leader-checked submission and it awaits Support release | Support users assigned to the customer-service case; Manager where oversight requires | Exact approved version is ready for customer publication | Q22 resolved; queue is limited to the approved submission version |
+| Support performs an authorized release | Customer; Manager/Admin where oversight requires | Customer-facing publication confirmation and next step | Q22/Q27 resolved; Support cannot approve or change the version |
+| Released work is published | Customer | Files ready notice with a normal portal deep link; sign-in and authorization required | Q23 resolved; no attachment or signed file link |
+
+**Delivery safety remains unchanged:** Support release publishes the exact approved version in the portal and triggers the customer notice. Email does not carry attachments, file contents or signed Storage URLs. Q23 is settled: email may include a normal portal deep link, and the customer must sign in and pass current authorization before viewing files. PayPal/card wording is unclear and does not add payment notifications or payment-processing events (Q25).
+
+Notification reliability requirements continue to apply: persist the business event before queuing notices, use recipient authorization at delivery/open time, deduplicate retries, keep customer-safe and internal messages separate, and never let email failure roll back a saved request, submission, approval or release.
+
+
+## 11. Screenshot-backed queues and production handoffs
+
+The nine `web.zip` screenshots show Today's/All quote, order and vector registers, Designer assignment in list rows, a separate Process form with Send, and a date-filtered Designer report. They are visual references only; the current notification catalogue remains authoritative until the Owner approves changes. The screen-by-screen mapping and Q28–Q35 are in platform-spec.md §12.
+
+- A Today/All view is a filter/read model, not a separate event or notification stream. Keep notifications for meaningful actions already defined in the event catalogue; do not email users for each list refresh or report count.
+- Leader Today/All queues are limited to delegated production jobs within the Manager's client scope (Q29 resolved). Notify only the Leader for jobs delegated to them; do not notify Leaders about unrelated quote/customer/commercial records.
+- A Designer's Process **Send** action should create a versioned submission and trigger the existing Leader first-check notification; it should not notify the customer that work is delivered before Manager approval and any approved Support release.
+- Output variants are repeatable child records (Q32 resolved); notifications reference the job/submission version, not each uploaded file unless reviewer action is required.
+- Date-range Designer reports (Q34) are generated views, not notification events. Any future scheduled report delivery needs a separately approved recipient/scope/channel rule.
+- Received Date, Sent Date and Release Date must be derived from the corresponding canonical events. Do not infer or send a release notification from a field edit that is not an authorized release transition.
+
+
+## 12. Round 24 email intake and portal-link behavior
+
+**Email-originated requests**
+- After Support verifies the sender and matches them to a verified customer account/member, the system creates the canonical Quote Request through the same operation as portal intake. Notify the verified submitting contact with the QT reference and next step, and notify the assigned Support/Manager queues after durable save.
+- Do not send a customer-facing request confirmation, quote details or file links to an unmatched sender. Pending-verification intake produces internal notices only to authorized Support and, where review is required, Admin. Use the standard account verification/invitation flow before creating the canonical request.
+- Persist the request and audit event before queuing email. Email failure must not roll back intake or create a duplicate QT reference.
+
+**Portal deep links**
+- Customer-facing quote, order and file-ready emails may include a normal first-party HTTPS link to the relevant portal page. It is a navigation link, not a grant: the customer signs in, then the app rechecks current company membership, record authorization and file permissions. A stale/revoked account sees no access.
+- No deliverable attachments, embedded files, signed Storage URLs or resource bearer tokens in notification emails. Standard account-verification/reset messages remain separate auth flows and do not replace portal authorization.
+- The email subject/body must not disclose internal notes, partner identity/cost, payment data or unnecessary design/file details. Do not send production-only workflow events to the customer.
+- The Q25 PayPal/card reference remains unresolved and does not add payment notices, checkout reminders or payment-provider events to the MVP.
+
+The notification catalog's recipient scoping, idempotency, retries and durable-event rules remain unchanged.

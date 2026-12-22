@@ -1,3 +1,4 @@
+import './lib/env.mjs';
 import { createClient } from '@supabase/supabase-js';
 
 const URL = process.env.SUPABASE_URL;
@@ -93,7 +94,7 @@ console.log('\n--- Customer A (own account only) ---');
 ok('custA sees own account quotes', await countWhere(custAC, 'quote_requests', 'account_id', accA) >= 1);
 ok('custA CANNOT see account B quotes', (await countWhere(custAC, 'quote_requests', 'account_id', accB)) === 0);
 {
-  const { data, error } = await custAC.from('quote_requests').update({ project_notes: 'hacked' }).eq('id', B.qr);
+  const { data } = await custAC.from('quote_requests').update({ project_notes: 'hacked' }).eq('id', B.qr);
   ok('custA cannot update account B quote', !data || data.length === 0, 'rows=' + (data?.length));
 }
 // partner_order_costs has no account_id; count all rows visible to custA
@@ -131,12 +132,37 @@ ok('admin reads partner costs', (await countWhere(adminC, 'partner_order_costs',
 {
   const { data, error } = await adminC.from('partner_order_costs').select('id').limit(1);
   ok('admin can query partner_order_costs (no error)', !error, error?.message);
-}
+  }
 
-console.log(`\n==== ${pass} passed, ${fail} failed ====`);
+  console.log('\n--- Manager client scope: customer_accounts (0022) + child tables + assign/end lifecycle ---');
+  // Seed accB child rows so cross-client denial by ID can be tested on each.
+  await svc.from('quote_request_items').insert({ quote_request_id: B.qr, line_number: 1, description: 'B item', quantity: 1, specifications: {} });
+  await svc.from('quote_request_interactions').insert({ quote_request_id: B.qr, channel: 'call', direction: 'inbound', summary: 'B call', created_by: ids.custB.uid });
+  await svc.from('customer_messages').insert({ quote_request_id: B.qr, sender_profile_id: ids.custB.uid, body: 'B message', is_customer_visible: true });
+  const bItem = (await svc.from('quote_request_items').select('id').eq('quote_request_id', B.qr).limit(1).single()).data.id;
+  const bInt = (await svc.from('quote_request_interactions').select('id').eq('quote_request_id', B.qr).limit(1).single()).data.id;
+  const bMsg = (await svc.from('customer_messages').select('id').eq('quote_request_id', B.qr).limit(1).single()).data.id;
 
-// cleanup
-await svc.from('partner_order_items').delete().eq('partner_order_id', A.po?.id);
+  // 0022: mgr reads assigned accA account but NOT unassigned accB account.
+  ok('mgr CAN read assigned accA customer_account', !!(await mgrC.from('customer_accounts').select('id').eq('id', accA).maybeSingle()).data);
+  ok('mgr CANNOT read unassigned accB customer_account (0022 no over-permit)', !(await mgrC.from('customer_accounts').select('id').eq('id', accB).maybeSingle()).data);
+  // cross-client denial on child tables by ID (accB unassigned)
+  ok('mgr CANNOT read accB quote_request_items by ID', !(await mgrC.from('quote_request_items').select('id').eq('id', bItem).maybeSingle()).data);
+  ok('mgr CANNOT read accB quote_request_interactions by ID', !(await mgrC.from('quote_request_interactions').select('id').eq('id', bInt).maybeSingle()).data);
+  ok('mgr CANNOT read accB customer_messages by ID', !(await mgrC.from('customer_messages').select('id').eq('id', bMsg).maybeSingle()).data);
+  // lifecycle: assign accB to mgrC -> immediate access; end -> immediate deny
+  await svc.from('manager_client_assignments').insert({ manager_profile_id: ids.mgr.uid, account_id: accB, assignment_type: 'primary', assigned_by: ids.admin.uid, status: 'active', ended_at: null });
+  ok('after assigning accB to mgr: CAN read accB customer_account', !!(await mgrC.from('customer_accounts').select('id').eq('id', accB).maybeSingle()).data);
+  ok('after assigning accB to mgr: CAN read accB quote_requests', !!(await mgrC.from('quote_requests').select('id').eq('account_id', accB).maybeSingle()).data);
+  ok('after assigning accB to mgr: CAN read accB quote_request_items by ID', !!(await mgrC.from('quote_request_items').select('id').eq('id', bItem).maybeSingle()).data);
+  await svc.from('manager_client_assignments').update({ status: 'ended', ended_at: new Date().toISOString() }).eq('account_id', accB).eq('assignment_type', 'primary').eq('status', 'active');
+  ok('after ending accB assignment: CANNOT read accB customer_account again', !(await mgrC.from('customer_accounts').select('id').eq('id', accB).maybeSingle()).data);
+  ok('after ending accB assignment: CANNOT read accB quote_requests again', (await mgrC.from('quote_requests').select('id').eq('account_id', accB).maybeSingle()).data == null);
+
+  console.log(`\n==== ${pass} passed, ${fail} failed ====`);
+
+  // cleanup
+  await svc.from('partner_order_items').delete().eq('partner_order_id', A.po?.id);
 await svc.from('partner_orders').delete().in('order_id', [A.order, B.order]);
 await svc.from('job_assignments').delete().eq('job_id', A.job);
 await svc.from('production_jobs').delete().in('order_item_id', [A.oi, B.oi]);
@@ -149,7 +175,7 @@ await svc.from('quote_version_items').delete().eq('quote_version_id', B.qv);
 await svc.from('quote_versions').delete().in('quote_id', [A.q, B.q]);
 await svc.from('quotes').delete().in('quote_request_id', [A.qr, B.qr]);
 await svc.from('quote_requests').delete().in('id', [A.qr, B.qr]);
-await svc.from('manager_client_assignments').delete().eq('account_id', accA);
+await svc.from('manager_client_assignments').delete().in('account_id', [accA, accB]);
 await svc.from('user_role_assignments').delete().in('profile_id', [ids.mgr.uid, ids.staff.uid, ids.admin.uid]);
 await svc.from('customer_identity_group_members').delete().in('account_id', [accA, accB]);
 await svc.from('customer_identity_signals').delete().in('account_id', [accA, accB]);
