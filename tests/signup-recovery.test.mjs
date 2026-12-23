@@ -116,3 +116,20 @@ test('invalid inputs -> 400 before any auth/RPC/cleanup', async () => {
     assert.deepEqual(calls.deleteUser, [], `${desc} must not cleanup`);
   }
 });
+
+test('held signup (RPC returns null, no error) -> 202 pending, keeps auth user, no cleanup, no accountId', async () => {
+  const supabase = makeSupabase(okSignup('user-held', 'held@example.com'));
+  const { admin, calls } = makeAdmin({
+    rpcImpl: async () => ({ data: null, error: null }),
+    deleteUserImpl: async () => { throw new Error('must NOT be called when held'); },
+  });
+  const res = await run({ ...VALID, email: 'held@example.com' }, supabase, () => admin);
+  assert.equal(res.status, 202);
+  const body = await res.json();
+  assert.equal(body.ok, true);
+  assert.equal(body.status, 'pending_verification');
+  assert.ok(!('accountId' in body), 'must not return an account id when held');
+  assert.deepEqual(calls.deleteUser, [], 'must NOT delete the auth user when held (pending Admin resolution)');
+  assert.equal(calls.rpc.length, 1);
+  assert.equal(calls.rpc[0].fn, 'create_customer_account_at_signup');
+});

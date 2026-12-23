@@ -242,3 +242,10 @@ Apply these requirements to every role's screens, forms and workflows—not only
 ## Database access security fix (Migration 0034, Round 32 — 2026-12-23)
 
 Applied forward-only: `customer_identity_signals` and `partner_order_items` now have RLS enabled, all direct `anon`/`authenticated` table privileges revoked (anon zero; authenticated SELECT only), and a read-only Admin review policy per table (`is_admin()`). Writes remain via authorized SECURITY DEFINER / service_role operations (owner / BYPASSRLS). Covered by `tests/security-no-rls-tables.test.mjs` (28 assertions, 0 failed) and `npm run test:security:no-rls-tables`; no regressions in rls/signup/welcome/accept/e2e suites. No commit/push/deploy.
+
+
+## Round 34 — duplicate-business signup hold (0035) — implemented, applied, verified
+
+The planned behavior (one account per verified business; hold ambiguous/matching signups for Admin verification without exposing the account or auto-granting membership; Admin resolves) is now implemented in `0035_duplicate_signup_hold.sql` and applied to the test/dev DB (pooler, explicit transaction). `create_customer_account_at_signup` holds BEFORE creating on a duplicate/ambiguous identity (same normalized name or same email) and returns NULL; `resolve_signup_hold` lets Admin/service link to an existing account (as admin) or provision a new account (`approve_new`/`separate`), audited. Ledger: `0028`–`0033` (pre-existing gap) and `0035` recorded. Tests: `tests/signup-hold.test.mjs` 27/27; `test:signup:rpc:security` 12/12; `test:signup:unit` 7/7; `test:quote:accept` 38/38; `test:security:no-rls-tables` 28/28; `test:security:identity-group-members` 15/15 — all green, no regressions. Gotchas: pgcrypto is in the `extensions` schema (`extensions.digest`); memberships role allows only owner/admin/user (link grants admin).
+
+**Status:** implemented and applied to test/dev; verified by automated tests. No production migration/deploy (per operator preference). Next: item 3 (systematic RPC authorization + API validation audit) and expanding automated tests; order/Quote (item 2) verified green for the tested surface.

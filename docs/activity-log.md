@@ -4,6 +4,40 @@ Running record of work completed each round. Update this file at the end of ever
 round so the current state is always visible. Append a new entry; do not delete
 history. Entry order is newest at the top.
 
+## Round 36 — 2026-12-24 — PRP 001 item 4: expand automated tests (trusted-path positives)
+
+**What**: extended `tests/rpc-auth-audit.test.mjs` from 15 to 20 assertions by adding the trusted-path (allow) cases the PRP's "trusted service/definer path still works" criterion requires but the denial-only audit test lacked:
+- **5b** — `resolve_signup_hold` authenticated-ADMIN allow (approve_new -> new, hold resolved_new, held user gets an owner account). Proves the 0036 no-arg `is_admin()` fix on the intended admin path; signup-hold.test.mjs only resolved via service_role (which skips the admin check), so the admin path was untested.
+- **6b** — `attach_artwork` member trusted-path success (a member of the account attaches their own file; parent set to the request). The audit test had only proved the non-member denial.
+
+No production code or migration changes (test-only expansion; 0036 already applied and verified). Fixed two fixture issues in the new test (mkUser returns {email,id} — use .id; supabase-js query builders aren't Promises — no .catch, use try/catch).
+
+**Verification (real output, isolated test/dev project, clean sequential run with pauses to avoid DB contention)**: rpc-auth-audit 20/20; signup-hold 27/27; quote-accept 38/38; signup-rpc-security 12/12; security-no-rls-tables 28/28; security-identity-group-members 15/15; welcome-trial 19/19; quote-immutability 24/24; `npm run check` 0 errors; `npm run build` Complete. Note: no-rls-tables and welcome-trial showed transient dips (25/1, 10/11) only in a tight back-to-back loop (DB contention); each is green on clean re-run and after the audit test — not product regressions.
+
+**Boundaries**: test-only; no commit/push/deploy/DNS. test/dev only. No production changes.
+
+---
+
+## Round 35 — 2026-12-24 — PRP 001: RPC Authorization + API Validation Audit
+
+**Goal**: Audit every Supabase RPC (SECURITY DEFINER and the service_role-only invoker RPCs) and every API route (`src/pages/api/**`, 22 routes) for authorization (caller role / actor / ownership / membership / `is_admin`) and input validation; fix gaps via forward-only migrations and/or route guards; prove each with automated denial/validation/idempotency tests; keep all regressions green; update docs. (Roadmap item 3.)
+
+**Audit matrix (result)**
+- RPCs (SECURITY DEFINER; granted roles / owner / search_path): `attach_artwork` (authenticated — validates membership in the request's account + uploader ownership before updating `stored_files`; clean). `redeem_automatic_welcome` / `create_customer_account[_at_signup]` / `create_replacement_order` are postgres/service_role only (not exposed to anon/authenticated; clean). `accept_quote` and `save_quote_draft` are invoker (not definer) but service_role-only, with the actor/assignment check INSIDE the body: `accept_quote` requires `p_actor = submitted_by_profile_id` + a sent/unexpired current version + idempotent single Order; `save_quote_draft` requires admin OR the assigned manager + full line/header validation + one-time welcome. Read-only RLS helpers (`account_manageable`, `account_visible`, `has_role`, `is_admin`, `quote_visible`, `job_*`, `managed_account_ids`, trigger helpers) are boolean-only/read-only (acceptable). **No write-path authorization/validation gaps found.**
+- API routes (22): every privileged write resolves its actor (user vs admin client) and checks role/ownership/membership before the trusted write; reads are role- or RLS-scoped; `forgot-password` avoids enumeration (always 200). No gaps.
+
+**Defect found & fixed (0036, forward-only)**: `resolve_signup_hold` called `public.is_admin(auth.uid())`, but `is_admin()` is a no-arg helper reading `auth.uid()` internally — so the authenticated admin guard was broken for EVERY authenticated caller (admin or not), erroring "is_admin(uuid) does not exist" instead of a clean 42501 (only service_role worked). Fixed by calling the no-arg `is_admin()`. Now: service_role proceeds; authenticated admin proceeds; any other authenticated caller raises 42501 'admin approval required'. The 0035 hold logic itself was correct; only the guard call was wrong.
+
+**New test**: `tests/rpc-auth-audit.test.mjs` (npm `test:auth:audit`) — 15 assertions locking the matrix: accept_quote forged-actor denial (42501) + service-only grant denial + idempotency (one Order, retry idempotent); save_quote_draft non-assigned/non-admin manager denial (42501, no draft) + assigned-manager allowed + malformed lines (negative price / qty 0 / free_trial on non-digitizing / missing description → 22023) + two free_trial lines (22023); resolve_signup_hold non-admin denial (clean 42501 after 0036); attach_artwork non-member denial. (One-time-welcome-per-business entitlement is covered by welcome-trial.test.mjs; accept_quote HTTP/expiry/concurrency/order-immutability by quote-accept.test.mjs.)
+
+**Verification (real output, isolated test/dev project)**: rpc-auth-audit 15/15; signup-hold 27/27; quote-accept 38/38; signup-rpc-security 12/12; security-no-rls-tables 28/28; security-identity-group-members 15/15; welcome-trial 19/19; quote-immutability 24/24; `npm run check` 0 errors (55 hints); `npm run build` Complete. 0036 applied to the test/dev pooler only (never production).
+
+**Files**: supabase/migrations/0036_fix_resolve_signup_hold_is_admin.sql (new, applied to test/dev); tests/rpc-auth-audit.test.mjs (new); package.json (`test:auth:audit`); PRPs/001 (status/checklist/results); docs/security.md §18; docs/activity-log.md (this entry).
+
+**Boundaries**: No commit/push/deploy/DNS. test/dev only, not production. Forward-only (0036). No new schema beyond the function-body fix.
+
+---
+
 ## Round 33 — 2026-12-23 — Restrict Internal Identity-Group Membership Access (Local Preparation)
 
 **Goal**: Close the reported broad authenticated access on `customer_identity_group_members`. Although the join table stores only `group_id` and `account_id`, it reveals which customer accounts are grouped under the same business identity and is internal identity data.
@@ -1552,3 +1586,40 @@ migration/deploy/commit.
   `src/pages/api/quote/[id]/respond.ts`
 - `src/pages/manager/quote/[id].astro`, `src/pages/quote/[id].astro`
 - `tests/api-e2e.test.mjs`
+
+
+## Homepage closure — commit 8508d6c (production live)
+
+- Commit `8508d6c` pushed to `origin/main`.
+- Production deployment live and verified (Railway `7dd320fc`, ONLINE).
+- Intro/header removed from the live DOM (no longer present in production markup).
+- 3D studio preserved, rendered and interactive on the live site.
+- No console errors and no failed assets on the live homepage.
+- Headless screenshot limitation recorded accurately: real-browser visual capture is not available in this environment (browser automation/Camofox blocked), so live verification was via build/check, live-HTTP assertions and the known headless-screenshot constraint — not a rendered screenshot. Do not overstate visual verification.
+
+## CRM Round 34 — 0035 duplicate-business signup hold + Admin resolution (implemented, applied, tested)
+
+**Gap (audit Q16 / Round 29):** `create_customer_account_at_signup` created the account + owner membership + signal + provisional group FIRST, then recorded a duplicate candidate — ambiguous/duplicate signups still received a full account and membership, with no hold and no Admin resolution.
+
+**Fix (forward-only `supabase/migrations/0035_duplicate_signup_hold.sql`):**
+- New `customer_signup_holds` table (pending holds + resolution state); RLS + least-privilege (authenticated SELECT via `is_admin()`; writes via trusted definer/service).
+- `create_customer_account_at_signup` now detects a duplicate/ambiguous identity (same normalized business name OR same email on another account) BEFORE creating anything: records a pending hold + `identity.duplicate_hold` audit and returns NULL (no account/membership/group/signal). `email_domain` alone is not sufficient to hold (only name or exact-email holds). Idempotent per user (unchanged); a retry while pending stays held (one hold).
+- New `resolve_signup_hold` (SECURITY DEFINER; service_role or authenticated Admin via `is_admin()`): `link` (held user → existing account as admin), `approve_new`/`separate` (provision a new account for the held user) — each audited (`identity.hold_resolved_linked` / `identity.hold_resolved_new`). Non-admin denied; hold stays pending.
+- `customer_identity_signals.email_hash` added for exact-email duplicate detection.
+- Ledger: recorded `0028`–`0033` (pre-existing ledger gap; functionally applied) and `0035`.
+
+**Implementation notes / gotchas:** pgcrypto lives in the `extensions` schema (not `public`) — the definer's locked `search_path` requires `extensions.digest(...)`. `customer_account_memberships.role` allows only `owner/admin/user` — the `link` resolution grants `admin` (not `member`). Applied to the test/dev DB via the Supabase pooler (`aws-0-eu-central-1.pooler.supabase.com:6543`, TLS) in an explicit transaction; direct 5432 is blocked.
+
+**Verified (real output)**
+- `tests/signup-hold.test.mjs` → **27 passed, 0 failed** (unique provisions; duplicate held with hold+audit+no account; domain-only NOT held; retry single hold; link → admin + resolved_linked; approve_new → new account + resolved_new; anon denied + hold stays pending).
+- `npm run test:signup:rpc:security` → **12/12** (idempotency, permission denials intact).
+- `npm run test:signup:unit` → **7/7** (incl. new held-path handler test: 202 pending, keeps auth user, no cleanup, no accountId).
+- `npm run test:quote:accept` → **38/38**; `test:security:no-rls-tables` → **28/28**; `test:security:identity-group-members` → **15/15** (no regressions).
+
+**Remaining / next priority:** signup RPC security (roadmap item 1) is complete. Order/Quote (item 2): quote-accept 38/38 and order 0028–0033 functionally applied (ledger now reconciled). Next: item 3 (systematic RPC authorization + API validation audit) and expanding automated tests. No commit/push/deploy (per operator preference).
+
+**Files added/changed (this round)**
+- `supabase/migrations/0035_duplicate_signup_hold.sql`
+- `src/lib/customer-signup.ts` (held → 202 `pending_verification`, keeps Auth user, no cleanup/accountId)
+- `tests/signup-hold.test.mjs` (new), `tests/signup-recovery.test.mjs` (held-path unit test)
+- `package.json` (`test:signup:hold` script)

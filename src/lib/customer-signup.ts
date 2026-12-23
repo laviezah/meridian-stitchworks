@@ -78,6 +78,10 @@ export async function handleCustomerSignup(input: {
   const userId = authData.user.id;
 
   // 2. Create the customer account + membership + signal + provisional group atomically.
+  //    On a duplicate/ambiguous business identity the RPC HOLDS (returns NULL, no
+  //    error) WITHOUT creating an account — the Auth user is kept for Admin
+  //    resolution (pending verification). On a real error the orphaned Auth user
+  //    is cleaned up and a generic 500 is returned.
   try {
     const admin = getAdmin();
     const { data, error } = await admin.rpc('create_customer_account_at_signup', {
@@ -85,8 +89,12 @@ export async function handleCustomerSignup(input: {
       p_company_name: companyName.trim(),
       p_user_email: authData.user.email,
     });
-    if (error || !data) {
-      throw error ?? new Error('Customer account creation returned no account id.');
+    if (error) {
+      throw error;
+    }
+    if (!data) {
+      // held for Admin verification — no account created; keep the Auth user
+      return json(202, { ok: true, status: 'pending_verification' });
     }
     return json(201, { ok: true, needsConfirmation: Boolean(authData.session === null), accountId: data });
   } catch (err) {
