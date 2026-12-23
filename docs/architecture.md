@@ -451,3 +451,18 @@ This section translates platform-spec.md §10.3 into canonical data and read-mod
 - Keep authenticated-session presence distinct from staff account activation, work availability and workload capacity.
 - Proposed: expose the session-derived Active/Inactive badge in Admin staff management as well as the authorized Leader/Manager views; do not store a heartbeat or last-seen timer.
 - Proposed availability rules: configured working windows and approved leave/unavailable intervals; approved leave blocks new assignments; off-shift or estimated-capacity overload shows a warning that a Leader/Manager may override with a reason. Capacity derives from estimated effort and active assigned workload, not login presence. Enforce only after Owner approval.
+
+## 16. Database access security fix (Migration 0034, Round 32 — 2026-12-23)
+
+`customer_identity_signals` (identity PII) and `partner_order_items` (partner-order ↔ order-item linkage) previously had RLS disabled and full anon/authenticated grants. Migration 0034 (forward-only) enables RLS on both, revokes all direct privileges from `anon`/`authenticated` (anon zero; authenticated SELECT only), and adds one read-only Admin review policy per table (`is_admin()`). Writes remain only via trusted SECURITY DEFINER / service_role operations (postgres owner / service_role BYPASSRLS) that validate the acting user (`create_customer_account[_at_signup]`, `partner_order_items_match_order`, `partner_order_sent_guard`). `customer_identity_group_members` contains only group/account IDs, but the mapping itself is sensitive internal business-identity information; see §17 for its Admin-read-only access correction. Verified by tests/security-no-rls-tables.test.mjs (28 assertions: all non-privileged roles denied on both tables; Admin can review; all writes denied; definer + service BYPASSRLS paths intact). No commit/push/deploy.
+
+
+## 17. Internal identity-group membership access (migration 20261223140947)
+
+`customer_identity_group_members` is the internal join between customer accounts and the business identity group used for duplicate-identity review and shared welcome-trial eligibility. Its `(group_id, account_id)` columns do not contain direct PII, but the relationship exposes which customer accounts are grouped as the same business and must not be directly visible to ordinary customers or operational staff.
+
+The forward-only migration `20261223140947_harden_customer_identity_group_members.sql` keeps RLS enabled, drops all pre-existing policies on this table, revokes table and column privileges from `PUBLIC`, `anon` and `authenticated`, grants `SELECT` to `authenticated`, and adds a single `public.is_admin()` SELECT policy. Authenticated Admin review remains read-only; no authenticated role can directly INSERT, UPDATE or DELETE mappings. Existing trusted SECURITY DEFINER provisioning functions and service-role maintenance paths remain the only write routes.
+
+The local source scan found no direct application (`src/`) reads of this table. The new integration test covers Admin-only reads, denials for anonymous/customer/Manager/production/Support users, direct write denial (including Admin), and the authenticated `create_customer_account` RPC regression.
+
+**Verification status:** local migration/test prepared; live application and live integration results are pending because the configured Meridian database hostname returned DNS `ENOTFOUND` during this run. Confirm migration ledger and live behavior before treating this protection as deployed.

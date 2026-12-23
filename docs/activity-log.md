@@ -4,6 +4,40 @@ Running record of work completed each round. Update this file at the end of ever
 round so the current state is always visible. Append a new entry; do not delete
 history. Entry order is newest at the top.
 
+## Round 33 — 2026-12-23 — Restrict Internal Identity-Group Membership Access (Local Preparation)
+
+**Goal**: Close the reported broad authenticated access on `customer_identity_group_members`. Although the join table stores only `group_id` and `account_id`, it reveals which customer accounts are grouped under the same business identity and is internal identity data.
+
+**Inspection**: `0001_core_schema.sql` enables RLS and defines an Admin-only `FOR ALL` policy, but the current live audit reported a broader `ALL → authenticated` policy with full grants. No direct `src/` application reads were found. Existing identity provisioning writes the join through trusted SECURITY DEFINER functions; tests use service-role access for fixture reads/cleanup.
+
+**Local fix prepared**: generated migration `20261223140947_harden_customer_identity_group_members.sql` using `supabase migration new`. It enables RLS, removes every existing policy on the table to eliminate additive permissive-policy paths, revokes table/column privileges from `PUBLIC`, `anon` and `authenticated`, regrants authenticated SELECT only, and creates a single Admin-only SELECT policy (`public.is_admin()`). No authenticated direct writes, including Admin writes, remain; trusted definer/service-role operations are preserved.
+
+**Tests added**: `tests/security-identity-group-members.test.mjs`; added `npm run test:security:identity-group-members`. It checks Admin-only reads, denies anon/customer/Manager/production/Support reads, denies direct INSERT/UPDATE/DELETE (including authenticated Admin), and checks that the authenticated `create_customer_account` definer path still creates the internal link. The write-denial helper treats only authorization errors or zero-row results as denials, not arbitrary network errors.
+
+**Documentation updated**: `docs/security.md` §16, `docs/architecture.md` §17, `docs/implementation-plan.md` Round 33 security update, and this activity log. The Round 32 statement that the join table was harmless solely because it lacked PII columns is clarified: the relationship itself is sensitive.
+
+**Verification and limitation**: migration/test prepared locally. `supabase migration list --db-url` could not resolve `db.vluuyfwxyeswwrvdwoiw.supabase.co` (`ENOTFOUND`); no alternate Supabase project was used. Therefore this migration is NOT confirmed live-applied and the new live integration test has NOT been run. Final local syntax/build/diff checks are recorded in the completion report.
+
+**Boundaries**: no commit, push or deployment. Prior uncommitted 0034 work preserved. Migration-ledger reconciliation 0028–0033 deferred.
+
+---
+
+## Round 32 — 2026-12-23 — Database Access Security Fix (Migration 0034)
+
+**Goal**: Close the audit finding that `customer_identity_signals` and `partner_order_items` had RLS disabled and broad anon/authenticated grants (identity PII / internal partner-linkage exposure). Forward-only least-privilege fix; tests; docs; no commit/push/deploy.
+
+**Inspection**: both tables RLS=off, no policies, full grants to anon/authenticated/postgres/service_role. `customer_identity_signals`: account_id PK, business_name/email_domain/phone/address (121 rows). `partner_order_items`: (partner_order_id, order_item_id) composite PK, 0 rows. No client/server code reads either table directly (only SECURITY DEFINER functions/triggers as owner). Related `customer_identity_group_members` has RLS and no sensitive fields. service_role/postgres BYPASSRLS.
+
+**Fix (0034_security_protect_identity_signals_and_partner_order_items.sql, forward-only)**: ENABLE RLS on both; REVOKE ALL from anon/authenticated; GRANT SELECT to authenticated (constrained by Admin-only policy); one read-only Admin SELECT policy per table (is_admin()). Writes remain via definer/service (owner/BYPASSRLS). Recorded in supabase_migrations.schema_migrations (0034).
+
+**Tests (tests/security-no-rls-tables.test.mjs, 28 assertions, 0 failed)**: anon/customer/Manager/production/Support denied on both tables; Admin can review; all writes denied for authenticated incl. Admin; definer create_customer_account and create_customer_account_at_signup still write signals; service BYPASSRLS read/write intact. No regressions: rls 28, signup-rpc 12, welcome 19, accept 38, e2e 72, signup-unit 6 — 0 failed.
+
+**Files**: migration 0034; tests/security-no-rls-tables.test.mjs; package.json (test script); docs/security.md (§15), architecture.md, implementation-plan.md, activity-log.md.
+
+**Boundaries**: No commit/push/deploy. Preserve existing changes. Do not start identity-verification or role-system expansion (this fix is complete).
+
+---
+
 ## Round 31 — 2026-12-23 — Part 10: Order Replacement Lineage (Migrations 0030–0033)
 
 **Goal**

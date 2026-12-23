@@ -252,3 +252,36 @@ The nine USA Digitizers screenshots are visual references, not permission author
 - **Q19 assignment eligibility (awaiting approval):** Proposed approved-leave/unavailable hard blocks, off-shift/capacity warnings and reasoned Leader/Manager overrides remain unimplemented until approval. Login presence is not work availability; an Inactive Designer may still be eligible where account, role, skills, scope and approved availability permit.
 
 Add RLS/API allowance and denial tests for the confirmed role, capability, identity, trial and sample rules. Test Q19 behavior only after the Owner approves it.
+
+## 15. Migration 0034 — Database access security fix (Round 32, 2026-12-23)
+
+**Problem (prior audit):** `customer_identity_signals` (business_name/email_domain/phone/address identity PII) and `partner_order_items` (partner-order ↔ order-item linkage) had RLS disabled and full table grants to `anon`/`authenticated`, exposing them to any direct PostgREST query.
+
+**Fix (0034_security_protect_identity_signals_and_partner_order_items.sql, forward-only):**
+- Enable RLS on both tables.
+- `REVOKE ALL` from `anon` and `authenticated`; `anon` has zero access; `authenticated` retains SELECT only.
+- Add one read-only Admin review policy per table (`USING (public.is_admin())`). Non-Admin authenticated users see 0 rows via RLS.
+- Writes remain restricted to trusted server-side SECURITY DEFINER / service_role operations (postgres owner and service_role are BYPASSRLS) that validate the acting user: `create_customer_account[_at_signup]` (writes signals), `partner_order_items_match_order` / `partner_order_sent_guard` (guards). No authenticated write path exists.
+- `customer_identity_group_members` contains only group/account IDs, but the relationship itself is sensitive internal business-identity mapping. Its live policy/grants were separately found to permit broad authenticated access; see §16 for the forward-only Admin-read-only correction. Do not treat the absence of direct PII columns as public/customer-safe.
+
+**Tests (tests/security-no-rls-tables.test.mjs, 28 assertions, 0 failed)** — using authenticated users (anon key + password), NOT service_role, to prove denials:
+- anon/customer/Manager/production/Support cannot read either table (0 rows / permission denied); Admin CAN review both.
+- customer and Admin INSERT/UPDATE/DELETE on both tables denied (writes via definer only).
+- Regression: `create_customer_account` (authenticated definer) and `create_customer_account_at_signup` (service definer) still write signals; service_role can still read/insert (BYPASSRLS intact).
+
+**Remaining:** none for these two tables. Do not start identity-verification or role-system expansion until this security correction is completed (it is now complete).
+
+## 16. Internal identity-group membership access (migration 20261223140947)
+
+`customer_identity_group_members` links customer accounts to a shared provisional or confirmed business-identity group. Although its columns are IDs only, the mapping reveals which accounts are associated with the same business identity and is therefore internal identity data.
+
+The forward-only migration `20261223140947_harden_customer_identity_group_members.sql`:
+- Keeps RLS enabled and removes every existing policy on this table before creating the replacement policy, preventing a permissive legacy policy from combining with the new rule.
+- Revokes table-level and column-level privileges from `PUBLIC`, `anon` and `authenticated`, then grants `SELECT` to `authenticated` only.
+- Grants authenticated read access only when `public.is_admin()` is true. Customers, Managers, Support and production staff receive no rows.
+- Defines no authenticated INSERT, UPDATE or DELETE policy. Even an authenticated Admin cannot directly mutate the mapping through the Data API.
+- Preserves trusted server-side identity operations (including the `SECURITY DEFINER` account-provisioning RPCs and service-role maintenance paths); these must continue to validate their own actor and business rules.
+
+The application source has no direct `src/` query to this join table; existing test fixtures that inspect or clean it use the service client. The new integration test `tests/security-identity-group-members.test.mjs` checks Admin-only read, denials for anon/customer/Manager/production/Support, denials for direct writes including Admin, and continued operation of the authenticated `create_customer_account` definer path.
+
+**Verification status:** migration and test are prepared locally. Live application and live integration-test results are pending because the configured Meridian database hostname failed DNS resolution (`ENOTFOUND`) during this run. Do not describe this migration as applied until the correct Meridian database confirms it in its migration ledger and the live tests pass.
