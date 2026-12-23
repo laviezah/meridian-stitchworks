@@ -422,18 +422,6 @@ export function PatchStudio3D() {
   return (
     <section id="studio-3d" className="py-16 lg:py-24 bg-white border-b border-[#0F233F]/12">
       <div className="max-w-7xl mx-auto px-6 lg:px-10">
-        <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 mb-8">
-          <div className="max-w-2xl">
-            <p className="text-xs font-semibold text-[#B22234] mb-2">Interactive 3D Construction Studio</p>
-            <h2 className="font-display text-3xl sm:text-4xl font-bold tracking-tight text-[#0F1B2D] [text-wrap:balance]">
-              Inspect stitch relief, backing, and border tolerances in 3D.
-            </h2>
-          </div>
-          <p className="text-sm text-[#425166] max-w-md leading-relaxed">
-            Drag to orbit around the red, white, and navy patch assembly. Separate the physical layers
-            below to inspect how adhesive backing, twill substrate, underlay, satin relief, and merrowed edges stack.
-          </p>
-        </div>
 
         {/* Dedicated 3D Viewport with Zero-Occlusion Bottom Control Dock */}
         <div
