@@ -311,12 +311,11 @@ try {
   ok('free trial after automatic used, no reason -> 400', ft4.status === 400, 'got ' + ft4.status + ' ' + JSON.stringify(ft4.body));
   const qrE8 = await mkReqCat('digitizing');
   const ft5 = await api(`/api/manager/quote-requests/${qrE8}/quote`, { method: 'POST', cookie: m1, body: { lines: [{ description: 'Discretionary free', quantity: 1, unit_price: 0, pricing_mode: 'free_trial', service_category: 'digitizing' }], discretionary_reason: 'Customer asked; discussed' } });
-  const discGrant = await admin.from('trial_grants').select('id').eq('grant_type', 'discretionary').eq('account_id', accA).maybeSingle();
-  ok('free trial with discretionary reason -> 201 + discretionary grant', ft5.status === 201 && ft5.body?.total === 0 && !!discGrant.data, 'got ' + ft5.status + ' ' + JSON.stringify(ft5.body));
+  ok('free trial with discretionary reason -> 400 rejected (no discretionary path)', ft5.status === 400, 'got ' + ft5.status + ' ' + JSON.stringify(ft5.body));
 
-  // E. Bypass: a PROVISIONAL (unconfirmed identity) account must NOT receive an
-  //    automatic welcome trial (requires confirmed identity per 0021); a discretionary
-  //    grant with a reason is still allowed. This proves the confirmed-only gate.
+  // E. Bypass: a PROVISIONAL (unconfirmed identity) account must NOT receive any
+  //    free trial — no automatic welcome (requires confirmed identity) and no
+  //    discretionary grant (removed in Part 4). This proves the confirmed-only gate.
   const cust3 = await mkUser('cust3');
   users.cust3 = cust3;
   const cust3c = await signInClient(cust3.email);
@@ -336,7 +335,7 @@ try {
   ok('provisional account got no automatic welcome grant', !autoGrantC.data, 'got ' + JSON.stringify(autoGrantC.data));
   const qrB2 = await mkReqC();
   const dt = await api(`/api/manager/quote-requests/${qrB2}/quote`, { method: 'POST', cookie: m1, body: { lines: [{ description: 'Discretionary provisional', quantity: 1, unit_price: 0, pricing_mode: 'free_trial', service_category: 'digitizing' }], discretionary_reason: 'Manual review approved' } });
-  ok('provisional account free trial WITH discretionary reason -> 201', dt.status === 201, 'got ' + dt.status + ' ' + JSON.stringify(dt.body));
+  ok('provisional account free trial WITH discretionary reason -> 400 rejected (no discretionary)', dt.status === 400, 'got ' + dt.status + ' ' + JSON.stringify(dt.body));
 
   // D. Idempotent accept: a repeat/race accept returns the same order, one order total.
   const qrE9 = await mkReqCat('patches');

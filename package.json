@@ -19,7 +19,11 @@
     "test:e2e:api": "node tests/api-e2e.test.mjs",
     "test:e2e:signup": "node tests/signup-e2e.test.mjs",
     "test:signup:unit": "node --experimental-strip-types tests/signup-recovery.test.mjs",
-    "test": "npm run check && astro build && node scripts/verify-dist.mjs"
+     "test:signup:rpc:security": "node tests/signup-rpc-security.test.mjs",
+      "test:welcome:trial": "node tests/welcome-trial.test.mjs",
+       "test:quote:immutability": "node tests/quote-immutability.test.mjs",
+        "test:quote:accept": "node tests/quote-accept.test.mjs",
+        "test": "npm run check && astro build && node scripts/verify-dist.mjs"
   },
   "dependencies": {
     "@astrojs/check": "^0.9.4",

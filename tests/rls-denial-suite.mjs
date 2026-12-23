@@ -83,8 +83,18 @@ async function chain(accountId, ownerUid, { withStaffJob = false, staffJob = fal
 const A = await chain(accA, ids.custA.uid, { withStaffJob: true, file: true });
 const B = await chain(accB, ids.custB.uid, { withStaffJob: false, file: true });
 
-// a discretionary trial grant under accA (manager-scoped select)
-await svc.from('trial_grants').insert({ account_id: accA, grant_type: 'discretionary', granted_by: ids.mgr.uid, reason: 'test', quote_version_item_id: null });
+// an automatic_welcome grant under accA, created server-side via the definer redeem
+// (0024: no direct INSERT policy; grants are only created for confirmed identities).
+// The manager should see it via the manager-scoped SELECT policy. Discretionary is blocked in 0024.
+{
+  const { data: grpRow } = await svc.from('customer_identity_group_members')
+    .select('group_id').eq('account_id', accA).limit(1).single();
+  if (grpRow) {
+    await svc.from('customer_identity_groups').update({ status: 'confirmed' })
+      .eq('id', grpRow.group_id).eq('status', 'provisional');
+    await svc.rpc('redeem_automatic_welcome', { p_account_id: accA, p_quote_version_item_id: null });
+  }
+}
 
 const mgrC = await signin('mgr');
 const staffC = await signin('staff');
@@ -114,7 +124,11 @@ ok('custA CANNOT see account B quotes', (await countWhere(custAC, 'quote_request
 console.log('\n--- Manager (assigned account accA only) ---');
 ok('mgr sees accA quotes', await countWhere(mgrC, 'quote_requests', 'account_id', accA) >= 1);
 ok('mgr CANNOT see accB quotes', (await countWhere(mgrC, 'quote_requests', 'account_id', accB)) === 0);
-ok('mgr sees accA discretionary trial grant', (await countWhere(mgrC, 'trial_grants', 'account_id', accA)) >= 1);
+ok('mgr sees accA automatic_welcome trial grant', (await countWhere(mgrC, 'trial_grants', 'account_id', accA)) >= 1);
+// manager cannot create a discretionary grant (blocked by 0024: no insert policy + trigger)
+const discIns = await mgrC.from('trial_grants').insert({ account_id: accA, grant_type: 'discretionary', granted_by: ids.mgr.uid, reason: 'nope', quote_version_item_id: null });
+ok('manager cannot create a discretionary grant (blocked, 0024)', !!discIns.error, JSON.stringify(discIns?.error?.message));
+ok('no discretionary grant exists for accA', (await svc.from('trial_grants').select('id').eq('account_id', accA).eq('grant_type', 'discretionary')).data.length === 0);
 ok('mgr CANNOT see accB trial grants', (await countWhere(mgrC, 'trial_grants', 'account_id', accB)) === 0);
 {
   // try to insert a partner order for an accB order -> should be rejected by RLS

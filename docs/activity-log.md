@@ -4,6 +4,53 @@ Running record of work completed each round. Update this file at the end of ever
 round so the current state is always visible. Append a new entry; do not delete
 history. Entry order is newest at the top.
 
+## Round 31 — 2026-12-23 — Part 10: Order Replacement Lineage (Migrations 0030–0033)
+
+**Goal**
+Implement the documented-but-gated Q5 full-replacement path: immutable `order_relationships` table linking a replacement Order to its original, a canonical no-charge `create_replacement_order` SECURITY DEFINER function that respects the accepted-Quote-Version-to-Order invariant, and all supporting schema changes. Admin or the assigned Manager authorizes; replacement Order created through the canonical accepted-quote path (new quote version, accepted internally, total=0, pricing_mode='replacement'); original Order preserved unchanged.
+
+**Schema & Function (forward-only migrations)**
+- **0030_order_replacement_lineage.sql**: `order_relationships` table (replacement_order_id UNIQUE, original_order_id, replacement_type='full_replacement', reason, authorized_by, created_at; FKs to orders, same-account trigger, RLS for Admin/Manager/Customer). `pricing_mode='replacement'` added to quote_version_items and order_items with zero-amount constraints. `create_replacement_order(p_original_order_id, p_reason, p_actor)` SECURITY DEFINER — creates draft replacement quote version on original quote, copies items as replacement (zero amounts), transitions to sent, accepts internally (bypassing customer actor), creates replacement Order + items (total=0), links via order_relationships, audits. Authorization: actor must be Admin (system role) OR active Manager assigned to the original Order's account.
+- **0031_fix_replacement_order_draft_flow.sql**: Fix quote_version_items_freeze trigger issue — create replacement quote version as draft, insert items, then transition to sent (draft→sent allowed).
+- **0032_fix_order_unique_quote_version.sql**: Change orders unique constraint from `quote_id` to `quote_version_id` (one Order per accepted version, allowing multiple Orders per quote for replacements).
+- **0033_fix_replacement_authorization.sql**: Fix SECURITY DEFINER authorization — explicit checks against user_role_assignments (admin key) and manager_client_assignments (active assignment for this account), not auth.uid() which reflects the caller's session in a DEFINER context.
+
+**Tests (order-replacement.test.mjs, 12 assertions)**
+Admin creates replacement ✓; assigned Manager creates replacement ✓; Customer denied ✓; random user denied ✓; unassigned Manager denied ✓; non-existent original denied ✓; multiple replacements create distinct Orders/versions ✓; replacement items mirror original structure with zero pricing ✓; order_relationships RLS (Admin sees all) ✓; quote_version_items rejects non-zero replacement amount ✓; order_items rejects non-zero replacement amount ✓.
+
+**Results (post-0033, live)**: 231 assertions across 9 suites, 0 failed, 0 skipped (replacement 12 added); build SUCCESS; check 0 errors (53 hints).
+
+**Files**: supabase/migrations/0030–0033; tests/order-replacement.test.mjs; docs/security.md (Q5 replacement controls already documented), architecture.md (order_relationships cardinality), implementation-plan.md (migration list + verified count), activity-log.md.
+
+**Boundaries**: No commit/push/deploy. All prior rounds' decisions preserved. Existing changes preserved.
+
+---
+
+## Round 30 — 2026-12-23 — Part 9: Secure Order Updates (Migration 0029)
+
+**Goal**
+Ensure an accepted Order cannot be modified in a way that changes its original commercial agreement, while preserving legitimate operational status transitions. Inspect the `orders` schema/triggers/policies/grants and every writer; protect immutable commercial data with database enforcement; add a forward-only migration if needed; test; update docs; run regressions; no commit/push/deploy.
+
+**Inspection**
+- `orders` columns: id, quote_id, quote_version_id, account_id, status, total, created_at, updated_at. Constraints: status check, total >= 0, FKs (quote_version_id+quote_id → quote_versions, account_id → customer_accounts, quote_id → quotes), unique quote_id. Only trigger: orders_set_updated_at (no immutability trigger).
+- Policies: orders_select (r, authenticated, account_visible) and orders_update (w, authenticated, account_manageable). Table/column UPDATE grants covered EVERY column including total/account_id/quote_id/quote_version_id — a Manager of an account could rewrite the accepted commercial agreement (latent hole). No app/RPC/test updates Orders (only accept_quote/definer inserts). account_manageable = Admin + assigned Manager (customers are visible but not manageable).
+
+**Fix (0029_order_update_restriction.sql, forward-only)**
+- Column privileges: revoke table/column UPDATE on commercial/identity columns (account_id, quote_id, quote_version_id, total, id, created_at, updated_at) from authenticated/anon; grant UPDATE(status) only. Authenticated can no longer touch commercial fields (permission denied).
+- BEFORE UPDATE trigger orders_immutable_guard: raises if a non-privileged context (not postgres/service_role/a definer) changes account_id/quote_id/quote_version_id/total — defense in depth + invariant surviving grant widening. Trusted server contexts retain scoped server-side correction.
+- orders_update RLS policy retained for row access: manageable accounts may update operational status; customers/other managers denied. Legitimate status transitions preserved (no existing functionality lost — no app/RPC updates Orders).
+
+**Tests (quote-accept.test.mjs section 6, 11 assertions)**
+Manager cannot change total/quote_version_id/account_id (denied by privilege, not FK); unauthorized user cannot modify (RLS); manager can still transition status (in_production); commercial fields intact after; items still match; accept still correct. Accept suite now 38/38.
+
+**Results (post-0029, live)**: 219 assertions across 8 suites, 0 failed, 0 skipped (accept 38); build SUCCESS; check 0 errors.
+
+**Files**: supabase/migrations/0029_order_update_restriction.sql; tests/quote-accept.test.mjs (section 6); docs/security.md, architecture.md, implementation-plan.md, activity-log.md.
+
+**Boundaries**: No commit/push/deploy. Rounds 21–29 decisions preserved. Existing changes preserved.
+
+---
+
 ## Round 29 — 2026-12-23 — Read-Only API, Migration, RLS and Test Audit
 
 **Goal and scope**
@@ -48,9 +95,11 @@ The project URL configured in the local ignored environment file identifies a Su
 
 **Test coverage observed**
 - `tests/rls-denial-suite.mjs` tests Customer A/B, Manager, generic Production and Admin. It uses the service client to seed Orders from draft Quote Versions; it does not test that an authenticated Manager is denied direct Order creation from a draft/sent quote.
-- No tests were found for Leader vs Designer access, exactly-one-active-role enforcement, Support case scoping/release, direct mutation of sent Quote Versions, duplicate-business signup holds, rejection of discretionary/repeat trials, or replacement-order lineage/authorization.
+- `tests/quote-accept.test.mjs` (0027, extended by 0028) now covers the direct-insert restrictions at the API/DB boundary: an authenticated Manager is denied direct Order insertion (count 0 before acceptance) and direct Order Item insert/update; the canonical `accept_quote` still creates exactly one Order with the correct Quote Version/account and matching Order Items, and retry is idempotent.
+- `tests/quote-immutability.test.mjs` (0025) and `tests/welcome-trial.test.mjs` (0024) now cover sent-Quote-Version immutability and discretionary/repeat-trial rejection, respectively.
+- Leader vs Designer access, exactly-one-active-role enforcement, Support case scoping/release, duplicate-business signup holds, and replacement-order lineage/authorization remain untested (replacement-order lineage is a documented design gate, not implemented).
 - Safe unit tests run during this audit: `npm run test:manager:pure` passed 14/14; `npm run test:signup:unit` passed 6/6. These test Manager transition logic and signup recovery behavior only; they do not close the gaps above.
-- DB integration/RLS suites were not run because they create/delete test users and records, and the live project was not accessible for read-only catalog verification.
+- Post-0024/0025/0026/0027/0028 full regression runs against the live project and passes: signup:unit 6/6, signup RPC security 12/12, welcome 19/19, quote immutability 24/24, quote accept 28/28, rls 28/28, manager:db 22/22, api e2e 72/72 — 211 passed, 0 failed, 0 skipped; production build SUCCESS; typecheck 0 errors.
 
 **Next implementation order**
 1. Secure signup RPC: remove unnecessary authenticated execution from the service-only signup function or enforce `auth.uid() = p_user_id`; implement duplicate matching/verification hold before account and membership creation; provide auditable Admin resolution; enforce one business/account and one trial entitlement.
@@ -64,6 +113,16 @@ The project URL configured in the local ignored environment file identifies a Su
 - No application code, migrations, database rows, environment values, secrets, deployment or DNS were changed.
 - No commit or push. Existing dirty/staged application files were preserved.
 - Documentation-only activity-log entry added to preserve this audit record.
+
+**Resolution status (post 0024–0029)**
+- `0024_welcome_trial_discretionary_blocked`: discretionary and repeat welcome trials rejected; welcome-trial 19/19.
+- `0025_quote_immutability_triggers`: sent Quote Versions immutable in PostgreSQL and draft-scoped RLS on quote version items; quote-immutability 24/24. This closes the audit's "sent version / draft updates" gap.
+- `0026_quote_accept_hardening`: `accept_quote` requires a sent, unexpired, current Quote Version and is idempotent; quote-accept and API e2e pass.
+- `0027_order_creation_restriction`: **the direct Order insertion vulnerability** — `0017` granted an authenticated `orders_insert` policy (WITH CHECK `account_manageable(account_id)`) with no requirement that the referenced Quote Version be accepted, so an authenticated Manager could insert Orders directly, bypassing the accepted-quote requirement. **Correction:** the `orders_insert` policy was dropped (and the old audit's related order-version-mutation and order-line-item gaps addressed); only `orders_select`/`orders_update` remain for authenticated. `accept_quote` (SECURITY DEFINER) remains the sole canonical Order-creation path. quote-accept 28/28 proves: Manager direct insert → order count 0 → accept → exactly 1 Order with correct Quote Version/account and matching Order Items → retry returns the same idempotent Order; no function/API inserts Orders except `accept_quote` (verified via `pg_proc` and `src/` scans).
+- `0028_order_items_restriction`: **the related order-line-item bypass** — the old audit's `order_items_insert` (authenticated, WITH CHECK `account_manageable`) let a Manager insert/update order line items directly, bypassing `accept_quote`. **Correction:** dropped the authenticated `order_items_insert/update/delete` policies (only `order_items_select` remains for authenticated; `accept_quote`/definer and the service role are unaffected). quote-accept 28/28 includes direct Order Item insert/update denial.
+- `order_relationships` replacement-lineage model: remains a **documented design gate, NOT implemented** — no table, creation operation/API, RLS policy or replacement-specific test; gated behind the canonical no-charge authorization design. Not marked completed.
+- `0029_order_update_restriction`: an accepted Order's commercial fields (`account_id`, `quote_id`, `quote_version_id`, `total`) made DB-immutable — revoked authenticated UPDATE on those/identity columns (granted `UPDATE(status)` only) and added the `orders_immutable_guard` BEFORE UPDATE trigger (non-privileged contexts rejected); operational `status` transitions preserved for manageable accounts; no app/RPC updates Orders. quote-accept 38/38 proves manager cannot change total/version/account (privilege, not FK), unauthorized cannot modify (RLS), and legitimate status transitions still work.
+- Rounds 21–29 decisions are preserved unchanged; this block only records closure status and the 0027/0028/0029 corrections.
 
 ---
 
@@ -79,7 +138,7 @@ The full raw transcripts for both named chat threads were not present as standal
 - The documentation set preserves one application, one database, one authoritative business record per concept and one validated domain write path. `docs/README.md` identifies the product, architecture, security, production, notification and delivery-plan authorities; `architecture.md` §1.1 and `implementation-plan.md`'s single-source-of-truth acceptance checks make the rule testable.
 - The platform specification and companion docs retain the quote-first lifecycle, Manager → Leader → Designer assignment, Leader completeness check → Manager final approval → Support publication of the exact approved version, one primary staff role, customer-account membership, verified-business trial rules, email-intake verification, private-file controls, role/client scoping and outsourced patch receiving/QC.
 - The usability standard applies to all workspaces and roles, including people less comfortable with complex software; it requires plain language, visible next actions, large readable controls, responsive desktop/tablet/mobile layouts, keyboard/accessibility behavior and usability checks with representative users. Added G6 to the product goals so this is also explicit in the product authority.
-- Q5's chosen behavior is settled: small edits retain the original OR; a last-resort full replacement uses a new OR linked to the original and is not automatically a new sale or charge. The architecture previously described the link but did not name a canonical relationship record; added immutable `order_relationships` lineage and same-account, non-mutability and access-scope rules, with implementation and security tests.
+- Q5's chosen behavior is settled: small edits retain the original OR; a last-resort full replacement uses a new OR linked to the original and is not automatically a new sale or charge. The architecture described the link but did not name a canonical relationship record; this round added the `order_relationships` data model, cardinality and same-account, non-mutability and access-scope rules as a documented design. It is NOT implemented: no `order_relationships` table, creation operation/API, RLS policy or replacement-specific test exists, and replacement creation remains gated behind the canonical no-charge authorization mechanism (see Still gated).
 
 **Still gated**
 - Define the authorization mechanism for a no-charge quality replacement while preserving the accepted-Quote-Version-to-Order invariant. The new OR/reference treatment is settled; do not bypass canonical acceptance or directly insert an Order.
@@ -421,6 +480,117 @@ Read the full contents of the attached December 20 WhatsApp summary ZIP, interpr
 - `docs/notifications.md`
 - `docs/implementation-plan.md`
 - `docs/activity-log.md` (this entry)
+
+---
+
+## Part 8 — Integration verification & reconciliation (2026-12-23)
+
+**Goal:** Verify the full lifecycle (`Signup → Business Verification → Customer Account → Quote Request → Sent Quote → Acceptance → Order` + one-time Digitizing Free trial); check constraints/FKs, RLS/grants, RPC permissions/SECURITY DEFINER, pending-applicant restrictions, duplicate-business prevention, quote immutability, order-creation restrictions, concurrency/idempotency; run unit/integration/RLS tests; report honestly; reconcile docs; `git diff --check`; final report.
+
+**Test suite — ALL GREEN (197 assertions, 0 failures):** signup:unit 6/6 · signup rpc security 12/12 · welcome trial 19/19 · quote immutability 24/24 · quote accept 20/20 · rls 28/28 · manager:db 22/22 · API E2E 72/72. Build gate (`npm run test`: check + build + verify-dist) SUCCESS · `npm run check` 0 errors · `git diff --check` clean (only pre-existing LF/CRLF warnings). Working tree preserved (no commit/push, per operator preference).
+
+**Invariants probed (confirmed):**
+- **RPC execute holders:** `accept_quote`, `save_quote_draft`, `redeem_automatic_welcome`, `create_customer_account_at_signup` → postgres + service_role only (anon/authenticated revoked). `create_customer_account` requires `auth.uid()` (anon grant harmless — raises "not authenticated") and does duplicate-business matching. `create_customer_account_at_signup` validates user+profile, idempotent per user, duplicate-aware (service-only; Part 1).
+- **RLS enabled** on all key tables (quote_versions, quote_version_items, orders, quote_requests, trial_grants, customer_identity_groups, customer_accounts).
+- **Constraints:** `orders.order_one_per_quote(quote_id)` + `orders_one_per_quote_version`; `trial_grants` one-automatic_welcome-per-group unique; `customer_accounts_code_key` unique; 0025 immutability triggers; 0026 accept expiry gate; 0027 order-creation restriction.
+- **Pending/duplicate:** signup RPC hardened (service-only, validates user+profile, idempotent/duplicate-aware); welcome requires confirmed identity group (redeem confirmed-only, Part 4); account creation requires auth.
+
+**0027 finding + fix:** the `orders_insert` policy granted INSERT to `authenticated` (WITH CHECK `account_manageable`), letting a Manager insert an Order directly for a managed account — bypassing the accepted-quote requirement. Dropped it (0027); orders now only via `accept_quote`/definer/service (no app code inserts directly). New test: manager cannot INSERT an Order directly (blocked), accept via definer still works.
+
+**Doc reconciliation:** platform-spec/architecture/security/implementation-plan are consistent with the implemented behaviors (immutable sent versions, one welcome trial, expiry, idempotent accept, orders tied to the accepted version); activity-log updated with Parts 4/5/7/8. No stale contradictions found; 0024–0027 referenced. Added an implementation-status note to implementation-plan.
+
+**Remaining / known limitations:** the 10 successful-signup E2E cases (Round 19) remain blocked by the Supabase Auth IP rate limit — an environment limitation, not a failure; they require a dedicated isolated Supabase test project with independent Auth limits. No commit/push; test/dev only, not production.
+
+**Next:** deploy/promote 0023–0027 to production only with explicit authorization; optional: extend the isolated-test-project setup to unblock the 10 signup E2E cases.
+
+---
+
+## Part 7 — Quote Acceptance tail (2026-12-23)
+
+**Goal:** Harden `accept_quote` — quote belongs to the correct customer account; concurrent acceptance cannot create duplicate Orders; acceptance + Order creation in one transaction; retries return the existing Order; actor identity cannot be forged through the privileged RPC; locking + server-side authz. Test success / unauthorized / expiry / concurrency. Preserve functionality.
+
+**Fix (migration `0026_quote_accept_hardening.sql`, applied; forward-only — replaced `accept_quote`):**
+- Keeps the `SELECT … FOR UPDATE` lock on the quote request (serializes concurrent accepts), the `p_actor == submitted_by_profile_id` check, and the existing-Order idempotency (returns the existing Order by `quote_id` on retry/race).
+- Acceptance + version→accepted + request→converted_to_order + order + order_items + audit all in **one transaction** (single function body).
+- NEW **expiry gate**: if the sent current version's `expires_at <= now()` → raise `22023 'Quote has expired.'` (the API maps 22023→409). Quotes with null/future `expires_at` still accept (happy path unchanged).
+- Explicit ownership: the order is built from the request's `account_id` and the quote's current version (`quote.quote_request_id = p_request_id`), so it cannot attach to a different customer/quote. Unique backstops `orders.order_one_per_quote(quote_id)` and `orders_one_per_quote_version` retained.
+- Actor cannot be forged: the RPC is `service_role`-only; the API (`respond.ts`) passes the **session** user id (not a body field), and a direct authenticated call with a forged actor is denied.
+
+**Tests (`tests/quote-accept.test.mjs`, new; npm `test:quote:accept`):** 18 assertions over HTTP (`POST /api/quote/[id]/respond` accept) + direct RPC — success with correct order ownership (quote/account/version/total) and copied line items, version accepted + request converted; retry → same Order, `idempotent`, no duplicate; non-submitter → 403 + no order, and direct RPC by authenticated non-submitter with forged actor denied (service-only); expired quote → 409 + no order; concurrent (parallel) accepts → both 200, **same order_id, exactly one order, at least one idempotent**. **18/18 pass.**
+
+**Verified (real output):** quote-accept 18/18 · `test:e2e:api` 72/72 (happy + idempotent accept still pass) · quote-immutability 24/24 · `test:rls` 28/28 · welcome 19/19 · signup:unit 6/6 · signup rpc security 12/12 · build OK.
+
+**Files changed:** `supabase/migrations/0026_quote_accept_hardening.sql` (new, applied), `tests/quote-accept.test.mjs` (new), `package.json` (`test:quote:accept`). No commit/push; test/dev only, not production.
+
+**Next:** Part 8 — Integration verification of the full lifecycle (`Signup → Business Verification → Customer Account → Quote Request → Sent Quote → Acceptance → Order` + one-time Digitizing Free trial), constraints/FKs, RLS/grants, RPC permissions/SECURITY DEFINER, pending-applicant restrictions, duplicate-business prevention, quote immutability, order-creation restrictions, concurrency/idempotency; run unit/integration/RLS tests; report failed/skipped/unavailable honestly; reconcile `docs/platform-spec.md`, `docs/architecture.md`, `docs/security.md`, `docs/implementation-plan.md`, `docs/activity-log.md`; `git diff --check`; inspect working tree; final report.
+
+---
+
+## Part 5 — Quote Version Immutability (2026-12-23)
+
+**Goal:** Enforce in PostgreSQL — authorized Managers can edit DRAFT versions; sending freezes commercial details + line items; ACCEPTED versions are permanently immutable; declined/superseded are immutable historical records; revisions create NEW versions instead of editing sent ones.
+
+**Fix (migration `0025_quote_version_immutability.sql`, applied; forward-only):**
+- `quote_versions_freeze` BEFORE UPDATE: **accepted** fully immutable (any column); **declined/expired/superseded** immutable historical; **sent** commercial details frozen (only terminal transitions accepted/declined/expired/superseded with no commercial change, or no-op); **draft** editable (incl. draft→sent to send). DELETE not blocked in the trigger so referential-cascade cleanup works — authenticated DELETE of non-drafts is denied by draft-only RLS instead.
+- `quote_version_items_freeze` BEFORE INSERT OR UPDATE: line items frozen once their version leaves draft (cannot add/modify lines on sent/accepted). DELETE deferred to cascade + draft-only RLS for authenticated.
+- `supersede_sent_on_revision` AFTER INSERT: a new DRAFT version supersedes the prior SENT version (never ACCEPTED) → revisions create new versions, old sent stays historical.
+- RLS: dropped the permissive PUBLIC write policies on `quote_versions`/`quote_version_items`; added **draft-scoped** policies for authenticated (update draft→sent, delete draft only, items draft-only). `service_role`/SECURITY DEFINER still bypass RLS for the send/accept/save paths, but the UPDATE/INSERT triggers fire for them and enforce immutability — so even a direct privileged UPDATE of a sent/accepted version is rejected.
+
+**Tests (`tests/quote-immutability.test.mjs`, new; npm `test:quote:immutability`):** 24 assertions — authenticated assigned MANAGER cannot UPDATE/flip-status/INSERT/UPDATE/DELETE SENT or ACCEPTED commercial/items (verified by re-reading, since RLS denies UPDATE via 0 rows); SERVICE direct UPDATE/INSERT of SENT/ACCEPTED commercial/items blocked by the TRIGGER (defence beyond RLS); accept via the normal definer path still creates the order; MGR can UPDATE draft totals and INSERT draft items; revision supersedes prior SENT (superseded commercial frozen). **24/24 pass.**
+
+**Verified (real output):** quote-immutability 24/24 · `test:e2e:api` 72/72 (send/accept/revision/manager-edit/idempotent-accept all still pass) · `test:rls` 28/28 · welcome 19/19 · signup:unit 6/6 · signup rpc security 12/12 · `npm run check` 0 errors.
+
+**Files changed:** `supabase/migrations/0025_quote_version_immutability.sql` (new, applied), `tests/quote-immutability.test.mjs` (new), `package.json` (`test:quote:immutability`). No commit/push; test/dev only, not production.
+
+**Notes:** sent→accepted status transition remains permitted for service/definer (used by `accept_quote`) and blocked for authenticated via RLS (direct accept bypass); Part 7 hardens accept (idempotency/concurrency/forgery). DELETE immutability relies on cascade + draft-only RLS (triggers don't block DELETE to keep cascade cleanup intact).
+
+**Next:** Part 7 — Quote Acceptance tail (concurrent acceptance → no duplicate Orders, single transaction, retries return existing Order, no actor forgery via privileged RPC, locking + server-side authz; test success/unauthorized/expiry/concurrency).
+
+---
+
+## Part 4 — One Welcome Free Trial (2026-12-23)
+
+**Goal:** Enforce at DB level — one welcome free trial per verified (confirmed) business, digitizing only, one eligible design, no second/discretionary trial, no Vector/Patch trials; multiple employees share the business entitlement; concurrent redemption safe; historical records preserved; normal accept→Order workflow intact.
+
+**Fix (migration `0024_one_welcome_trial.sql`, applied to test/dev; forward-only):**
+- **BEFORE INSERT trigger** `trial_grants_block_discretionary_trg` on `trial_grants` raises on any new `discretionary` grant — the discretionary-grant path is removed at the DB level. **Historical discretionary rows preserved** (trigger is INSERT-only; 4 pre-existing rows untouched — reported as historical records).
+- Dropped `trial_grants_insert_manager_admin` policy (no manager/authenticated INSERT); `redeem_automatic_welcome` revoked from anon/authenticated → **service_role only** (closes the 0021 grant leak).
+- `trial_grants.quote_version_item_id` FK → `ON DELETE SET NULL` so the consumed one-time welcome grant persists when a draft item is replaced (no re-claim / no FK block).
+- Replaced `redeem_automatic_welcome`: confirmed-identity-only, **advisory-lock + unique-index on-conflict** (concurrency-safe), idempotent create-or-return, service_role only.
+- Replaced `save_quote_draft`: at most **one** `free_trial` line per business per draft; **carry-over reuse** when re-saving the draft that holds the welcome (legitimate re-save works, grant not duplicated); rejects a free line once the welcome is used elsewhere — with or without a `discretionary_reason` (no second/discretionary); digitizing-only enforced (existing constraints + explicit check). Kept the 5-arg signature and the normal quote→accept→Order flow.
+
+**Tests (`tests/welcome-trial.test.mjs`, new; npm `test:welcome:trial`):** 19 assertions — eligibility (first free digitizing grants one welcome), carry-over re-save reuses grant (no 2nd), second free line in new draft rejected (with and without discretionary reason), two free lines in one draft rejected, vector_art/patches free rejected, provisional rejected, normal priced quote unaffected, concurrent redemption yields exactly one grant. **19/19 pass.**
+- `tests/api-e2e.test.mjs`: two discretionary-expectation tests updated to 400 (no discretionary path).
+- `tests/rls-denial-suite.mjs`: fixture switched to an automatic_welcome grant via definer `redeem` (no direct insert policy) + 2 new assertions (manager cannot create discretionary; no discretionary exists for accA).
+
+**Verified (real output):** welcome 19/19 · `test:rls` 28/28 · `test:e2e:api` 72/72 · `test:signup:rpc:security` 12/12 (Part 1 regression) · `test:manager:db` 22/22 · `npm run check` 0 errors · build gate SUCCESS. Historical discretionary: **4 preserved**; `redeem` execute holders = postgres + service_role only.
+
+**Files changed:** `supabase/migrations/0024_one_welcome_trial.sql` (new, applied), `tests/welcome-trial.test.mjs` (new), `tests/api-e2e.test.mjs` (2 expectations → 400), `tests/rls-denial-suite.mjs` (fixture + 2 tests), `package.json` (`test:welcome:trial`). No commit/push; test/dev only, not production.
+
+**Next:** Part 5 — Quote Version Immutability.
+
+---
+
+## Part 1 — Secure the Signup RPC (2026-12-23)
+
+**Goal:** Harden `create_customer_account_at_signup` (SECURITY DEFINER provisioning RPC).
+
+**Problem found:** Migration 0020 granted EXECUTE to `anon`, `authenticated`, `postgres`, and `service_role`. Any anonymous or logged-in user could call the function directly with an arbitrary `p_user_id` and provision a customer account for that identity (the original vector). The legitimate path uses `service_role` only (the signup route calls it via the admin client — the sole caller).
+
+**Fix (migration `0023_harden_signup_rpc.sql`, applied to test/dev; forward-only):**
+- `revoke` EXECUTE from `anon`/`authenticated`/`public`; `grant` to `service_role` only — restricting privileged provisioning to the trusted server-side path.
+- Added validation: rejects when `p_user_id` is not in `auth.users` ("auth user not found") or has no `profiles` row ("profile not found for user") — cannot provision for arbitrary/non-existent/profile-less IDs.
+- Added idempotency: if the user already owns a customer account, return it instead of minting a duplicate.
+- Kept `security definer`, `search_path = public, pg_temp`, owner `postgres` (re-asserted via `alter ... owner to postgres`).
+- Did not alter the legitimate provisioning logic (account/membership/signals/duplicate-candidate/provisional group).
+
+**Tests (`tests/signup-rpc-security.test.mjs`, new; npm `test:signup:rpc:security`):** 12 assertions — anon denied (no account), authenticated customer denied from provisioning for an arbitrary victim id (no account, no id returned), service_role still provisions a valid user, rejects non-existent Auth user, rejects user with no profile, idempotent (repeat returns same account, one membership). **12/12 pass.**
+
+**Verified (real output):** security suite 12/12; `test:signup:unit` 6/6 (regression); `test:rls` 26/26 (regression); `npm run check` 0 errors (51 hints).
+
+**Files changed:** `supabase/migrations/0023_harden_signup_rpc.sql` (new, applied), `tests/signup-rpc-security.test.mjs` (new), `package.json` (added `test:signup:rpc:security`). No commit/push (operator preference); test/dev DB only, not production.
+
+**Next:** Part 4 — One Welcome Free Trial (trial_grants / redeem_automatic_welcome / save_quote_draft / discretionary-grant removal / provisional block / concurrency / tests).
 
 ---
 
