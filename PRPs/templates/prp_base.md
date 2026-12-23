@@ -67,8 +67,26 @@ GOTCHA: customer_account_memberships.role allows only owner/admin/user — other
 GOTCHA: Direct Postgres 5432 is blocked; use the Supabase pooler (aws-0-eu-central-1.pooler.supabase.com:6543, TLS) for DB queries/applies. `supabase db query` runs ONE statement per call (no multi-command); use an explicit transaction for multi-statement applies.
 GOTCHA: The migrations ledger (supabase_migrations.schema_migrations) can lag functionally-applied migrations — verify objects, not just the ledger, before re-applying.
 LIMIT: DB integration tests must target the isolated TEST Supabase project (never production); CI refuses to run them against production (fail-fast guard).
-NOTE: Project/CI uses npm (package-lock.json, npm ci). Operator prefers pnpm — if the project is migrated to pnpm (pnpm-lock.yaml), replace npm ci/npm run with pnpm install/pnpm run.
+NOTE: Project/CI uses npm (package-lock.json, npm ci) — the project is established on npm. Operator prefers pnpm, but stay on npm: do not introduce pnpm-lock.yaml or competing lockfiles. (If/when migrated to pnpm, replace npm ci/npm run with pnpm install/pnpm run.)
 ```
+
+---
+
+### Two-Level Security Verification (required — API tests alone are not sufficient)
+
+Every change touching authorization, input validation, or order/quote/customer data must be verified at BOTH levels, with recorded evidence for each:
+
+**Level 1 — Server/API:** authentication (who is calling), input validation (shape/types/required/format/cross-field), and customer/role authorization (ownership + role per route). A denial must return the contract error with NO side effects. Manual validation is acceptable (Zod is not a dependency); centralized schemas are optional, not a security substitute.
+
+**Level 2 — Database:** every SECURITY DEFINER RPC must independently authorize (never trust a caller's ownership claim), use safe privileges (no exposed tables/views, locked `search_path` qualifying `extensions.*`), and be backed by RLS/RLS-denial coverage on the underlying tables. A DB-level denial (RPC raises / RLS blocks) must hold even if the API layer is bypassed or misconfigured.
+
+**Per-surface matrix (fill for each touched surface):**
+
+| Surface | API denial (403/404, no leak) | DB/RPC denial (raise/RLS block, no side effects) | rls-denial-suite covers table? |
+|---|---|---|---|
+| [route or RPC] | [test id] | [test id] | [yes/no] |
+
+Passing API tests alone is NOT sufficient — a green API suite with a DB-level hole is a failure. Record both columns' evidence (file + test id) in the PRP.
 
 ---
 

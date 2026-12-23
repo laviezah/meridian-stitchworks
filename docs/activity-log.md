@@ -1623,3 +1623,21 @@ migration/deploy/commit.
 - `src/lib/customer-signup.ts` (held → 202 `pending_verification`, keeps Auth user, no cleanup/accountId)
 - `tests/signup-hold.test.mjs` (new), `tests/signup-recovery.test.mjs` (held-path unit test)
 - `package.json` (`test:signup:hold` script)
+
+
+## Round 35 — PRP 002 order/Quote both-level denial test coverage (audit, extended tests, verified; no code fix)
+
+**Gap (PRP 002 audit, task 1):** Order/Quote denial coverage existed only at the HTTP layer for some routes (notifications 401/404, manager review non-assigned/customer 403/404, respond non-owner 403/404, admin routes 403) but NOT for: `POST /api/quotes/request` cross-tenant (403+no row), `GET /api/quote/[id]` non-owner (404), `GET /api/manager/queue` non-manager 403 + cross-tenant isolation, and `POST .../quote/send` non-assigned manager 403+no-send. At the DB level, `notifications` RLS was enabled (0001) with policies (0001/0013) but was absent from the denial suite.
+
+**Source audit (task 1):** All four HTTP routes have correct ownership/role logic in source (submit checks membership before insert; view is RLS-scoped; queue is RLS-scoped + requireRole; send checks assigned_manager_profile_id). So these were **test-coverage gaps, not code holes** — no production/migration change warranted (PRP 002 task 4: no genuine hole found).
+
+**Extended tests (task 3):**
+- New `tests/order-quote-both-level.test.mjs` (Level 1 HTTP denials, spawns server): 11 assertions — submit cross-tenant 403 + no quote_request in the non-member account + own 201; view non-owner 404 + owner 200; queue non-manager 403 + manager sees ONLY assigned (accA not accB); send non-assigned manager 403 + no status change + assigned manager 200 quote_sent. `package.json` script `test:order-quote:both-level` added.
+- `tests/rls-denial-suite.mjs`: added 4 notifications RLS assertions (custB own-read; custA CANNOT read custB notification select_own; custA CANNOT mark read update_own; admin read-all select_admin) and restored a `.maybeSingle()` an over-eager patch had dropped (would have regressed an existing assertion). Now 32/32 (was 28).
+
+**Verified (real output)**
+- `tests/order-quote-both-level.test.mjs` → 11 passed, 0 failed.
+- `tests/rls-denial-suite.mjs` → 32 passed, 0 failed (incl. 4 new notifications assertions).
+- Full regression green: api-e2e 72/72, quote-accept 38/38, quote-immutability 24/24, rpc-auth-audit 20/20, manager-queue 22/22, manager-review 14/14, signup-hold 27/27, signup-rpc-security 12/12, welcome-trial 19/19, security-identity-group-members 15/15, order-replacement 12/12, security-no-rls-tables 28/28, signup-recovery 7/7, tier1-features 80/80. `npm run check` 0 errors (56 hints); build Complete. (The empty-RESULT lines in the first full pass were TAP-format grep artifacts — those tests pass with correct flags.)
+
+**Known / out of scope (pre-existing, NOT caused by this task):** `signup-e2e.test.mjs` shows 10 failures (e.g., signup success 400, no auth user/session, provisional groups, duplicate_candidate audit, trial grants). These are pre-existing — this task did not modify signup code/schema/tests; signup RPC security is green via signup-hold 27/27, signup-rpc-security 12/12, signup-recovery 7/7. signup-e2e needs separate investigation (out of PRP 002 scope). No commit/push/deploy (per operator preference); test/dev only.

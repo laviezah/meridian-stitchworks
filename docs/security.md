@@ -312,3 +312,16 @@ Tests: `tests/signup-hold.test.mjs` 27/27 (hold-before-create, domain-only not h
 ## 19. PRP 001 item 4 — expanded automated tests (trusted-path positives, 2026-12-24)
 
 Extended `tests/rpc-auth-audit.test.mjs` 15 -> 20 assertions by adding the trusted-path (allow) cases the audit had only proved as denials: **5b** `resolve_signup_hold` authenticated-ADMIN allow (proves the 0036 no-arg `is_admin()` fix on the intended path — signup-hold only used service_role), and **6b** `attach_artwork` member trusted-path success (member attaches own file; parent set). No production/migration changes (test-only). Full suite green on a clean sequential run (paused between tests to avoid DB contention): rpc-auth-audit 20/20, signup-hold 27/27, quote-accept 38/38, signup-rpc-security 12/12, no-rls-tables 28/28, identity-group-members 15/15, welcome-trial 19/19, quote-immutability 24/24; check 0 errors; build Complete. (no-rls-tables/welcome-trial showed transient dips only in a tight back-to-back loop — flakes, not regressions; each green on re-run.) No commit/push/deploy; test/dev only.
+
+
+## 20. PRP 002 order/Quote both-level denial test coverage (2026-12-24)
+
+**Scope:** the Order/Quote denial surface from the PRP 002 audit — HTTP routes and DB/RLS policies not yet covered by denial assertions.
+
+**Result — coverage gaps closed with tests only; no code/migration change (no genuine hole).**
+- HTTP (Level 1): `POST /api/quotes/request` cross-tenant (403 + no quote_request/items), `GET /api/quote/[id]` non-owner (404), `GET /api/manager/queue` non-manager (403) + cross-tenant isolation (manager sees only assigned accounts), and `POST .../quote/send` non-assigned manager (403 + no send) all have correct ownership/role logic in source. They were unasserted at the HTTP layer; now covered by new `tests/order-quote-both-level.test.mjs` (11/11).
+- DB/RLS (Level 2): `notifications` RLS was enabled (0001) with policies (0001/0013) but absent from the denial suite; now 4 assertions in `tests/rls-denial-suite.mjs` (own-read, cross-user read/update denials, admin read-all). Suite now 32/32 (was 28).
+
+**Verification:** order-quote-both-level 11/11; rls-denial-suite 32/32; full regression green (api-e2e 72/72, quote-accept 38/38, quote-immutability 24/24, rpc-auth-audit 20/20, manager-queue 22/22, manager-review 14/14, signup-hold 27/27, signup-rpc-security 12/12, welcome-trial 19/19, identity-group-members 15/15, order-replacement 12/12, no-rls-tables 28/28, signup-recovery 7/7, tier1 80/80). check 0 errors; build Complete. (Empty-RESULT lines in the first full pass were TAP-format grep artifacts — those tests pass with correct flags.)
+
+**Known / out of scope (pre-existing, not caused by this change):** `signup-e2e.test.mjs` has 10 pre-existing failures (signup success 400, no auth user/session, provisional groups, duplicate_candidate audit, trial grants). Not modified by this task (signup untouched); signup RPC security green via signup-hold 27/27, signup-rpc-security 12/12, signup-recovery 7/7. Needs separate investigation. No commit/push/deploy; test/dev only.

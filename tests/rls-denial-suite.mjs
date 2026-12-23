@@ -173,6 +173,19 @@ ok('admin reads partner costs', (await countWhere(adminC, 'partner_order_costs',
   ok('after ending accB assignment: CANNOT read accB customer_account again', !(await mgrC.from('customer_accounts').select('id').eq('id', accB).maybeSingle()).data);
   ok('after ending accB assignment: CANNOT read accB quote_requests again', (await mgrC.from('quote_requests').select('id').eq('account_id', accB).maybeSingle()).data == null);
 
+  // --- notifications RLS (uncovered table; RLS enabled 0001 + policies 0001/0013) ---
+  const notifIns = await svc.from('notifications')
+    .insert({ recipient_profile_id: ids.custB.uid, event_key: 'rls-test', channel: 'in_app', status: 'queued', dedupe_key: 'rls-' + TAG, payload: {} })
+    .select('id').single();
+  if (notifIns.error) throw new Error('notifications fixture: ' + notifIns.error.message);
+  const notifId = notifIns.data.id;
+  ok('custB can read own notification', (await countWhere(custBC, 'notifications', 'id', notifId)) === 1);
+  ok('custA CANNOT read custB notification (RLS select_own)', (await countWhere(custAC, 'notifications', 'id', notifId)) === 0);
+  const custAUpdN = await custAC.from('notifications').update({ read_at: new Date().toISOString() }).eq('id', notifId).select('id');
+  ok('custA CANNOT mark custB notification read (RLS update_own)', !custAUpdN.data || custAUpdN.data.length === 0, 'rows=' + (custAUpdN.data?.length));
+  ok('admin can read all notifications (RLS select_admin)', (await countWhere(adminC, 'notifications', 'id', notifId)) === 1);
+  await svc.from('notifications').delete().eq('recipient_profile_id', ids.custB.uid); // clean up fixture
+
   console.log(`\n==== ${pass} passed, ${fail} failed ====`);
 
   // cleanup
