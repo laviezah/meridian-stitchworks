@@ -8,28 +8,313 @@ export const prerender = false;
 const supabase = createSupabaseServerClient(Astro.cookies, Astro.request.headers.get('cookie'));
 const ctx = await getSession(supabase);
 
-if (!ctx.user || !hasRole(ctx, 'production')) {
-  return Astro.redirect('/login/?next=/production/');
-}
+const canWork = ctx.user && ['production', 'leader', 'manager', 'support'].some((role) => hasRole(ctx, role as 'production' | 'leader' | 'manager' | 'support'));
+if (!canWork) return Astro.redirect('/login/?next=/production/');
+
+const { data: staffRow } = await supabase
+  .from('staff_profiles')
+  .select('id')
+  .eq('profile_id', ctx.user!.id)
+  .eq('status', 'active')
+  .limit(1);
+const myStaffProfileId = staffRow?.[0]?.id ?? null;
 ---
 
 <AuthenticatedLayout title="Production workspace" workspace="Production" user={ctx.user?.user_metadata} roles={ctx.roles}>
-  <h1 class="text-2xl font-bold text-ivory-100">Production workspace</h1>
-  <p class="mt-2 text-ivory-300">
-    Work only on the jobs assigned to you. No prices, customer contact details or partner data appear here.
-  </p>
-  <div class="mt-6 grid gap-4 sm:grid-cols-3">
-    <div class="rounded-lg border border-charcoal-600 bg-charcoal-800 p-5">
-      <p class="font-semibold text-ivory-100">My queue</p>
-      <p class="text-sm text-ivory-400">Your active assigned jobs by due time.</p>
+  <div
+    id="production-app"
+    data-user-id={ctx.user!.id}
+    data-roles={JSON.stringify(ctx.roles)}
+    data-my-staff={JSON.stringify(myStaffProfileId)}
+  >
+    <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
+      <div>
+        <h2 class="text-xl font-semibold text-ivory-100">My queue</h2>
+        <p class="mt-1 text-sm text-ivory-400">
+          Work only on jobs assigned to you. Managers assign Leaders, Leaders assign Designers, and Support publishes only Manager-approved work.
+        </p>
+      </div>
+      <button id="refresh" type="button" class="rounded-md border border-gold-500/40 px-3 py-2 text-sm text-gold-200 hover:bg-gold-500/10">
+        Refresh
+      </button>
     </div>
-    <div class="rounded-lg border border-charcoal-600 bg-charcoal-800 p-5">
-      <p class="font-semibold text-ivory-100">Job packet</p>
-      <p class="text-sm text-ivory-400">Specs, files and instructions for a job.</p>
-    </div>
-    <div class="rounded-lg border border-charcoal-600 bg-charcoal-800 p-5">
-      <p class="font-semibold text-ivory-100">Submit work</p>
-      <p class="text-sm text-ivory-400">Upload versions and complete the self-QA checklist.</p>
-    </div>
+    <p id="status" class="mb-4 min-h-5 text-sm text-ivory-400" role="status">Loading jobs…</p>
+    <div id="jobs" class="grid gap-4"></div>
   </div>
 </AuthenticatedLayout>
+
+<script>
+  // @ts-nocheck — client-side UI wiring; types are intentionally inferred at runtime.
+  const app = document.getElementById('production-app');
+  if (!app) throw new Error('Production app mount missing');
+  const jobsEl = document.getElementById('jobs');
+  const statusEl = document.getElementById('status');
+  const roles = new Set(JSON.parse(app.dataset.roles || '[]'));
+  const myStaff = app.dataset.myStaff ? JSON.parse(app.dataset.myStaff) : null;
+  const esc = (value) =>
+    String(value ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+  const api = async (url, options) => {
+    const res = await fetch(url, {
+      credentials: 'same-origin',
+      ...options,
+      headers: { 'content-type': 'application/json', ...(options?.headers || {}) },
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+    return data;
+  };
+
+  const statusLabel = {
+    queued: 'Queued', assigned: 'Assigned', in_progress: 'In progress',
+    submitted_for_review: 'Submitted for Leader review', leader_checked: 'Leader checked',
+    manager_approved: 'Manager approved', published: 'Published', delivered: 'Delivered',
+    completed: 'Completed', revision_requested: 'Revision requested',
+  };
+
+  function assignOptions(job, detail) {
+    const isManager = roles.has('manager');
+    const isLeader = roles.has('leader');
+    const myLeader = (detail?.assignments || []).some(
+      (a) => a.active && a.staff_profile_id === myStaff && a.assignment_role === 'leader',
+    );
+    const canAssignLeader = isManager && (job.status === 'queued' || job.status === 'assigned');
+    const canAssignDesigner = isLeader && myLeader && job.status === 'assigned';
+    if (!canAssignLeader && !canAssignDesigner) return '';
+    const role = canAssignLeader ? 'leader' : 'designer';
+    return `
+      <form data-action="assign" data-role="${role}" class="mt-4 rounded-md border border-charcoal-600 bg-charcoal-900/40 p-3">
+        <p class="mb-2 text-xs font-semibold uppercase tracking-wide text-gold-200/80">
+          ${role === 'leader' ? 'Assign a Leader' : 'Assign a Designer'}
+        </p>
+        <select name="staff_profile_id" class="w-full rounded-md border border-charcoal-600 bg-charcoal-900 px-3 py-2 text-sm text-ivory-100">
+          <option value="">Choose staff…</option>
+        </select>
+        <button type="submit" class="mt-2 rounded-md bg-gold-500 px-3 py-2 text-sm font-medium text-charcoal-900">Assign</button>
+      </form>`;
+  }
+
+  function submitForm(detail) {
+    if (!myStaff) return '';
+    const designer = (detail?.assignments || []).some(
+      (a) => a.active && a.staff_profile_id === myStaff && a.assignment_role === 'designer',
+    );
+    if (!designer) return '';
+    const checklistItems = (detail?.checklists || []).filter((c) => c.required);
+    const checks = checklistItems.length
+      ? checklistItems
+          .map(
+            (c) =>
+              `<label class="flex items-start gap-2 text-sm text-ivory-300"><input type="checkbox" name="checklist" value="${esc(c.item_text)}" class="mt-1" /><span>${esc(c.item_text)}</span></label>`,
+          )
+          .join('')
+      : '<p class="text-sm text-ivory-400">No required self-QA items are defined for this job.</p>';
+    return `
+      <form data-action="submit" class="mt-4 rounded-md border border-charcoal-600 bg-charcoal-900/40 p-3">
+        <p class="mb-2 text-xs font-semibold uppercase tracking-wide text-gold-200/80">Submit work</p>
+        <label class="block text-sm text-ivory-300">Deliverable files
+          <input type="file" name="files" multiple required class="mt-1 block w-full text-sm text-ivory-200" />
+        </label>
+        <div class="mt-3 space-y-2">${checks}</div>
+        <label class="mt-3 block text-sm text-ivory-300">Note to the review team
+          <textarea name="note" rows="2" class="mt-1 w-full rounded-md border border-charcoal-600 bg-charcoal-900 px-3 py-2 text-sm text-ivory-100"></textarea>
+        </label>
+        <button type="submit" class="mt-3 rounded-md bg-gold-500 px-3 py-2 text-sm font-medium text-charcoal-900">Submit for review</button>
+      </form>`;
+  }
+
+  function reviewForm(detail) {
+    const myLeader = (detail?.assignments || []).some(
+      (a) => a.active && a.staff_profile_id === myStaff && a.assignment_role === 'leader',
+    );
+    if (roles.has('leader') && myLeader && detail?.job?.status === 'submitted_for_review') {
+      return `
+        <form data-action="review" class="mt-4 rounded-md border border-charcoal-600 bg-charcoal-900/40 p-3">
+          <p class="mb-2 text-xs font-semibold uppercase tracking-wide text-gold-200/80">Leader check</p>
+          <div class="flex flex-wrap gap-4 text-sm text-ivory-300">
+            <label><input type="radio" name="decision" value="approve" checked /> Approve</label>
+            <label><input type="radio" name="decision" value="return" /> Return for correction</label>
+          </div>
+          <label class="mt-3 block text-sm text-ivory-300">Reasons (one per line, required for a return)
+            <textarea name="reasons" rows="2" class="mt-1 w-full rounded-md border border-charcoal-600 bg-charcoal-900 px-3 py-2 text-sm text-ivory-100"></textarea>
+          </label>
+          <label class="mt-3 block text-sm text-ivory-300">Note
+            <textarea name="note" rows="2" class="mt-1 w-full rounded-md border border-charcoal-600 bg-charcoal-900 px-3 py-2 text-sm text-ivory-100"></textarea>
+          </label>
+          <button type="submit" class="mt-3 rounded-md bg-gold-500 px-3 py-2 text-sm font-medium text-charcoal-900">Complete Leader check</button>
+        </form>`;
+    }
+    if (roles.has('manager') && detail?.job?.status === 'leader_checked') {
+      return `
+        <form data-action="approve" class="mt-4 rounded-md border border-charcoal-600 bg-charcoal-900/40 p-3">
+          <p class="mb-2 text-xs font-semibold uppercase tracking-wide text-gold-200/80">Manager approval</p>
+          <div class="flex flex-wrap gap-4 text-sm text-ivory-300">
+            <label><input type="radio" name="decision" value="approve" checked /> Approve</label>
+            <label><input type="radio" name="decision" value="reject" /> Reject / return</label>
+          </div>
+          <label class="mt-3 block text-sm text-ivory-300">Reasons (one per line, required for a rejection)
+            <textarea name="reasons" rows="2" class="mt-1 w-full rounded-md border border-charcoal-600 bg-charcoal-900 px-3 py-2 text-sm text-ivory-100"></textarea>
+          </label>
+          <label class="mt-3 block text-sm text-ivory-300">Note
+            <textarea name="note" rows="2" class="mt-1 w-full rounded-md border border-charcoal-600 bg-charcoal-900 px-3 py-2 text-sm text-ivory-100"></textarea>
+          </label>
+          <button type="submit" class="mt-3 rounded-md bg-gold-500 px-3 py-2 text-sm font-medium text-charcoal-900">Complete Manager approval</button>
+        </form>`;
+    }
+    return '';
+  }
+
+  function supportForm(detail) {
+    if (!roles.has('support')) return '';
+    if (detail?.job?.status === 'manager_approved') {
+      return `<form data-action="publish" class="mt-4 rounded-md border border-charcoal-600 bg-charcoal-900/40 p-3">
+        <p class="mb-2 text-xs font-semibold uppercase tracking-wide text-gold-200/80">Support publish</p>
+        <label class="block text-sm text-ivory-300">Note <input name="note" class="mt-1 w-full rounded-md border border-charcoal-600 bg-charcoal-900 px-3 py-2 text-sm text-ivory-100" /></label>
+        <button type="submit" class="mt-3 rounded-md bg-gold-500 px-3 py-2 text-sm font-medium text-charcoal-900">Publish approved version</button>
+      </form>`;
+    }
+    if (detail?.job?.status === 'published') {
+      return `<form data-action="deliver" class="mt-4 rounded-md border border-charcoal-600 bg-charcoal-900/40 p-3">
+        <p class="mb-2 text-xs font-semibold uppercase tracking-wide text-gold-200/80">Support delivery</p>
+        <label class="block text-sm text-ivory-300">Note <input name="note" class="mt-1 w-full rounded-md border border-charcoal-600 bg-charcoal-900 px-3 py-2 text-sm text-ivory-100" /></label>
+        <button type="submit" class="mt-3 rounded-md bg-gold-500 px-3 py-2 text-sm font-medium text-charcoal-900">Mark delivered</button>
+      </form>`;
+    }
+    return '';
+  }
+
+  function renderCard(job, detail) {
+    const j = detail?.job ?? job;
+    const assignments = (detail?.assignments || [])
+      .map((a) => `${esc(a.display_name || 'Staff')} (${esc(a.assignment_role)})${a.active ? '' : ' — unassigned'}`)
+      .join(' · ');
+    const requirements = (detail?.deliverable_requirements || [])
+      .filter((r) => r.required)
+      .map((r) => esc(r.label) + (r.file_type ? ` (${esc(r.file_type)})` : ''))
+      .join(' · ');
+    const checklists = (detail?.checklists || []).filter((c) => c.required).map((c) => esc(c.item_text)).join(' · ');
+    const submission = detail?.submission;
+    // All interpolated values are escaped with esc() above; the template itself
+    // is static, so this innerHTML use cannot introduce markup from user data.
+    return `
+      <article data-job-id="${esc(j.id)}" class="rounded-lg border border-charcoal-600 bg-charcoal-800 p-5">
+        <div class="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h3 class="text-lg font-semibold text-ivory-100">${esc(j.job_reference)}</h3>
+            ${j.revision_reference ? `<p class="text-sm text-gold-200">Revision ${esc(j.revision_reference)}</p>` : ''}
+            <p class="mt-1 text-sm text-ivory-300">${esc(j.title)}</p>
+          </div>
+          <div class="text-right text-sm">
+            <p class="font-medium text-ivory-100">${esc(statusLabel[j.status] || j.status)}</p>
+            <p class="text-ivory-400">${esc(j.classification)} · ${esc(j.job_type)}</p>
+            ${j.due_at ? `<p class="text-ivory-400">Due ${new Date(j.due_at).toLocaleDateString()}</p>` : ''}
+          </div>
+        </div>
+        <div class="mt-3 grid gap-1 text-sm text-ivory-300 sm:grid-cols-2">
+          <p>Order: ${esc(detail?.order?.reference || '—')} (${esc(j.job_type)})</p>
+          <p>Assignments: ${assignments || 'None yet'}</p>
+          ${requirements ? `<p>Required deliverables: ${requirements}</p>` : ''}
+          ${checklists ? `<p>Self-QA: ${checklists}</p>` : ''}
+        </div>
+        ${submission ? `<p class="mt-2 text-xs text-ivory-400">Latest submission: ${esc(submission.status)} · ${new Date(submission.created_at).toLocaleString()}</p>` : ''}
+        ${j.rejection_reason ? `<p class="mt-2 text-sm text-amber-300">Return reason: ${esc(typeof j.rejection_reason === 'string' ? j.rejection_reason : JSON.stringify(j.rejection_reason))}</p>` : ''}
+        ${submitForm(detail)}
+        ${reviewForm(detail)}
+        ${supportForm(detail)}
+        ${assignOptions(job, detail)}
+      </article>`;
+  }
+
+  async function load() {
+    statusEl.textContent = 'Loading jobs…';
+    try {
+      const { jobs } = await api('/api/production/jobs');
+      if (!jobs?.length) {
+        jobsEl.innerHTML = '<div class="rounded-lg border border-charcoal-600 bg-charcoal-800 p-5 text-ivory-300">No jobs are assigned to your scope right now.</div>';
+        statusEl.textContent = '';
+        return;
+      }
+      const cards = await Promise.all(
+        jobs.map(async (job) => {
+          try {
+            const detail = (await api(`/api/production/jobs/${job.id}/detail`)).job;
+            return renderCard(job, detail);
+          } catch {
+            return renderCard(job, null);
+          }
+        }),
+      );
+      jobsEl.innerHTML = cards.join('');
+      statusEl.textContent = `${jobs.length} job${jobs.length === 1 ? '' : 's'} loaded.`;
+      bindActions();
+    } catch (error) {
+      statusEl.textContent = '';
+      jobsEl.innerHTML = `<div class="rounded-lg border border-red-500/40 bg-red-500/10 p-5 text-sm text-red-200">${esc(error.message)}</div>`;
+    }
+  }
+
+  function bindActions() {
+    jobsEl.querySelectorAll('form[data-action]').forEach((form) => {
+      form.addEventListener('submit', async (event) => {
+        event.preventDefault();
+        const card = form.closest('article');
+        const jobEl = card?.querySelector('[data-job-id]');
+        const jobIdValue = jobEl?.dataset.jobId;
+        if (!jobIdValue) return;
+        const data = new FormData(form);
+        const action = form.dataset.action;
+        const body = {};
+        if (action === 'submit') {
+          const files = data.getAll('files').filter((f) => f instanceof File);
+          const checklist = data.getAll('checklist').filter((v) => typeof v === 'string');
+          const note = String(data.get('note') || '');
+          if (files.length === 0) return alert('Select at least one deliverable file.');
+          const uploaded = [];
+          for (const file of files) {
+            const fd = new FormData();
+            fd.append('file', file);
+            fd.append('purpose', 'production');
+            const res = await fetch('/api/files/upload', { method: 'POST', body: fd });
+            const json = await res.json().catch(() => ({}));
+            if (!res.ok) return alert(json.error || 'Upload failed.');
+            uploaded.push(json.id);
+          }
+          body.note = note;
+          body.checklist = checklist;
+          body.file_ids = uploaded;
+        } else if (action === 'review' || action === 'approve') {
+          body.decision = String(data.get('decision') || 'approve');
+          body.reasons = String(data.get('reasons') || '')
+            .split('\n')
+            .map((line) => line.trim())
+            .filter(Boolean);
+          body.note = String(data.get('note') || '');
+        } else if (action === 'publish' || action === 'deliver') {
+          body.note = String(data.get('note') || '');
+        } else if (action === 'assign') {
+          body.staff_profile_id = String(data.get('staff_profile_id') || '');
+          body.assignment_role = form.dataset.role;
+        }
+        if (action === 'review' || action === 'approve') {
+          if (body.decision !== 'approve' && body.reasons.length === 0) {
+            return alert('A return/rejection requires at least one reason.');
+          }
+        }
+        if (action === 'assign' && !body.staff_profile_id) return alert('Choose a staff member.');
+
+        try {
+          await api(`/api/production/jobs/${jobIdValue}/${action}`, {
+            method: 'POST',
+            body: JSON.stringify(body),
+          });
+          await load();
+        } catch (error) {
+          alert(error.message);
+        }
+      });
+    });
+  }
+
+  document.getElementById('refresh')?.addEventListener('click', load);
+  load();
+</script>

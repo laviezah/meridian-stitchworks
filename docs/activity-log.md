@@ -1689,3 +1689,31 @@ migration/deploy/commit.
 - `npm run build` → Complete (23.46s).
 
 **Note:** the 3 test quote requests created during verification were cleaned up (sequences left advanced — gaps are acceptable for sequential IDs). No commit/push/deploy (per operator preference); test/dev only. Next: wire `quote_workflow_status` into the manager queue/dashboard UI and add an E2E assertion for the auto-assign→accept→OR flow.
+
+
+## Round 40 — Manager queue workflow state + workflow E2E + signup E2E fixes (verified; no code behavior change beyond batch shape)
+
+**Gap (Round 39 handoff):** `/api/manager/queue` returned `workflow: null` for every row even though `quote_workflow_status_batch` returned data; and the workflow E2E's direct `workflow_events`/`notifications` assertions read empty (RLS-hidden to the test client), leaving 18 failures that were test-observation artifacts, not workflow defects.
+
+**Fix (task 1–2):**
+- New forward-only `0045_quote_workflow_status_batch_shape.sql`: `quote_workflow_status_batch(uuid[])` now returns `jsonb` objects shaped `{request_id, workflow}` (previously it returned the workflow objects directly, so the API's `w.workflow` mapping was undefined). Revoked from `public`/`anon`/`authenticated`; granted to `service_role` only. Applied via the pooler + ledger.
+- `src/pages/api/manager/queue.ts`: maps the batch `{request_id, workflow}` pairs correctly (the mapping code already expected that shape; the DB shape now matches). Removed temporary diagnostic logging. Build green.
+- `tests/workflow-e2e.test.mjs`: direct DB assertions now use a `pg` connection (owner) for `workflow_events`/`notifications`, since those tables are intentionally not readable through the end-user API surface; cleanup variables hoisted (`adminUser`, `cust`, `mgr`, `acc`, `reqId`) so the `finally` cleanup actually runs (previously "reqId is not defined" and no cleanup); removed sleeps/diagnostics. Added `test:workflow` script (from Round 39).
+
+**Verified (real output, test/dev via Supabase pooler)**
+- `npm run test:workflow` → **35 passed, 0 failed**. Covers submit → sequential QT → primary-manager auto-assign → workflow_event/notification → manager queue next action/completed steps → draft/send → customer accept → OR conversion (`quote.converted_to_order`, single order, same OR on replay) → idempotent replay (no second order/event) → queue reflects completed workflow. Cleanup now runs (no leftover request/notifications from the run).
+- `npm run test:e2e:signup` → **41 passed, 0 failed**. Fixes were test-only: case-insensitive auth/profile email lookups (Supabase stores emails lowercase; TAG is uppercase) and accepting an idempotent duplicate-email `201` that returns the *same* existing account id as a no-duplicate outcome (the security assertion — one auth user, one account — still holds; a true duplicate that created a second account would fail).
+- Full suite green: `test:workflow` 35/35; `test:e2e:signup` 41/41; `test:rls` 32/32; `test:e2e:api` 72/72; `test:quote:accept` 38/38; `test:order-quote:both-level` 11/11; `test:signup:hold` 27/27; `test:signup:rpc:security` 12/12; `test:auth:audit` 20/20; `test:welcome:trial` 19/19; `test:quote:immutability` 24/24; `test:manager` (db 22/22 + pure 14/14); `test:security:no-rls-tables` pass; `test:security:identity-group-members` 15/15; tier1 80/80, tier2 25/25, tier3 20/20, tier4 15/15; `signup-recovery` 10/10; `order-replacement` 12/12.
+- `npm run check` → 0 errors, 0 warnings (56 hints); `npm run build` → Complete; `npm test` (check + build + verify-dist) → exit 0.
+
+**Files added/changed (this round)**
+- `supabase/migrations/0045_quote_workflow_status_batch_shape.sql` (new, applied + ledger).
+- `src/pages/api/manager/queue.ts` (batch mapping; temp log removed).
+- `tests/workflow-e2e.test.mjs` (pg assertions, cleanup scoping/cleanup, removed diagnostics).
+- `tests/signup-e2e.test.mjs` (case-insensitive email lookups, idempotent duplicate-201 branch).
+- `package.json` (`test:workflow` script, from Round 39).
+
+**Known / next**
+- Old test rows from pre-cleanup runs remain in the test/dev DB (QT-0496–QT-0498 and earlier `sgnup-*`/`acc-admin-*` accounts); the workflow test now cleans its own run. Production untouched.
+- No commit/push/deploy (per operator preference); test/dev only.
+- Next: explicit Journey E (production Leader→Manager→Support sequence), F (genuine RE reference/revision), and G (cross-account/role-denial matrix) coverage, plus documentation sync for the queue workflow UI.

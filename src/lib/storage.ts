@@ -43,6 +43,15 @@ async function resolveParent(admin: AdminClient, file: FileRow) {
       const { data: order } = await admin.from('orders').select('account_id').eq('id', oi?.order_id ?? '').single();
       return { accountId: order?.account_id ?? null, jobId: job.id };
     }
+    case 'job_submission': {
+      const { data: sub } = await admin.from('job_submission_versions').select('job_id').eq('id', file.parent_id).single();
+      if (!sub) return { accountId: null, jobId: null };
+      const { data: job } = await admin.from('production_jobs').select('id, order_item_id').eq('id', sub.job_id).single();
+      if (!job) return { accountId: null, jobId: null };
+      const { data: oi } = await admin.from('order_items').select('order_id').eq('id', job.order_item_id).single();
+      const { data: order } = await admin.from('orders').select('account_id').eq('id', oi?.order_id ?? '').single();
+      return { accountId: order?.account_id ?? null, jobId: job.id };
+    }
     case 'partner_order': {
       const { data: po } = await admin.from('partner_orders').select('order_item_id').eq('id', file.parent_id).single();
       const { data: oi } = await admin.from('order_items').select('order_id').eq('id', po?.order_item_id ?? '').single();

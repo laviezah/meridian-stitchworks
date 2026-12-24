@@ -1,0 +1,421 @@
+// Journey E/F/G — production → delivery, genuine revisions, and identity/authorization.
+// Requires: production build, isolated TEST Supabase project, .env.local.
+import './lib/env.mjs';
+import { spawn } from 'node:child_process';
+import { setTimeout as sleep } from 'node:timers/promises';
+import pg from 'pg';
+
+const { createClient } = await import('@supabase/supabase-js');
+const URL = process.env.SUPABASE_URL;
+const ANON = process.env.SUPABASE_PUBLISHABLE_KEY;
+const SVC = process.env.SUPABASE_SECRET_KEY;
+if (!URL || !ANON || !SVC) { console.error('Missing Supabase env'); process.exit(2); }
+
+const admin = createClient(URL, SVC, { auth: { persistSession: false } });
+const db = new pg.Client({ connectionString: process.env.SUPABASE_SESSION_POOL_URL });
+await db.connect();
+const q = async (sql, params) => (await db.query(sql, params)).rows;
+
+const TAG = 'PJ-' + Date.now().toString(36);
+const PW = 'TestPass123!';
+const PORT = 4700 + Math.floor(Math.random() * 800);
+const BASE = `http://127.0.0.1:${PORT}`;
+
+let pass = 0, fail = 0;
+const ok = (n, c, x = '') => { if (c) { pass++; console.log('  PASS', n); } else { fail++; console.log('  FAIL', n, x); } };
+const mkEmail = (n) => `${TAG}-${n}-${Date.now()}@example.com`;
+
+let adminId;
+async function mkUser(n, roleKey) {
+  const email = mkEmail(n);
+  const { data, error } = await admin.auth.admin.createUser({ email, password: PW, email_confirm: true });
+  if (error) throw new Error('createUser ' + n + ': ' + error.message);
+  if (roleKey) {
+    const { data: role } = await admin.from('system_roles').select('id').eq('key', roleKey).single();
+    const { error: re } = await admin.from('user_role_assignments').insert({ profile_id: data.user.id, role_id: role.id });
+    if (re) throw new Error('role assign ' + n + ': ' + re.message);
+  }
+  return { id: data.user.id, email };
+}
+async function addRole(user, roleKey) {
+  const { data: role } = await admin.from('system_roles').select('id').eq('key', roleKey).single();
+  const { error } = await admin.from('user_role_assignments').insert({ profile_id: user.id, role_id: role.id });
+  if (error) throw new Error('addRole ' + roleKey + ': ' + error.message);
+}
+async function mkStaff(n, roleKeys) {
+  const user = await mkUser(n, roleKeys[0]);
+  for (const key of roleKeys.slice(1)) await addRole(user, key);
+  const { data: sp, error } = await admin.from('staff_profiles')
+    .upsert({ display_name: n, profile_id: user.id, status: 'active' }, { onConflict: 'profile_id' })
+    .select('id').single();
+  if (error) throw new Error('staff_profile ' + n + ': ' + error.message);
+  return { ...user, staffProfileId: sp.id, roleKeys };
+}
+const signInClient = async (email) => {
+  const c = createClient(URL, ANON, { auth: { persistSession: false } });
+  const { error } = await c.auth.signInWithPassword({ email, password: PW });
+  if (error) throw new Error('signin ' + email + ': ' + error.message);
+  return c;
+};
+async function login(email) {
+  const r = await fetch(`${BASE}/api/auth/login/`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email, password: PW }) });
+  if (!r.ok) throw new Error('login failed ' + email + ' ' + r.status);
+  const cookies = r.headers.getSetCookie?.() ?? [];
+  return cookies.map((c) => c.split(';')[0]).filter(Boolean).join('; ');
+}
+async function api(path, { method = 'GET', body, cookie } = {}) {
+  const u = path.endsWith('/') ? path : path + '/';
+  const res = await fetch(`${BASE}${u}`, { method, headers: { 'content-type': 'application/json', ...(cookie ? { cookie } : {}) }, body: body ? JSON.stringify(body) : undefined });
+  let json = null; try { json = await res.json(); } catch {}
+  return { status: res.status, body: json };
+}
+async function uploadFile(cookie, name, content, uploaderId, type = 'application/octet-stream') {
+  // Real object in the private bucket plus a stored_files row; the sign API
+  // needs a storage object to mint a signed URL.
+  const objectPath = `test-fixtures/${TAG}/${name}-${Date.now()}.bin`;
+  const { error: upErr } = await admin.storage.from('meridian-files').upload(objectPath, new Blob([content], { type }), { contentType: type, upsert: true });
+  if (upErr) throw new Error('storage upload failed: ' + upErr.message);
+  const { data: sf, error } = await admin.from('stored_files').insert({
+    bucket: 'meridian-files',
+    object_path: objectPath,
+    purpose: 'work',
+    parent_type: null,
+    parent_id: null,
+    visibility: 'staff',
+    file_name: name,
+    mime_type: type,
+    size_bytes: content.length,
+    uploaded_by: uploaderId,
+  }).select('id').single();
+  if (error) throw new Error('file insert failed: ' + error.message);
+  return sf.id;
+}
+async function waitForServer(t = 30000) { const t0 = Date.now(); while (Date.now() - t0 < t) { try { const r = await fetch(`${BASE}/`); if (r.ok) return true; } catch {} await sleep(400); } return false; }
+const roleId = async (key) => (await admin.from('system_roles').select('id').eq('key', key).single()).data.id;
+
+async function createAccount(client, name) {
+  for (let i = 0; i < 3; i++) {
+    const r = await client.rpc('create_customer_account', { p_name: name });
+    if (!r.error) return r;
+    await sleep(250);
+  }
+  throw new Error('account create failed: ' + JSON.stringify(r.error?.message ?? r.error));
+}
+async function submitQuote(cookie, accountId, category, description) {
+  const r = await api('/api/quotes/request', { method: 'POST', cookie, body: { category, accountId, items: [{ description, quantity: 1 }] } });
+  if (r.status !== 201) throw new Error('quote submit failed: ' + r.status + ' ' + JSON.stringify(r.body));
+  return r.body;
+}
+async function draftSendAccept(reqId, managerCookie, customerCookie, category, description) {
+  const { error } = await admin.rpc('save_quote_draft', {
+    p_request_id: reqId, p_actor: adminId,
+    p_lines: [{ description, quantity: 1, unit_price: 25, service_category: category }],
+    p_header: { turnaround_text: '1 week' },
+  });
+  // p_actor must be a real profile; use the admin's id from the closure instead.
+  if (error) throw new Error('draft failed: ' + error.message);
+  const send = await api(`/api/manager/quote-requests/${reqId}/quote/send`, { method: 'POST', cookie: managerCookie });
+  if (send.status !== 200) throw new Error('send failed: ' + send.status + ' ' + JSON.stringify(send.body));
+  const accept = await api(`/api/quote/${reqId}/respond`, { method: 'POST', cookie: customerCookie, body: { action: 'accept' } });
+  if (accept.status !== 200) throw new Error('accept failed: ' + accept.status + ' ' + JSON.stringify(accept.body));
+  return { orderId: accept.body.order_id, orderReference: accept.body.order_reference, requestId: reqId };
+}
+async function jobsForOrder(orderId) {
+  return q(`select pj.* from public.production_jobs pj join public.order_items oi on oi.id = pj.order_item_id where oi.order_id = $1 order by pj.created_at`, [orderId]);
+}
+async function prepJob(managerClient, jobId) {
+  const r1 = await managerClient.rpc('replace_job_deliverable_requirements', {
+    p_job_id: jobId,
+    p_requirements: [{ label: 'Machine file', file_type: 'dst', purpose: 'production', required: true }],
+  });
+  if (r1.error) throw new Error('requirements: ' + r1.error.message);
+  const r2 = await managerClient.rpc('replace_job_checklists', {
+    p_job_id: jobId,
+    p_items: [{ item_text: 'Stitch count verified', required: true }],
+  });
+  if (r2.error) throw new Error('checklist: ' + r2.error.message);
+}
+async function assign(jobId, staffProfileId, role, cookie) {
+  const r = await api(`/api/production/jobs/${jobId}/assign`, { method: 'POST', cookie, body: { staff_profile_id: staffProfileId, assignment_role: role } });
+  return r;
+}
+async function submit(jobId, designerCookie, { note, checklist, name = 'job.dst', uploaderId } = {}) {
+  const fileId = await uploadFile(designerCookie, name, 'test machine file', uploaderId);
+  const r = await api(`/api/production/jobs/${jobId}/submit`, { method: 'POST', cookie: designerCookie, body: { note: note ?? 'Submitted', checklist: checklist ?? ['Stitch count verified'], file_ids: [fileId] } });
+  return { ...r, fileId };
+}
+async function review(jobId, leaderCookie, decision, reasons = []) {
+  return api(`/api/production/jobs/${jobId}/review`, { method: 'POST', cookie: leaderCookie, body: { decision, reasons, note: decision === 'approve' ? 'Leader check complete' : 'Correct and resubmit', checklist_results: {} } });
+}
+async function approve(jobId, managerCookie, decision, reasons = []) {
+  return api(`/api/production/jobs/${jobId}/approve`, { method: 'POST', cookie: managerCookie, body: { decision, reasons, note: decision === 'approve' ? 'Approved' : 'Returned' } });
+}
+async function publish(jobId, supportCookie) {
+  return api(`/api/production/jobs/${jobId}/publish`, { method: 'POST', cookie: supportCookie, body: { note: 'Publish approved version' } });
+}
+async function deliver(jobId, supportCookie) {
+  return api(`/api/production/jobs/${jobId}/deliver`, { method: 'POST', cookie: supportCookie, body: { note: 'Delivered to customer' } });
+}
+const server = spawn('node', ['dist/server/entry.mjs'], { env: { ...process.env, PORT: String(PORT), HOST: '127.0.0.1' }, stdio: 'inherit' });
+let adminUser, mgrA, mgrB, leader, leadMgr, designer, designer2, support, custA, custA2, custB, accA, accB;
+let jobs = {};
+try {
+  const up = await waitForServer();
+  if (!up) throw new Error('server did not start');
+  console.log('\n=== Journey E/F/G: production, revisions, identity/authorization ===');
+
+  adminUser = await mkUser('admin', 'admin');
+  adminId = adminUser.id;
+  mgrA = await mkUser('mgrA', 'manager');
+  mgrB = await mkUser('mgrB', 'manager');
+  leader = await mkStaff('leader', ['leader']);
+  leadMgr = await mkStaff('leadmgr', ['leader', 'manager']);
+  designer = await mkStaff('designer', ['production']);
+  designer2 = await mkStaff('designer2', ['production']);
+  support = await mkStaff('support', ['support']);
+
+  custA = await mkUser('custA');
+  custA2 = await mkUser('custA2');
+  custB = await mkUser('custB');
+  const custAC = await signInClient(custA.email);
+  const custBClient = await signInClient(custB.email);
+  accA = await createAccount(custAC, TAG + ' Main ' + Date.now());
+  if (accA.error) throw new Error('accA: ' + accA.error.message);
+  accB = await createAccount(custBClient, TAG + ' Other ' + Date.now());
+  if (accB.error) throw new Error('accB: ' + accB.error.message);
+  await admin.from('manager_client_assignments').insert({ manager_profile_id: mgrA.id, account_id: accA.data, assignment_type: 'primary', assigned_by: adminUser.id, status: 'active', ended_at: null });
+  await admin.from('manager_client_assignments').insert({ manager_profile_id: mgrB.id, account_id: accB.data, assignment_type: 'primary', assigned_by: adminUser.id, status: 'active', ended_at: null });
+  await admin.from('customer_account_memberships').insert({ profile_id: custA2.id, account_id: accA.data, role: 'user' });
+
+  const cmgA = await login(mgrA.email);
+  const cmgB = await login(mgrB.email);
+  const ccA = await login(custA.email);
+  const ccA2 = await login(custA2.email);
+  const ccB = await login(custB.email);
+  const cLeader = await login(leader.email);
+  const cLeadMgr = await login(leadMgr.email);
+  const cDesigner = await login(designer.email);
+  const cDesigner2 = await login(designer2.email);
+  const cSupport = await login(support.email);
+  const mgrAClient = await signInClient(mgrA.email);
+  const mgrBClient = await signInClient(mgrB.email);
+
+  // ── Orders: three services for Customer A, one for Customer B ──
+  const specs = [
+    { key: 'digitizing', category: 'digitizing', desc: 'PJ digitizing logo' },
+    { key: 'vector', category: 'vector_art', desc: 'PJ vector illustration' },
+    { key: 'patches', category: 'patches', desc: 'PJ patch design' },
+  ];
+  for (const s of specs) {
+    const req = await submitQuote(ccA, accA.data, s.category, s.desc);
+    const done = await draftSendAccept(req.id, cmgA, ccA, s.category, s.desc);
+    jobs[s.key] = { requestId: req.id, ...done };
+  }
+  const reqB = await submitQuote(ccB, accB.data, 'digitizing', 'PJ other customer logo');
+  jobs.other = await draftSendAccept(reqB.id, cmgB, ccB, 'digitizing', 'PJ other customer logo');
+
+  const aJobs = {};
+  for (const s of specs) {
+    const js = await jobsForOrder(jobs[s.key].orderId);
+    if (js.length !== 1) throw new Error(s.key + ': expected 1 job, got ' + js.length);
+    aJobs[s.key] = js[0];
+  }
+  const bJobs = await jobsForOrder(jobs.other.orderId);
+  if (bJobs.length !== 1) throw new Error('other: expected 1 job, got ' + bJobs.length);
+  const bJob = bJobs[0];
+
+  ok('three service jobs created (digitizing/vector/patches)', Object.keys(aJobs).length === 3, 'keys=' + Object.keys(aJobs).join(','));
+  ok('Customer B has an isolated job', !!bJob.id, 'job=' + bJob.id);
+
+  // ── E: digitizing with a Leader return and Designer resubmission ──
+  await prepJob(mgrAClient, aJobs.digitizing.id);
+  ok('manager assigns Leader (digitizing)', (await assign(aJobs.digitizing.id, leader.staffProfileId, 'leader', cmgA)).status === 200);
+  ok('leader assigns Designer (digitizing)', (await assign(aJobs.digitizing.id, designer.staffProfileId, 'designer', cLeader)).status === 200);
+  let sub = await submit(aJobs.digitizing.id, cDesigner, { note: 'First pass', uploaderId: designer.id });
+  ok('designer submits digitizing work', sub.status === 200, JSON.stringify(sub.body));
+  let rev = await review(aJobs.digitizing.id, cLeader, 'return', ['Stitch count mismatch']);
+  ok('leader returns digitizing for correction', rev.status === 200 && rev.body.result?.status === 'revision_requested', JSON.stringify(rev.body));
+  let ev = await q(`select event_type from workflow_events where entity_type='production_job' and entity_id=$1 order by created_at`, [aJobs.digitizing.id]);
+  ok('leader return logged as job.revision_requested', ev.some((e) => e.event_type === 'job.revision_requested'), 'events=' + ev.map((e) => e.event_type).join(','));
+  let notifs = await q(`select count(*)::int n from notifications where event_key='job.revision_requested' and payload->>'job_id'=$1`, [aJobs.digitizing.id]);
+  ok('designer/manager notified of the return', notifs[0].n > 0, 'count=' + notifs[0].n);
+  sub = await submit(aJobs.digitizing.id, cDesigner, { note: 'Corrected pass', name: 'revision.dst', uploaderId: designer.id });
+  ok('designer resubmits after return', sub.status === 200, JSON.stringify(sub.body));
+  rev = await review(aJobs.digitizing.id, cLeader, 'approve');
+  ok('leader approves corrected digitizing work', rev.status === 200 && rev.body.result?.status === 'leader_checked', JSON.stringify(rev.body));
+  let appr = await approve(aJobs.digitizing.id, cmgA, 'approve');
+  ok('manager approves corrected digitizing work', appr.status === 200 && appr.body.result?.status === 'manager_approved', JSON.stringify(appr.body));
+  let pub = await publish(aJobs.digitizing.id, cSupport);
+  ok('support publishes corrected digitizing deliverable', pub.status === 200 && pub.body.result?.status === 'published', JSON.stringify(pub.body));
+  let del = await deliver(aJobs.digitizing.id, cSupport);
+  ok('support delivers corrected digitizing job', del.status === 200 && del.body.result?.status === 'delivered', JSON.stringify(del.body));
+  ok('digitizing order fulfilled after delivery', (await q(`select status from public.orders where id=$1`, [jobs.digitizing.orderId]))[0]?.status === 'completed');
+
+  // ── E: vector with a clean chain, plus Support cannot approve/prime-publish ──
+  await prepJob(mgrAClient, aJobs.vector.id);
+  ok('manager assigns Leader (vector)', (await assign(aJobs.vector.id, leader.staffProfileId, 'leader', cmgA)).status === 200);
+  ok('leader assigns Designer (vector)', (await assign(aJobs.vector.id, designer.staffProfileId, 'designer', cLeader)).status === 200);
+  sub = await submit(aJobs.vector.id, cDesigner, { note: 'Vector pass', uploaderId: designer.id });
+  ok('designer submits vector work', sub.status === 200, JSON.stringify(sub.body));
+  const vectorFileId = sub.fileId;
+  rev = await review(aJobs.vector.id, cLeader, 'approve');
+  ok('leader approves vector work', rev.status === 200 && rev.body.result?.status === 'leader_checked', JSON.stringify(rev.body));
+  let signBefore = await api(`/api/files/${vectorFileId}/sign`, { cookie: ccA });
+  ok('customer cannot sign a pre-publish working file', signBefore.status === 403, 'status=' + signBefore.status);
+  let supBad = await approve(aJobs.vector.id, cSupport, 'approve');
+  ok('support cannot approve production work', supBad.status === 403, 'status=' + supBad.status);
+  let supPub = await publish(aJobs.vector.id, cSupport);
+  ok('support cannot publish before Manager approval', supPub.status === 409, 'status=' + supPub.status);
+  appr = await approve(aJobs.vector.id, cmgA, 'approve');
+  ok('manager approves vector work', appr.status === 200 && appr.body.result?.status === 'manager_approved', JSON.stringify(appr.body));
+  pub = await publish(aJobs.vector.id, cSupport);
+  ok('support publishes vector deliverable', pub.status === 200 && pub.body.result?.status === 'published', JSON.stringify(pub.body));
+  del = await deliver(aJobs.vector.id, cSupport);
+  ok('support delivers vector job', del.status === 200 && del.body.result?.status === 'delivered', JSON.stringify(del.body));
+  let signAfter = await api(`/api/files/${vectorFileId}/sign`, { cookie: ccA });
+  ok('customer can sign the published deliverable', signAfter.status === 200 && !!signAfter.body?.url, 'status=' + signAfter.status);
+
+  // ── E: patches with a Leader who is also a Manager (no self-approval) ──
+  await prepJob(mgrAClient, aJobs.patches.id);
+  ok('manager assigns Leader/Manager (patches)', (await assign(aJobs.patches.id, leadMgr.staffProfileId, 'leader', cmgA)).status === 200);
+  ok('leader assigns Designer (patches)', (await assign(aJobs.patches.id, designer.staffProfileId, 'designer', cLeadMgr)).status === 200);
+  sub = await submit(aJobs.patches.id, cDesigner, { note: 'Patch pass', uploaderId: designer.id });
+  ok('designer submits patch work', sub.status === 200, JSON.stringify(sub.body));
+  rev = await review(aJobs.patches.id, cLeadMgr, 'approve');
+  ok('leader/manager completes the Leader check', rev.status === 200 && rev.body.result?.status === 'leader_checked', JSON.stringify(rev.body));
+  let self = await approve(aJobs.patches.id, cLeadMgr, 'approve');
+  ok('Leader who checked cannot approve as Manager', self.status === 403, 'status=' + self.status);
+  appr = await approve(aJobs.patches.id, cmgA, 'approve');
+  ok('another Manager approves patches work', appr.status === 200 && appr.body.result?.status === 'manager_approved', JSON.stringify(appr.body));
+  pub = await publish(aJobs.patches.id, cSupport);
+  ok('support publishes patches deliverable', pub.status === 200 && pub.body.result?.status === 'published', JSON.stringify(pub.body));
+  del = await deliver(aJobs.patches.id, cSupport);
+  ok('support delivers patches job', del.status === 200 && del.body.result?.status === 'delivered', JSON.stringify(del.body));
+
+  // ── F: genuine customer revision on the delivered patches order ──
+  const orderCountBefore = (await q(`select count(*)::int n from public.orders`))[0].n;
+  const revise = await api(`/api/orders/${jobs.patches.orderId}/revise`, { method: 'POST', cookie: ccA, body: { order_item_id: aJobs.patches.order_item_id, reason_code: 'quality', notes: 'Thread color should be navy' } });
+  ok('customer requests a genuine revision', revise.status === 201, JSON.stringify(revise.body));
+  const revJobId = revise.body?.revision?.revision_job_id;
+  const reRef = revise.body?.revision?.revision_reference;
+  ok('revision receives a unique RE reference', !!revJobId && /^RE-\d{4}$/.test(reRef ?? ''), 'RE=' + reRef);
+  ok('original order intact', (await q(`select id, status, quote_id from public.orders where id=$1`, [jobs.patches.orderId]))[0]?.id === jobs.patches.orderId);
+  ok('original job still delivered', (await q(`select status from public.production_jobs where id=$1`, [aJobs.patches.id]))[0]?.status === 'delivered');
+  ok('original quote intact', (await q(`select qv.status from public.quote_versions qv join public.quotes q on q.current_version_id = qv.id where q.id = (select quote_id from public.orders where id=$1)`, [jobs.patches.orderId]))[0]?.status !== 'superseded');
+  ok('revision linked to original job/order', (await q(`select revision_of_job_id, revision_of_order_id, classification, created_from from public.production_jobs where id=$1`, [revJobId]))[0]?.revision_of_job_id === aJobs.patches.id &&
+    (await q(`select revision_of_order_id from public.production_jobs where id=$1`, [revJobId]))[0]?.revision_of_order_id === jobs.patches.orderId);
+  ok('revision is not a new order', (await q(`select count(*)::int n from public.orders`))[0].n === orderCountBefore);
+  ok('revision belongs to the originating order', (await q(`select oi.order_id from public.production_jobs pj join public.order_items oi on oi.id = pj.order_item_id where pj.id=$1`, [revJobId]))[0]?.order_id === jobs.patches.orderId);
+  ok('revision requested event and notifications', (await q(`select count(*)::int n from workflow_events where entity_type='production_job' and entity_id=$1 and event_type='job.revision_requested'`, [revJobId]))[0].n === 1);
+
+  // Produce the revision through the same responsibility chain.
+  ok('manager assigns Leader to revision', (await assign(revJobId, leader.staffProfileId, 'leader', cmgA)).status === 200);
+  ok('leader assigns Designer to revision', (await assign(revJobId, designer.staffProfileId, 'designer', cLeader)).status === 200);
+  const revPrep = await mgrAClient.rpc('replace_job_deliverable_requirements', { p_job_id: revJobId, p_requirements: [{ label: 'Machine file', file_type: 'dst', purpose: 'production', required: true }] });
+  ok('revision deliverable requirements set', !revPrep.error, revPrep.error?.message ?? '');
+  const revCheck = await mgrAClient.rpc('replace_job_checklists', { p_job_id: revJobId, p_items: [{ item_text: 'Stitch count verified', required: true }] });
+  ok('revision self-QA checklist set', !revCheck.error, revCheck.error?.message ?? '');
+  sub = await submit(revJobId, cDesigner, { note: 'Revised thread color', name: 'navy.dst', uploaderId: designer.id });
+  ok('designer executes revision', sub.status === 200, JSON.stringify(sub.body));
+  rev = await review(revJobId, cLeader, 'approve');
+  ok('leader reviews revision', rev.status === 200 && rev.body.result?.status === 'leader_checked', JSON.stringify(rev.body));
+  appr = await approve(revJobId, cmgA, 'approve');
+  ok('manager approves revision', appr.status === 200 && appr.body.result?.status === 'manager_approved', JSON.stringify(appr.body));
+  pub = await publish(revJobId, cSupport);
+  ok('support publishes revision', pub.status === 200 && pub.body.result?.status === 'published', JSON.stringify(pub.body));
+  del = await deliver(revJobId, cSupport);
+  ok('support delivers revision to customer', del.status === 200 && del.body.result?.status === 'delivered', JSON.stringify(del.body));
+  ok('revised deliverable reaches customer', (await q(`select status from public.production_jobs where id=$1`, [revJobId]))[0]?.status === 'delivered');
+  ok('original deliverables remain traceable', (await q(`select count(*)::int n from job_submission_versions where job_id=$1`, [aJobs.patches.id]))[0].n >= 1);
+  ok('revision notifications/events recorded', (await q(`select count(*)::int n from workflow_events where entity_id=$1 and event_type='job.delivered'`, [revJobId]))[0].n === 1);
+
+  // ── G: identity and authorization matrix ──
+  const anon = await api('/api/production/jobs');
+  ok('anonymous cannot read production jobs', anon.status === 401, 'status=' + anon.status);
+
+  const custAClient2 = await signInClient(custA.email);
+  const myJobs = await custAClient2.from('production_jobs').select('id,job_reference').order('job_reference');
+  ok('customer sees only their own jobs', !myJobs.data?.some((j) => j.id === bJob.id), 'count=' + myJobs.data?.length);
+  const crossOrder = await api(`/api/orders/${jobs.other.orderId}/jobs`, { cookie: ccA });
+  ok('customer cannot read another business order jobs', crossOrder.status !== 200 || !crossOrder.body?.items?.length, 'status=' + crossOrder.status);
+
+  const custA2Client = await signInClient(custA2.email);
+  const sameBusiness = await api(`/api/orders/${jobs.patches.orderId}/jobs`, { cookie: ccA2 });
+  ok('customer in the same business can read that business jobs', sameBusiness.status === 200 && (sameBusiness.body?.items?.length ?? 0) > 0, 'status=' + sameBusiness.status);
+  const crossSame = await api(`/api/orders/${jobs.other.orderId}/jobs`, { cookie: ccA2 });
+  ok('same-business customer cannot read another business jobs', crossSame.status !== 200 || !crossSame.body?.items?.length, 'status=' + crossSame.status);
+
+  const mgrBDetail = await api(`/api/production/jobs/${aJobs.digitizing.id}/detail`, { cookie: cmgB });
+  ok('unassigned manager cannot read Customer A job detail', mgrBDetail.status === 403 || mgrBDetail.status === 404, 'status=' + mgrBDetail.status);
+  const mgrBAssign = await assign(aJobs.digitizing.id, designer.staffProfileId, 'designer', cmgB);
+  ok('unassigned manager cannot assign on Customer A job', mgrBAssign.status === 403, 'status=' + mgrBAssign.status);
+  const mgrBApprove = await approve(aJobs.vector.id, cmgB, 'approve');
+  ok('unassigned manager cannot approve Customer A work', mgrBApprove.status === 403, 'status=' + mgrBApprove.status);
+
+  const leaderClient = await signInClient(leader.email);
+  const leaderDetail = await api(`/api/production/jobs/${bJob.id}/detail`, { cookie: cLeader });
+  ok('leader cannot read unrelated jobs', leaderDetail.status === 403 || leaderDetail.status === 404, 'status=' + leaderDetail.status);
+  const leaderSubmit = await submit(bJob.id, cLeader, { note: 'unauthorized', uploaderId: leader.id });
+  ok('leader cannot submit an unassigned job', leaderSubmit.status === 403, 'status=' + leaderSubmit.status);
+
+  const d2Client = await signInClient(designer2.email);
+  const d2Detail = await api(`/api/production/jobs/${aJobs.digitizing.id}/detail`, { cookie: cDesigner2 });
+  ok('unassigned digitizer cannot read a job', d2Detail.status === 403 || d2Detail.status === 404, 'status=' + d2Detail.status);
+  const d2Submit = await submit(bJob.id, cDesigner2, { note: 'unauthorized', uploaderId: designer2.id });
+  ok('unassigned digitizer cannot submit work', d2Submit.status === 403, 'status=' + d2Submit.status);
+
+  // Support can see the approved/published queue but cannot approve.
+  const supportClient = await signInClient(support.email);
+  const supportList = await api('/api/production/jobs', { cookie: cSupport });
+  ok('support can see approved/published jobs', supportList.status === 200 && (supportList.body?.jobs ?? []).some((j) => j.id === aJobs.vector.id), 'status=' + supportList.status);
+
+  // Direct RLS / database access as a customer.
+  const rlsInsert = await custAClient2.from('job_assignments').insert({ job_id: aJobs.vector.id, staff_profile_id: designer.staffProfileId, assigned_by: custA.id, assignment_role: 'designer' });
+  ok('customer cannot insert job assignments', !!rlsInsert.error, rlsInsert.error?.message ?? '');
+  const rlsUpdate = await custAClient2.from('production_jobs').update({ status: 'published' }).eq('id', aJobs.vector.id);
+  ok('customer cannot update production jobs', !!rlsUpdate.error || (rlsUpdate.data ?? []).length === 0, rlsUpdate.error?.message ?? '');
+  const rlsEvent = await custAClient2.from('workflow_events').insert({ entity_type: 'production_job', entity_id: aJobs.vector.id, event_type: 'job.delivered', action: 'forged', actor_profile_id: custA.id, actor_type: 'customer', idempotency_key: 'forged:' + Date.now(), payload: {} });
+  ok('customer cannot forge workflow events', !!rlsEvent.error, rlsEvent.error?.message ?? '');
+  const rlsDel = await custAClient2.from('workflow_events').delete().eq('entity_id', aJobs.vector.id);
+  ok('customer cannot delete workflow events', !!rlsDel.error || (rlsDel.data ?? []).length === 0, rlsDel.error?.message ?? '');
+
+  // Revoked staff member loses access.
+  ok('manager assigns Leader to B', (await assign(bJob.id, leader.staffProfileId, 'leader', cmgB)).status === 200);
+  ok('leader assigns designer2 to B', (await assign(bJob.id, designer2.staffProfileId, 'designer', cLeader)).status === 200);
+  await admin.from('staff_profiles').update({ status: 'inactive' }).eq('id', designer2.staffProfileId);
+  const revokedSubmit = await submit(bJob.id, cDesigner2, { note: 'after revocation', uploaderId: designer2.id });
+  ok('revoked staff member cannot submit', revokedSubmit.status === 403, 'status=' + revokedSubmit.status);
+
+  // Revoked customer membership loses access.
+  await admin.from('customer_account_memberships').delete().eq('profile_id', custA2.id).eq('account_id', accA.data);
+  const revokedCust = await api(`/api/orders/${jobs.patches.orderId}/jobs`, { cookie: ccA2 });
+  ok('revoked customer membership loses order access', revokedCust.status === 404 || revokedCust.status === 403, 'status=' + revokedCust.status);
+
+  // Public signup cannot create staff/internal privileges.
+  const signupEmail = `public-${Date.now()}-${Math.floor(Math.random() * 1e6)}@example.com`;
+  let signup = null;
+  for (let i = 0; i < 4; i++) {
+    const candidate = `public-${Date.now()}-${Math.floor(Math.random() * 1e6)}-${i}@resend.dev`;
+    signup = await api('/api/auth/signup', { method: 'POST', body: { email: candidate, password: 'TestPass123!xyz', fullName: 'Public Signup', companyName: 'Public Co' } });
+    if (signup.status === 201 || signup.status === 200) { signupEmail = candidate; break; }
+    await sleep(5000);
+  }
+  ok('public signup succeeds as a customer', signup.status === 201 || signup.status === 200, 'status=' + signup.status + ' email=' + signupEmail + ' body=' + JSON.stringify(signup.body));
+  const { data: signupUser } = await admin.auth.admin.listUsers({ page: 1, perPage: 1000 });
+  const created = signupUser?.users?.find((u) => u.email === signupEmail);
+  let staffRows = 0, roleRows = 0;
+  if (created) {
+    staffRows = (await q(`select count(*)::int n from staff_profiles where profile_id=$1`, [created.id]))[0].n;
+    roleRows = (await q(`select count(*)::int n from user_role_assignments where profile_id=$1`, [created.id]))[0].n;
+  }
+  ok('public signup cannot create staff profiles or internal roles', staffRows === 0 && roleRows === 0, 'staff=' + staffRows + ' roles=' + roleRows);
+
+  console.log(`\nRESULT: ${pass} passed, ${fail} failed`);
+} catch (error) {
+  console.error('ABORT:', error?.stack ?? error);
+  fail++;
+} finally {
+  server.kill();
+  await db.end();
+}
+process.exit(fail === 0 ? 0 : 1);

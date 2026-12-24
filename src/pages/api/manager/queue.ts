@@ -47,7 +47,27 @@ export const GET: APIRoute = async ({ request, cookies }) => {
     }
   }
 
+  // Workflow state (next actor/action + completed steps) in one batch RPC.
+  // 0041 is service_role-only, hence the admin client. If the migration is not
+  // yet applied, the queue still works with workflow: null (UI shows no next step).
+  let workflows: Map<string, unknown> = new Map();
+  if (ids.length) {
+    const admin = createAdminClient();
+    const { data: batch, error: wfError } = await admin.rpc('quote_workflow_status_batch', { p_ids: ids });
+    if (wfError) {
+      console.error('[manager/queue] workflow status unavailable:', wfError.message);
+    } else {
+      for (const w of (batch ?? []) as Array<{ request_id: string; workflow: unknown }>) {
+        workflows.set(w.request_id, w.workflow);
+      }
+    }
+  }
+
   return json(200, {
-    requests: requests.map((r) => ({ ...r, ...(counts[r.id] ?? { itemCount: 0, totalQuantity: 0 }) })),
+    requests: requests.map((r) => ({
+      ...r,
+      workflow: workflows.get(r.id) ?? null,
+      ...(counts[r.id] ?? { itemCount: 0, totalQuantity: 0 }),
+    })),
   });
 };

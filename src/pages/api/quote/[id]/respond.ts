@@ -45,7 +45,7 @@ export const POST: APIRoute = async ({ params, request, cookies }) => {
       return json(500, { error: msg });
     }
     const r = data as Record<string, unknown>;
-    return json(200, { ok: true, status: r?.status, order_id: r?.order_id, idempotent: r?.idempotent ?? false });
+    return json(200, { ok: true, status: r?.status, order_id: r?.order_id, order_reference: r?.order_reference ?? null, idempotent: r?.idempotent ?? false });
   }
 
   // decline / revision: load the request + quote with the caller's client (RLS)
@@ -90,6 +90,7 @@ export const POST: APIRoute = async ({ params, request, cookies }) => {
     quote_id: quote.id, version_number: newNum, status: 'draft',
     subtotal: 0, discount: 0, shipping: 0, tax: 0, total: 0,
     created_by: req.submitted_by_profile_id,
+    is_revision: true, // customer revision request -> RE-XXXX
   }).select('id').single();
   if (!newVer) return json(500, { error: 'Could not create revised version.' });
   if (items && items.length) {

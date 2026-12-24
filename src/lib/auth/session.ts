@@ -1,7 +1,7 @@
 import type { SupabaseClient, User } from '@supabase/supabase-js';
 import type { AstroCookies } from 'astro';
 
-export type AppRole = 'admin' | 'manager' | 'support' | 'production' | 'customer';
+export type AppRole = 'admin' | 'manager' | 'leader' | 'support' | 'production' | 'customer';
 
 export type SessionContext = {
   user: User | null;
