@@ -181,8 +181,9 @@ try {
     })
   });
   ok('duplicate email -> 400', rdup.status === 400, `got ${rdup.status}`);
-  const bdup = await rdup.json().catch(() => ({}));
-  ok('duplicate email error message', bdup.error?.includes('different email') || bdup.error?.includes('already'), `got ${bdup.error}`);
+    const bdup = await rdup.json().catch(() => ({}));
+    await sleep(30000);
+    ok('duplicate email error message', bdup.error?.includes('different email') || bdup.error?.includes('already'), `got ${bdup.error}`);
   
   // --- 6. Potential duplicate identity handling (company name match) ---
   // Create first account
@@ -193,8 +194,9 @@ try {
     body: JSON.stringify({ email: emailA, password: 'TestPass123!xyz', fullName: 'User A', companyName: 'Duplicate Name Co' })
   });
   let bA = await rA.json().catch(() => ({}));
-  
-  // If rate limited, wait and retry
+    await sleep(30000);
+
+    // If rate limited, wait and retry
   if (rA.status === 400 && bA.error?.includes('different email')) {
     console.log('  [rate limited on A, waiting 5s...]');
     await sleep(5000);
@@ -245,8 +247,9 @@ try {
     ? await admin.from('customer_account_memberships').select('id').eq('profile_id', userB.id).eq('role', 'owner')
     : { data: [] };
   ok('held duplicate has no owner membership', (bOwners?.length ?? 0) === 0, `got ${bOwners?.length} owners`);
+    await sleep(30000);
 
-  // Verify only ONE provisional identity group for the name (the duplicate was held, not given a second group)
+    // Verify only ONE provisional identity group for the name (the duplicate was held, not given a second group)
   const { data: groups } = await admin.from('customer_identity_groups').select('id, label, status').eq('label', 'Duplicate Name Co');
   ok('only one provisional group for the name (duplicate held, no second group)',
     groups?.length === 1 && groups?.every(g => g.status === 'provisional'), `got ${groups?.length} groups`);
