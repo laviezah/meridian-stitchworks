@@ -392,11 +392,11 @@ try {
   ok('revoked customer membership loses order access', revokedCust.status === 404 || revokedCust.status === 403, 'status=' + revokedCust.status);
 
   // Public signup cannot create staff/internal privileges.
-  const signupEmail = `public-${Date.now()}-${Math.floor(Math.random() * 1e6)}@example.com`;
+  let signupEmail = `public-${Date.now()}-${Math.floor(Math.random() * 1e6)}@resend.dev`;
   let signup = null;
   for (let i = 0; i < 4; i++) {
     const candidate = `public-${Date.now()}-${Math.floor(Math.random() * 1e6)}-${i}@resend.dev`;
-    signup = await api('/api/auth/signup', { method: 'POST', body: { email: candidate, password: 'TestPass123!xyz', fullName: 'Public Signup', companyName: 'Public Co' } });
+    signup = await api('/api/auth/signup', { method: 'POST', body: { email: candidate, password: 'TestPass123!xyz', fullName: 'Public Signup', companyName: `Public Co ${Date.now()}-${i}` } });
     if (signup.status === 201 || signup.status === 200) { signupEmail = candidate; break; }
     await sleep(5000);
   }

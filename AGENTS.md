@@ -268,3 +268,11 @@ At the end of each implementation task, report:
 Work autonomously within the project scope, make sensible decisions and keep changes reviewable.
 
 **Final principle:** Every development, design, SEO and content decision must help Meridian Stitchworks become a credible, discoverable and commercially successful American-facing embroidery and custom patch production brand.
+
+
+## Round 41 — production/revision/identity journey test (implemented; verified; no commit/push/deploy)
+
+- `node tests/production-journey.test.mjs` (or `npm run test:production:journey`) covers Journey E (Digitizing/Vector/Patches through production, Leader check, Manager approval, Support publish, delivery/completion), F (customer revision with a unique RE, original order/quote intact, no replacement order), and G (77 identity/access assertions across roles, direct API/RLS/files/workflow events, revoked staff/membership, public signup privileges).
+- Migrations 0053–0059 are forward-only and applied/recorded; `src/lib/storage.ts` resolves `job_submission` parents for customer file signing.
+- Full regression suites are green (see `docs/activity-log.md` Round 41 for exact counts). `npm run check` 0 errors/0 warnings (64 hints); `npm run build` Complete.
+- Preserve the no-commit, no-push and no-deployment state unless explicitly authorized; test/dev database only.

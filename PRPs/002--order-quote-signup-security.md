@@ -50,6 +50,10 @@ A surface is "locked" only when BOTH levels pass. API-only green is NOT sufficie
 - [ ] Any gap found is fixed via code change and/or a forward-only migration (never edit applied migrations); re-run green.
 - [ ] Package manager stays **npm** (no `pnpm-lock.yaml`, no competing lockfiles).
 
+## Round 41 — status update
+
+Journey E/F/G are implemented and verified (`tests/production-journey.test.mjs` 77/0; regressions green). The order/quote re-verify/lock work from PRP 001 is unchanged and remains the prior audit item; no new schema or auth change was introduced by Round 41 beyond 0053–0059 and the `job_submission` file-signing resolver. No commit/push/deploy; test/dev only.
+
 ---
 
 ## All Needed Context

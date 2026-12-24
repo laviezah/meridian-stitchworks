@@ -231,3 +231,7 @@ npm ci && npm run test && npm run test:manager && npm run test:rls \
 - Record findings/fixes/results in the existing `docs/activity-log.md` and `docs/security.md` (single source of truth; no duplicate docs).
 - Next after this audit: continue expanding automated tests (roadmap item 4) and re-verify item 2 (order/quote) surface.
 - No production migration/deploy and no commit/push without explicit authorization (per operator preference).
+
+## Round 41 — status update
+
+Journey E (production → delivery for Digitizing/Vector/Patches), F (genuine customer revision with a unique RE and the original order/quote intact) and G (77 identity/access assertions) are implemented and verified; `tests/production-journey.test.mjs` 77/0, regressions green. Fixes: migrations 0053–0059 (submit correlation/checklist/parent, revision notification profile ids, deliver order `completed`, active staff) and `src/lib/storage.ts` `resolveParent` for `job_submission`. Known: browser UI E2E not driven; `workflow_events` privilege hardening residual. No commit/push/deploy; test/dev only.

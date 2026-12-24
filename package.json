@@ -26,6 +26,7 @@
        "test:quote:immutability": "node tests/quote-immutability.test.mjs",
         "test:quote:accept": "node tests/quote-accept.test.mjs",
     "test:workflow": "node tests/workflow-e2e.test.mjs",
+  "test:production:journey": "node tests/production-journey.test.mjs",
         "test:order-quote:both-level": "node tests/order-quote-both-level.test.mjs",
         "test:security:no-rls-tables": "node tests/security-no-rls-tables.test.mjs",
         "test:security:identity-group-members": "node tests/security-identity-group-members.test.mjs",

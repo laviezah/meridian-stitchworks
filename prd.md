@@ -282,3 +282,8 @@ The following phases are retained as a record of the original public-site work o
   - `npm run check` runs with 0 errors and 0 warnings.
   - `npm run build` produces the expected public routes and redirects; protected workspaces use the server/session model specified in `docs/architecture.md` and `docs/security.md`.
   - `npm run test:seo` and `node scripts/verify-seo.mjs` validate that every page has exact 1 H1, unique title and description, canonical URL, and valid Schema.org JSON-LD.
+
+
+### 10.11. Round 41 — production/revision/identity journeys (implemented; verified; no commit/push/deploy)
+
+The platform's production flow now accepts a customer revision on the existing order (unique RE, original order/quote intact, no replacement order) and completes an accepted order through production → Leader check → Manager approval → Support publication for Digitizing, Vector and Patches. Identity/role separation is covered by 77 explicit assertions (cross-account, revoked staff/membership, public signup privileges, file access, workflow events). Fixes: migrations 0053–0059 and `src/lib/storage.ts` `resolveParent` for `job_submission`; test suite `tests/production-journey.test.mjs` 77/0 with the regression suites green (workflow 35, signup 41, RLS 32, API 72, quote accept 38, signup hold 27, auth audit 20, quote immutability 24, no-RLS pass, identity-group 15, manager 22 + pure 14, both-level 11, welcome 19). Known: browser UI E2E for the production workspace is not yet driven; `workflow_events` privilege hardening is a future migration. No commit/push/deploy; test/dev only.

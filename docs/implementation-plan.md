@@ -259,3 +259,14 @@ The planned behavior (one account per verified business; hold ambiguous/matching
 - `tests/signup-e2e.test.mjs`: 41/41 — case-insensitive email lookups; idempotent duplicate-201-to-same-account accepted as no-duplicate.
 - Full suite green (workflow 35, signup 41, RLS 32, API 72, quote-accept 38, both-level 11, signup-hold 27, RPC security 12, auth audit 20, welcome 19, immutability 24, manager 36, no-RLS tables pass, identity-group 15, tier1 80, tier2 25, tier3 20, tier4 15, recovery 10, replacement 12). `npm test` green; `npm run check` 0 errors/56 hints.
 - Known: old test rows from pre-cleanup runs remain in the test/dev DB (QT-0496–0498, earlier `sgnup-*`/`acc-admin-*`); the workflow test now cleans its own run. Next: explicit Journey E/F/G coverage (production sequence, genuine RE, security matrix) and queue UI docs sync.
+
+
+## Round 41 — Journey E/F/G verification status (implemented; tests green; no commit/push/deploy)
+
+- **Journey E — implemented and E2E-verified:** accepted quote → order → production work for Digitizing/Vector/Patches; manager delegate → production execute → Leader check → Manager approve → Support publish; Leader return-for-correction; Manager reject; Support/Leader self-approval denied; digitizer scope/revoked staff; customer proofs/notifications/dashboard; order and job `completed`.
+- **Journey F — implemented and E2E-verified:** customer revision linked to the original order/quote, unique RE-0001, original order/job/quote intact, no replacement order, review/assignment/approval/publish, revised deliverable delivered, notifications/audit. `respond.ts` distinguishes customer revisions from internal quote versions.
+- **Journey G — implemented and E2E-verified:** 77 assertions across anonymous/customer A/same-business other/customer B/owner-admin/manager assigned/unassigned/support/leader/designer/revoked staff/membership; direct API, RLS, files, workflow events; public signup no staff/roles; `job_submission` file signing; revoked membership/staff; workflow event tampering denied.
+- **Fixes:** 0053–0059 (submit correlation, checklist array, `job_submission` parent/constraint, revision notification profile ids, deliver order status, active staff) plus `src/lib/storage.ts` `resolveParent` for `job_submission` and test fixes.
+- **Tests:** `tests/production-journey.test.mjs` 77/0; workflow 35/35, signup 41/41, RLS 32/32, API 72/72, quote accept 38/38, signup hold 27/27, auth audit 20/20, quote immutability 24/24, no-RLS pass, identity-group 15/15, manager 22/22 + pure 14/14, both-level 11/11, welcome 19/19; check 0 errors/0 warnings; build Complete.
+- **Partial:** production workspace browser UI E2E not driven (API/RPC E2E); `workflow_events` privilege hardening residual; signup duplicate hold 202 (E2E covered).
+- **No commit/push/deploy; test/dev only.**

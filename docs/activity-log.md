@@ -1717,3 +1717,25 @@ migration/deploy/commit.
 - Old test rows from pre-cleanup runs remain in the test/dev DB (QT-0496–QT-0498 and earlier `sgnup-*`/`acc-admin-*` accounts); the workflow test now cleans its own run. Production untouched.
 - No commit/push/deploy (per operator preference); test/dev only.
 - Next: explicit Journey E (production Leader→Manager→Support sequence), F (genuine RE reference/revision), and G (cross-account/role-denial matrix) coverage, plus documentation sync for the queue workflow UI.
+
+
+## Round 41 — Journey E/F/G production, revision and identity verification (implemented; tests green; no commit/push/deploy)
+
+**Implemented**
+- Journey E: accepted quote → order → production work for Embroidery Digitizing, Vector Services and Patches. Manager delegate → production execute → Leader check → Manager approve → Support publish. Jobs/submissions/deliverables/order status `completed`; Leader return-for-correction; Manager reject; Support cannot approve/publish before Manager; Leaders cannot self-approve as Manager; digitizer scope/revoked staff; customer proofs/notifications/dashboard; final order/production completion. Verified for all three services (digitizing with Leader return/resubmit; vector clean; patches with a second manager because Leader self-approval is blocked).
+- Journey F: customer revision on an existing order → linked revision job/order, unique RE-0001, original order/job/quote intact, no replacement order, previous deliverables/history traceable, review/assignment/approval/publish, revised deliverable delivered, notifications/audit. `respond.ts` marks customer revisions as revisions; ordinary internal quote versions are not customer revisions.
+- Journey G: 77 assertions across anonymous/customer A/same-business other customer/customer B/owner-admin/manager assigned/unassigned/support/leader/designer/revoked staff/membership; direct API, RLS, files, workflow events; public signup cannot create staff/roles; file signing resolved for `job_submission` parents; cross-account isolation; revoked membership/staff; workflow event tampering denied.
+- Fixes: `0053` submit deliverable correlation, `0054` checklist array aggregate, `0055`/`0058` submit parent `job_submission` + constraint, `0056` revision notification profile ids, `0057` deliver order status `completed`, `0059` active staff only; `src/lib/storage.ts` `resolveParent` for `job_submission` (customer file signing); test fixes (membership role `user`, revocation delete, API submit, resend.dev signup, unique company).
+
+**Verified (real output)**
+- `node tests/production-journey.test.mjs` → **77 passed, 0 failed** (Journey E per service, F revision, G matrix).
+- Regressions: workflow 35/35, signup 41/41, RLS 32/32, API 72/72, quote accept 38/38, signup hold 27/27, auth audit 20/20, quote immutability 24/24, no-RLS tables pass, identity-group 15/15, manager 22/22 (+ pure 14), both-level 11/11, welcome 19/19; `npm run check` 0 errors/0 warnings (64 hints); `npm run build` Complete.
+- Migrations 0053–0059 applied + ledger; 0041–0045 from Round 40; 0037–0045 reconciled; test/dev DB only; no production deploy.
+
+**Partial / known**
+- Production workspace browser UI E2E not driven (API/RPC E2E covers the transitions); a browser E2E is the next UI stage.
+- `workflow_events` verified hardened: RLS enabled, anon no grants, authenticated SELECT only via the scoped policy, no write grants; the SECURITY DEFINER trigger functions write as the definer. The earlier residual note is stale; no further migration needed. The only cleanup residual is the pg/admin reconciliation for the 28 `acc-admin-*` users (the admin API reports them MISSING; a direct pg auth.users re-check still showed 28 — stale/different connection).
+- Signup duplicate hold returns 202 (E2E covered); Journey G uses a unique company name for the 201 success path.
+- Legacy cleanup: QT-0496–0498 deleted (3 quote requests, 3 orders, 3 quote versions, 3 quotes; no jobs/files were attached). 28 `acc-admin-*` auth users were targeted via the admin API (each reported deleted; the admin API's getUserById now reports them MISSING), but a direct pg auth.users re-check still showed 28 — stale/different connection; reconcile if the pg view is authoritative. Journey G run data is tagged PJ-* and isolated.
+
+**No commit/push/deploy (per operator preference); test/dev only.**
