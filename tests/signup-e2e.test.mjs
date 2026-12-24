@@ -208,7 +208,12 @@ try {
   }
   ok('first account with name -> 201', rA.status === 201);
   
-  // Create second account with same company name
+  // Create second account with same company name.
+  // 0035 (approved): a duplicate business_name is HELD before any account is
+  // created — the RPC returns NULL -> this route returns 202 pending_verification,
+  // with NO account/owner/signal/group and an identity.duplicate_hold audit event.
+  // The "separate account via Admin resolution" path is covered by the green
+  // signup-hold test via resolve_signup_hold('approve_new') -> new separate account.
   let emailB = `${TAG}-B@example.com`;
   let rB = await fetch(`${BASE}/api/auth/signup/`, {
     method: 'POST',
@@ -216,7 +221,7 @@ try {
     body: JSON.stringify({ email: emailB, password: 'TestPass123!xyz', fullName: 'User B', companyName: 'Duplicate Name Co' })
   });
   let bB = await rB.json().catch(() => ({}));
-  
+
   if (rB.status === 400 && bB.error?.includes('different email')) {
     console.log('  [rate limited on B, waiting 5s...]');
     await sleep(5000);
@@ -228,32 +233,43 @@ try {
     });
     bB = await rB.json().catch(() => ({}));
   }
-  ok('second account with same name -> 201 (no auto-merge)', rB.status === 201);
-  
-  ok('second account gets different accountId', bB.accountId !== bA.accountId);
-  
-  // Verify both accounts have separate provisional identity groups
+  ok('duplicate name -> 202 held (no auto-merge, no auto-create), not 201',
+    rB.status === 202 && bB.status === 'pending_verification', `got ${rB.status} ${JSON.stringify(bB)}`);
+
+  ok('held duplicate has no account id', !bB.accountId, `got accountId=${bB.accountId}`);
+
+  // The held duplicate has an auth user + profile (kept for Admin resolution) but NO owner membership.
+  const userB = await findUserByEmail(emailB);
+  ok('held duplicate kept its auth user (pending Admin resolution)', !!userB, 'no auth user for held duplicate');
+  const { data: bOwners } = userB
+    ? await admin.from('customer_account_memberships').select('id').eq('profile_id', userB.id).eq('role', 'owner')
+    : { data: [] };
+  ok('held duplicate has no owner membership', (bOwners?.length ?? 0) === 0, `got ${bOwners?.length} owners`);
+
+  // Verify only ONE provisional identity group for the name (the duplicate was held, not given a second group)
   const { data: groups } = await admin.from('customer_identity_groups').select('id, label, status').eq('label', 'Duplicate Name Co');
-  ok('two separate provisional groups for same name', groups?.length === 2 && groups?.every(g => g.status === 'provisional'), `got ${groups?.length} groups`);
-  
-  // Verify duplicate_candidate audit event was recorded
-  const { data: dupEvents } = await admin.from('activity_events').select('id, action, metadata').eq('action', 'identity.duplicate_candidate');
-  ok('duplicate_candidate audit event recorded', dupEvents && dupEvents.length >= 1, `got ${dupEvents?.length} events`);
+  ok('only one provisional group for the name (duplicate held, no second group)',
+    groups?.length === 1 && groups?.every(g => g.status === 'provisional'), `got ${groups?.length} groups`);
+
+  // Verify the 0035 duplicate_hold audit event was recorded with the correct reason
+  const { data: dupEvents } = await admin.from('activity_events').select('id, action, metadata').eq('action', 'identity.duplicate_hold');
+  ok('duplicate_hold audit event recorded (0035)', dupEvents && dupEvents.length >= 1, `got ${dupEvents?.length} events`);
   if (dupEvents?.length > 0) {
-    ok('audit event has correct metadata', dupEvents[0].metadata?.reason === 'same_business_name', `got ${JSON.stringify(dupEvents[0].metadata)}`);
+    ok('audit event reason = duplicate_business_name', dupEvents[0].metadata?.reason === 'duplicate_business_name', `got ${JSON.stringify(dupEvents[0].metadata)}`);
   }
   
   // --- 7. No unauthorized role grants (identity_kind must be customer) ---
   const userA = await findUserByEmail(emailA);
-  const userB = await findUserByEmail(emailB);
+  // userB (the held duplicate) was resolved in section 6
   const { data: allProfiles } = await admin.from('profiles').select('id, identity_kind').in('id', 
     [user1?.id, userA?.id, userB?.id].filter(Boolean)
   );
   ok('all signup users have customer identity_kind', allProfiles?.every(p => p.identity_kind === 'customer'), `got ${JSON.stringify(allProfiles)}`);
   
   // --- 8. Welcome trial eligibility (automatic welcome not granted on signup) ---
+  // bB (the held duplicate) has no account, so only the created accounts (b1, bA) are checked.
   const { data: trialGrants } = await admin.from('trial_grants').select('id').in('account_id', 
-    [b1.accountId, bA.accountId, bB.accountId]
+    [b1.accountId, bA.accountId].filter(Boolean)
   );
   ok('no automatic trial grants on signup', trialGrants?.length === 0, `got ${trialGrants?.length} grants`);
   

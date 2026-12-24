@@ -133,3 +133,39 @@ test('held signup (RPC returns null, no error) -> 202 pending, keeps auth user, 
   assert.equal(calls.rpc.length, 1);
   assert.equal(calls.rpc[0].fn, 'create_customer_account_at_signup');
 });
+
+test('auth signup rate-limited (429 over_email_send_rate_limit) -> 429 retryable, NOT 400 "try a different email"', async () => {
+  const supabase = makeSupabase(async () => ({
+    data: null,
+    error: { message: 'email rate limit exceeded', status: 429, code: 'over_email_send_rate_limit' },
+  }));
+  const { admin, calls } = makeAdmin({ rpcImpl: async () => ({ data: null, error: null }), deleteUserImpl: async () => ({}) });
+  const res = await run(VALID, supabase, () => admin);
+  assert.equal(res.status, 429, 'rate limit must surface as 429, not 400');
+  const body = await res.json();
+  assert.ok(/wait a moment/i.test(body.error), `should advise waiting, got: ${body.error}`);
+  assert.ok(!/different email/i.test(body.error), `must not say try a different email for a rate limit, got: ${body.error}`);
+  assert.deepEqual(calls.deleteUser, [], 'must NOT delete when auth failed before user creation');
+  assert.equal(calls.rpc.length, 0, 'must NOT call the RPC when auth failed');
+});
+
+test('auth signup rate-limit detected by message alone (no status/code) -> 429 retryable', async () => {
+  const supabase = makeSupabase(async () => ({
+    data: null,
+    error: { message: 'Message sent rate limit exceeded' },
+  }));
+  const { admin, calls } = makeAdmin({ rpcImpl: async () => ({ data: null, error: null }), deleteUserImpl: async () => ({}) });
+  const res = await run(VALID, supabase, () => admin);
+  assert.equal(res.status, 429, 'message-based rate-limit detection must return 429');
+  assert.ok(/wait a moment/i.test((await res.json()).error));
+  assert.equal(calls.rpc.length, 0, 'must NOT call the RPC when auth failed');
+});
+
+test('non-rate-limit auth rejection (already registered) still -> 400 try a different email', async () => {
+  const supabase = makeSupabase(async () => ({ data: null, error: { message: 'User already registered' } }));
+  const { admin, calls } = makeAdmin({ rpcImpl: async () => ({ data: null, error: null }), deleteUserImpl: async () => ({}) });
+  const res = await run(VALID, supabase, () => admin);
+  assert.equal(res.status, 400, 'a real rejection must still be 400, not 429');
+  assert.equal((await res.json()).error, 'Could not create the account. Try a different email.');
+  assert.equal(calls.rpc.length, 0, 'must NOT call the RPC when auth failed');
+});

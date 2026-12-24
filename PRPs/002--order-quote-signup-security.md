@@ -16,6 +16,12 @@
 
 ---
 
+## Signup E2E follow-up (Round 37, 2026-12-24) — linked; does NOT change this PRP's Complete status
+
+The pre-existing `signup-e2e` 10 failures were investigated (Round 37). Root causes: (1) **Infra** Supabase email-send rate limit (429 `over_email_send_rate_limit`, long window, project-wide, no API reset/raise with current keys) rejecting signups before account creation — not a Meridian defect; (2) a **latent E2E-vs-0035 mismatch** (section 6 expected pre-0035 separate-account/two-groups/duplicate_candidate, but approved 0035 HOLDS duplicates -> 202/no account/`identity.duplicate_hold`, no auto-merge, Admin-resolution covered by green `signup-hold`); (3) an **error-mapping honesty bug** (`customer-signup.ts` mapped any auth error incl. 429 to 400 "Try a different email", so weak-password/duplicate-email E2E cases passed for the wrong reason). Fixed: `customer-signup.ts` 429 for rate limits (real rejections still 400; no security/business-rule change); `signup-recovery.test.mjs` +3 rate-limit regression tests (10/10); `signup-e2e` section 6 aligned with 0035 approved hold. Verified: signup-recovery 10/10, signup-hold 27/27, signup-rpc-security 12/12, check 0 errors, build Complete. signup-e2e 16/14 — all 14 remaining are the infra rate limit (429); it must be reset/raised in the Supabase dashboard (or Management-API access granted) for the E2E to reach the 201/202 paths and the actual weak-password/duplicate-email 400 rejections. No commit/push/deploy; test/dev only.
+
+---
+
 ## Goal
 Re-verify and LOCK the Order/Quote surface (roadmap item 2) at **both** the Server/API and Database levels, and confirm the remaining signup residual — closing the signup and Order/Quote security gaps — without unnecessary architectural changes.
 

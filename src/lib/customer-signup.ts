@@ -11,7 +11,7 @@ type SignupSupabase = {
       options: { data: Record<string, string>; emailRedirectTo: string };
     }) => Promise<{
       data: { user?: { id: string; email?: string } | null; session?: unknown } | null;
-      error?: { message?: string } | null;
+      error?: { message?: string; status?: number; code?: string } | null;
     }>;
   };
 };
@@ -68,6 +68,20 @@ export async function handleCustomerSignup(input: {
   });
 
   if (authError) {
+    // Distinguish a transient email-send rate limit (429 over_email_send_rate_limit)
+    // from a real rejection (e.g. already registered). A rate limit is not fixed by
+    // trying a different email — it needs a short wait — so return 429 with a
+    // retryable message instead of the misleading 400 "Try a different email".
+    const msg = authError.message ?? '';
+    const isRateLimit =
+      authError.status === 429 ||
+      authError.code === 'over_email_send_rate_limit' ||
+      /rate limit/i.test(msg);
+    if (isRateLimit) {
+      return json(429, {
+        error: 'Too many signup emails were sent just now. Please wait a moment and try again.',
+      });
+    }
     // Auth failed before any user was created — no cleanup needed.
     return json(400, { error: 'Could not create the account. Try a different email.' });
   }

@@ -325,3 +325,18 @@ Extended `tests/rpc-auth-audit.test.mjs` 15 -> 20 assertions by adding the trust
 **Verification:** order-quote-both-level 11/11; rls-denial-suite 32/32; full regression green (api-e2e 72/72, quote-accept 38/38, quote-immutability 24/24, rpc-auth-audit 20/20, manager-queue 22/22, manager-review 14/14, signup-hold 27/27, signup-rpc-security 12/12, welcome-trial 19/19, identity-group-members 15/15, order-replacement 12/12, no-rls-tables 28/28, signup-recovery 7/7, tier1 80/80). check 0 errors; build Complete. (Empty-RESULT lines in the first full pass were TAP-format grep artifacts — those tests pass with correct flags.)
 
 **Known / out of scope (pre-existing, not caused by this change):** `signup-e2e.test.mjs` has 10 pre-existing failures (signup success 400, no auth user/session, provisional groups, duplicate_candidate audit, trial grants). Not modified by this task (signup untouched); signup RPC security green via signup-hold 27/27, signup-rpc-security 12/12, signup-recovery 7/7. Needs separate investigation. No commit/push/deploy; test/dev only.
+
+---
+
+## 21. Signup E2E investigation — Supabase email rate limit + 0035 E2E alignment (2026-12-24)
+
+**Root causes (real output):**
+1. **Infra blocker:** `anon.auth.signUp` returns HTTP 429 `over_email_send_rate_limit` on the test/dev project (confirmed via direct anon call + 30s window probe; persists ~30s+; project-wide; no API reset/raise with current keys). Rejects signups before account creation — no account/membership/group/audit/trial rows. NOT a Meridian defect.
+2. **Latent E2E-vs-0035 mismatch (masked by 429):** `signup-e2e` section 6 expected duplicate company name -> 201 + separate account + two groups + `identity.duplicate_candidate` audit. Approved 0035 (green `signup-hold` 27/27) HOLDS duplicates -> 202 pending_verification, NO account/owner/signal/group, `identity.duplicate_hold` audit reason `duplicate_business_name`; no auto-merge; separate-account-via-Admin-resolution covered by `signup-hold` via `resolve_signup_hold('approve_new')`. E2E expectations were stale relative to 0035 (corrected to the approved hold behavior).
+3. **Error-mapping honesty bug:** `customer-signup.ts` mapped ANY auth error (including 429) to 400 "Try a different email" — so weak-password/duplicate-email E2E cases passed for the wrong reason (rate-limit->400, not actual rejection->400). Fixed to 429 retryable for rate limits (status 429 / code `over_email_send_rate_limit` / /rate limit/i), 400 for real rejections.
+
+**Changes:** `src/lib/customer-signup.ts` (429 for rate limits; no security/business-rule change); `tests/signup-recovery.test.mjs` (+3 rate-limit regression tests, 10/10); `tests/signup-e2e.test.mjs` (section 6 aligned with 0035 approved hold; trial-grants assertion uses created accounts only; removed duplicate `const userB`).
+
+**Verification:** signup-recovery 10/10; signup-hold 27/27; signup-rpc-security 12/12; check 0 errors; build Complete. signup-e2e 16 passed / 14 failed — ALL the infra rate limit (429): 6 signup-success/needsConfirmation/auth-user/no-session/first-account + 4 weak-password + duplicate-email (now 429 after the fix, previously masked 400) + section 6 (emailA/emailB signups rate-limited, so the 202-held assertions can't be exercised yet).
+
+**Remaining / blocker:** Supabase email-send rate limit on the test/dev project (429, long window) must be reset/raised (dashboard/Management API — outside current keys/permissions) for `signup-e2e` to fully pass and to verify the weak-password/duplicate-email 400 rejections and the section 6 202-held path. No Meridian code/schema defect; 0035/0036 hold logic correct. No commit/push/deploy; test/dev only.
