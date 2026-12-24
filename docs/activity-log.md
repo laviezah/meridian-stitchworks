@@ -1665,3 +1665,27 @@ migration/deploy/commit.
 - Full regression green: api-e2e 72/72, quote-accept 38/38, quote-immutability 24/24, rpc-auth-audit 20/20, manager-queue 22/22, manager-review 14/14, signup-hold 27/27, signup-rpc-security 12/12, welcome-trial 19/19, security-identity-group-members 15/15, order-replacement 12/12, security-no-rls-tables 28/28, signup-recovery 7/7, tier1-features 80/80. `npm run check` 0 errors (56 hints); build Complete. (The empty-RESULT lines in the first full pass were TAP-format grep artifacts — those tests pass with correct flags.)
 
 **Known / out of scope (pre-existing, NOT caused by this task):** `signup-e2e.test.mjs` shows 10 failures (e.g., signup success 400, no auth user/session, provisional groups, duplicate_candidate audit, trial grants). These are pre-existing — this task did not modify signup code/schema/tests; signup RPC security is green via signup-hold 27/27, signup-rpc-security 12/12, signup-recovery 7/7. signup-e2e needs separate investigation (out of PRP 002 scope). No commit/push/deploy (per operator preference); test/dev only.
+
+
+## Round 39 — End-to-end workflow automation (event-driven quote→order, sequential QT/OR/RE, idempotency)
+
+**Requirement (operator, §7):** one connected event-driven workflow; automate reference generation, record creation, account/file association, notifications, assignment, status transitions, dashboard updates, and quote↔order↔revision relationships; no manual reference copying; idempotent, retry-safe, audited; human only for judgment/communication.
+
+**Sequential references (task 1–2):**
+- New `supabase/migrations/0037_sequential_references.sql`: sequences `qt_ref_seq`/`or_ref_seq`/`re_ref_seq`; `orders.order_reference`; `quote_versions.revision_reference`; BEFORE-INSERT triggers auto-fill `QT-0001`/`OR-0001`/`RE-0001` (zero-padded) when null. Existing `MSW-xxxxxxxx` references preserved.
+- Backfill (one-time, test/dev): 483 quote_requests → `QT-0001..0483`, 215 orders → `OR-0001..0215`, 88 quote_versions → `RE-0001..0088`; sequences advanced so new records continue (next `QT-0484`). Verified: no null references; first `QT-0001`/`OR-0001`; max consistent.
+- `0040_fix_reference_format.sql`: fixed `ref_prefix` to include the dash (`QT-0487`, not `QT0485`) — backfilled data used the dash, new records now match.
+
+**accept_quote order conversion + notification (task 3–4):**
+- `0038_accept_quote_order_reference_and_notification.sql`: recreates `accept_quote` to return `order_reference` (OR-0001) on success and idempotent replay; notifies assigned Manager (plan production jobs) or Admin/Owner if unassigned; notification failure never rolls back the order (best-effort).
+- `0039_workflow_automation.sql`: (a) fixes 0038's admin role lookup (`user_role_assignments.role_id → system_roles.key`, since it uses `role_id` not `role`); (b) creates `workflow_events` (append-only automation log, unique `idempotency_key`, on-conflict-do-nothing so automated actions cannot duplicate); (c) `quote_requests_automate` BEFORE-INSERT trigger auto-assigns an unassigned request to the least-loaded active manager (fewest open requests, deterministic tie-break) or routes to Admin/Owner when none — logs a `quote.request.created` workflow_event and sends an idempotent `quote.request.assigned`/`unassigned` notification; (d) `accept_quote` logs a `quote.converted_to_order` workflow_event and converts to the linked order (OR-0001); (e) `quote_workflow_status(p_request_id)` returns status, who acts next, the required action, and completed steps (drives the dashboard/next-action).
+
+**API change (task 5):** `src/pages/api/quotes/request.ts` — removed the duplicate notification block (now the 0039 trigger handles it, avoiding duplicate notifications) and the unused `randomUUID` import; the trigger supplies the QT reference, auto-assignment, workflow_event, and notification. The API still creates the request + items + artwork + audit event and returns `{id, reference}`.
+
+**Verified (real output, test/dev via Supabase pooler)**
+- New quote request auto-assigns to a manager (`assigned_manager_profile_id` set), logs `quote.request.created` workflow_event, sends an idempotent `quote.request.assigned` notification, and returns `QT-0485`/`QT-0487` (with dash); a second request auto-assigns to a different manager (load balancing).
+- `quote_workflow_status` returns the next action (`manager: review requirements and send a quote`) + completed steps.
+- `accept_quote` idempotent replay: calling twice on a converted request returns `idempotent:true`, the SAME `order_reference` (`OR-0130`), single order, no duplicate workflow_event/notification.
+- `npm run build` → Complete (23.46s).
+
+**Note:** the 3 test quote requests created during verification were cleaned up (sequences left advanced — gaps are acceptable for sequential IDs). No commit/push/deploy (per operator preference); test/dev only. Next: wire `quote_workflow_status` into the manager queue/dashboard UI and add an E2E assertion for the auto-assign→accept→OR flow.
