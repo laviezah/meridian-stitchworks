@@ -28,34 +28,38 @@ export const GET: APIRoute = async ({ cookies, request }) => {
     // own staff profile OR jobs it has acted on (published/delivered via the
     // support RPCs, recorded in workflow_events). It cannot list or read
     // unrelated production jobs.
-    const { data: supportStaff } = await supabase
+    const { data: supportStaff, error: staffErr } = await supabase
       .from('staff_profiles')
       .select('id')
       .eq('profile_id', user.id)
       .eq('status', 'active')
       .limit(1);
+    if (staffErr) return json(500, { error: `Staff profile lookup failed: ${staffErr.message}` });
     const supportStaffId = supportStaff?.[0]?.id ?? null;
 
     const assignedJobIds = new Set<string>();
     if (supportStaffId) {
-      const { data: supportAssignments } = await supabase
+      const { data: supportAssignments, error: assignErr } = await supabase
         .from('job_assignments')
         .select('job_id')
         .eq('staff_profile_id', supportStaffId)
         .is('unassigned_at', null);
+      if (assignErr) return json(500, { error: `Assignment lookup failed: ${assignErr.message}` });
       for (const a of (supportAssignments ?? []) as Array<{ job_id: string }>) {
         assignedJobIds.add(a.job_id);
       }
     }
 
     // Jobs the support has acted on (published/delivered) — its authorized
-    // action history, not an unrestricted queue.
-    const { data: supportActions } = await supabase
+    // action history, not an unrestricted queue. Errors must surface, never
+    // silently become an empty queue.
+    const { data: supportActions, error: eventsErr } = await supabase
       .from('workflow_events')
       .select('entity_id')
       .eq('entity_type', 'production_job')
       .eq('actor_profile_id', user.id)
       .in('event_type', ['job.published', 'job.delivered']);
+    if (eventsErr) return json(500, { error: `Workflow event lookup failed: ${eventsErr.message}` });
     for (const e of (supportActions ?? []) as Array<{ entity_id: string }>) {
       assignedJobIds.add(e.entity_id);
     }
