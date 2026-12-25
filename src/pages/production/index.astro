@@ -8,7 +8,9 @@ export const prerender = false;
 const supabase = createSupabaseServerClient(Astro.cookies, Astro.request.headers.get('cookie'));
 const ctx = await getSession(supabase);
 
-const canWork = ctx.user && ['production', 'leader', 'manager', 'support'].some((role) => hasRole(ctx, role as 'production' | 'leader' | 'manager' | 'support'));
+if (!ctx.user) return Astro.redirect('/login/?next=/production/');
+if (hasRole(ctx, 'manager') || hasRole(ctx, 'admin')) return Astro.redirect('/manager/production');
+const canWork = ['production', 'leader', 'support'].some((role) => hasRole(ctx, role as 'production' | 'leader' | 'support'));
 if (!canWork) return Astro.redirect('/login/?next=/production/');
 
 const { data: staffRow } = await supabase

@@ -1,0 +1,269 @@
+---
+import AuthenticatedLayout from '../../layouts/AuthenticatedLayout.astro';
+import { createSupabaseServerClient } from '../../lib/supabase/server';
+import { getSession, requireRole } from '../../lib/auth/session';
+
+export const prerender = false;
+
+const supabase = createSupabaseServerClient(Astro.cookies, Astro.request.headers.get('cookie'));
+const ctx = await getSession(supabase);
+
+if (!ctx.user || !requireRole(ctx, 'manager', 'admin')) {
+  return Astro.redirect('/manager/');
+}
+---
+
+<AuthenticatedLayout title="Manager production queue" workspace="Manager" user={ctx.user?.user_metadata} roles={ctx.roles}>
+  <h1 class="text-2xl font-bold text-ivory-100">Production queue</h1>
+  <p class="mt-2 text-sm text-ivory-400">
+    Jobs for your assigned clients. Assign a Leader, then a Designer; review submissions; approve or return work.
+    Support publishes only after your approval.
+  </p>
+
+  <div class="mt-6 flex flex-wrap items-center justify-between gap-3">
+    <p id="summary" class="text-sm text-ivory-400" aria-live="polite">Loading queue…</p>
+    <button id="refresh" type="button" class="rounded-md border border-gold-500/40 px-3 py-2 text-sm text-gold-200 hover:bg-gold-500/10">
+      Refresh
+    </button>
+  </div>
+
+  <div id="queue" class="mt-4 space-y-3">
+    <p class="text-sm text-ivory-400">Loading jobs…</p>
+  </div>
+
+  <section class="mt-8">
+    <div class="mb-3 flex items-center justify-between">
+      <h2 class="text-sm font-mono uppercase tracking-wider text-gold-400">Notifications</h2>
+      <button id="markAll" type="button" class="rounded border border-charcoal-600 px-2 py-1 text-xs text-ivory-200 hover:bg-charcoal-800">
+        Mark all read
+      </button>
+    </div>
+    <div id="notifications" class="space-y-2 text-sm"><p class="text-ivory-400">Loading…</p></div>
+  </section>
+</AuthenticatedLayout>
+
+<script>
+  // @ts-nocheck — client-side UI wiring; types are intentionally inferred at runtime.
+  const queueEl = document.getElementById('queue');
+  const summaryEl = document.getElementById('summary');
+  const notifsEl = document.getElementById('notifications');
+  if (!queueEl || !summaryEl || !notifsEl) throw new Error('Manager production queue mount missing');
+
+  const STATUS_LABEL = {
+    queued: 'Queued',
+    assigned: 'Assigned',
+    in_progress: 'In progress',
+    submitted_for_review: 'Submitted for Leader review',
+    leader_checked: 'Leader checked',
+    manager_approved: 'Manager approved',
+    published: 'Published',
+    delivered: 'Delivered',
+    completed: 'Completed',
+    revision_requested: 'Revision requested',
+  };
+
+  const NEXT_LABEL = {
+    queued: 'Assign a Leader to the job',
+    assigned: 'Assign a Designer to the job',
+    in_progress: 'Designer: submit work with deliverables and self-QA',
+    submitted_for_review: 'Leader: complete the Leader check or return for correction',
+    leader_checked: 'Manager: approve or return the job for quality',
+    manager_approved: 'Support: publish the approved version and mark delivery',
+    published: 'Support: mark the job delivered',
+    revision_requested: 'Designer: resubmit corrected work',
+    delivered: 'Complete',
+    completed: 'Complete',
+  };
+
+  const esc = (value) =>
+    String(value ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+  const api = async (url, options) => {
+    const res = await fetch(url, { credentials: 'same-origin', ...options, headers: { 'content-type': 'application/json', ...(options?.headers || {}) } });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+    return data;
+  };
+
+  function assignmentText(assignments) {
+    return (assignments || [])
+      .map((a) => `${esc(a.display_name || 'Staff')} (${esc(a.assignment_role)})${a.active ? '' : ' — unassigned'}`)
+      .join(' · ') || 'None yet';
+  }
+
+  function requirementsText(requirements) {
+    return (requirements || [])
+      .filter((r) => r.required)
+      .map((r) => esc(r.label) + (r.file_type ? ` (${esc(r.file_type)})` : ''))
+      .join(' · ');
+  }
+
+  function checklistText(checklists) {
+    return (checklists || [])
+      .filter((c) => c.required)
+      .map((c) => esc(c.item_text))
+      .join(' · ');
+  }
+
+  let staffOptions: Array<{ staff_profile_id: string; display_name: string; profile_id: string }> = [];
+
+  function assignForm(job) {
+    if (!['queued', 'assigned'].includes(job.status)) return '';
+    return `
+      <form data-action="assign" data-job-id="${esc(job.id)}" data-role="leader" class="mt-4 rounded-md border border-charcoal-600 bg-charcoal-900/40 p-3">
+        <p class="mb-2 text-xs font-semibold uppercase tracking-wide text-gold-200/80">Assign a Leader</p>
+        <select name="staff_profile_id" class="w-full rounded-md border border-charcoal-600 bg-charcoal-900 px-3 py-2 text-sm text-ivory-100">
+          <option value="">Choose staff…</option>
+          ${staffOptions.map((s) => `<option value="${esc(s.staff_profile_id)}">${esc(s.display_name)}</option>`).join('')}
+        </select>
+        <button type="submit" class="mt-2 rounded-md bg-gold-500 px-3 py-2 text-sm font-medium text-charcoal-900">Assign</button>
+      </form>`;
+  }
+
+  function approveForm(job) {
+    if (job.status !== 'leader_checked') return '';
+    return `
+      <form data-action="approve" data-job-id="${esc(job.id)}" class="mt-4 rounded-md border border-charcoal-600 bg-charcoal-900/40 p-3">
+        <p class="mb-2 text-xs font-semibold uppercase tracking-wide text-gold-200/80">Manager approval</p>
+        <div class="flex flex-wrap gap-4 text-sm text-ivory-300">
+          <label><input type="radio" name="decision" value="approve" checked /> Approve</label>
+          <label><input type="radio" name="decision" value="reject" /> Reject / return</label>
+        </div>
+        <label class="mt-3 block text-sm text-ivory-300">Reasons (one per line, required for a rejection)
+          <textarea name="reasons" rows="2" class="mt-1 w-full rounded-md border border-charcoal-600 bg-charcoal-900 px-3 py-2 text-sm text-ivory-100"></textarea>
+        </label>
+        <label class="mt-3 block text-sm text-ivory-300">Note
+          <textarea name="note" rows="2" class="mt-1 w-full rounded-md border border-charcoal-600 bg-charcoal-900 px-3 py-2 text-sm text-ivory-100"></textarea>
+        </label>
+        <button type="submit" class="mt-3 rounded-md bg-gold-500 px-3 py-2 text-sm font-medium text-charcoal-900">Complete Manager approval</button>
+      </form>`;
+  }
+
+  function renderCard(job) {
+    return `
+      <article data-job-id="${esc(job.id)}" class="rounded-lg border border-charcoal-600 bg-charcoal-800 p-5">
+        <div class="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h3 class="text-lg font-semibold text-ivory-100">${esc(job.job_reference)}</h3>
+            ${job.revision_reference ? `<p class="text-sm text-gold-200">Revision ${esc(job.revision_reference)}</p>` : ''}
+            <p class="mt-1 text-sm text-ivory-300">${esc(job.title)}</p>
+          </div>
+          <div class="text-right text-sm">
+            <p class="font-medium text-ivory-100">${esc(STATUS_LABEL[job.status] || job.status)}</p>
+            <p class="text-ivory-400">${esc(job.classification)} · ${esc(job.job_type)}</p>
+            ${job.due_at ? `<p class="text-ivory-400">Due ${new Date(job.due_at).toLocaleDateString()}</p>` : ''}
+          </div>
+        </div>
+        <div class="mt-3 grid gap-1 text-sm text-ivory-300 sm:grid-cols-2">
+          <p>Order: ${esc(job.order_reference)} · ${esc(job.account_name)}</p>
+          <p>Assignments: ${assignmentText(job.assignments)}</p>
+          ${requirementsText(job.deliverable_requirements) ? `<p>Required deliverables: ${requirementsText(job.deliverable_requirements)}</p>` : ''}
+          ${checklistText(job.checklists) ? `<p>Self-QA: ${checklistText(job.checklists)}</p>` : ''}
+          <p>Next: ${esc(NEXT_LABEL[job.status] || '—')}</p>
+        </div>
+        ${job.submission ? `<p class="mt-2 text-xs text-ivory-400">Latest submission: ${esc(job.submission.status)} · ${new Date(job.submission.created_at).toLocaleString()}</p>` : ''}
+        ${job.rejection_reason ? `<p class="mt-2 text-sm text-amber-300">Return reason: ${esc(typeof job.rejection_reason === 'string' ? job.rejection_reason : JSON.stringify(job.rejection_reason))}</p>` : ''}
+        ${assignForm(job)}
+        ${approveForm(job)}
+      </article>`;
+  }
+
+  async function load() {
+    summaryEl.textContent = 'Loading queue…';
+    try {
+      const { jobs } = await api('/api/manager/production');
+      const { staff: roster } = await api('/api/production/roster').catch(() => ({ staff: [] }));
+      staffOptions = roster ?? [];
+      if (!jobs?.length) {
+        queueEl.innerHTML = '<div class="rounded-lg border border-charcoal-600 bg-charcoal-800 p-5 text-ivory-300">No production jobs in your queue.</div>';
+        summaryEl.textContent = '';
+        return;
+      }
+      queueEl.innerHTML = jobs.map(renderCard).join('');
+      summaryEl.textContent = `${jobs.length} job${jobs.length === 1 ? '' : 's'} in your queue.`;
+      bindActions();
+    } catch (error) {
+      summaryEl.textContent = '';
+      queueEl.innerHTML = `<div class="rounded-lg border border-red-500/40 bg-red-500/10 p-5 text-sm text-red-200">${esc(error.message)}</div>`;
+    }
+  }
+
+  function bindActions() {
+    queueEl.querySelectorAll('form[data-action]').forEach((form) => {
+      form.addEventListener('submit', async (event) => {
+        event.preventDefault();
+        const jobIdValue = form.dataset.jobId;
+        if (!jobIdValue) return;
+        const data = new FormData(form);
+        const action = form.dataset.action;
+        const body = {};
+        if (action === 'assign') {
+          body.staff_profile_id = String(data.get('staff_profile_id') || '');
+          body.assignment_role = form.dataset.role || 'leader';
+        } else if (action === 'approve') {
+          body.decision = String(data.get('decision') || 'approve');
+          body.reasons = String(data.get('reasons') || '')
+            .split('\n')
+            .map((line) => line.trim())
+            .filter(Boolean);
+          body.note = String(data.get('note') || '');
+        }
+        if (action === 'approve' && body.decision !== 'approve' && body.reasons.length === 0) {
+          alert('A return/rejection requires at least one reason.');
+          return;
+        }
+        if (action === 'assign' && !body.staff_profile_id) return alert('Choose a staff member.');
+        try {
+          await api(`/api/production/jobs/${jobIdValue}/${action}`, { method: 'POST', body: JSON.stringify(body) });
+          await load();
+        } catch (error) {
+          alert(error.message);
+        }
+      });
+    });
+  }
+
+  async function loadNotifs() {
+    const res = await fetch('/api/notifications', { credentials: 'same-origin' });
+    if (!res.ok) return;
+    const { notifications = [], unread = 0 } = await res.json().catch(() => ({ notifications: [], unread: 0 }));
+    notifsEl.innerHTML = notifications.length
+      ? notifications
+          .map(
+            (n) =>
+              `<div class="rounded border ${n.unread ? 'border-gold-500/50 bg-charcoal-800' : 'border-charcoal-800 bg-charcoal-900'} p-2 text-xs" data-nid="${esc(n.id)}" style="cursor:pointer">
+                 <div class="font-mono text-ivory-200">${esc(n.event_key)}${n.unread ? ' • new' : ''}</div>
+                 <div class="text-ivory-400">${esc(n.payload?.reference ?? '')} ${esc(n.payload?.status ? '→ ' + n.payload.status : '')}</div>
+                 ${n.unread ? '<div class="mt-1 text-gold-300">Click to mark read</div>' : ''}
+               </div>`,
+          )
+          .join('')
+      : '<p class="text-ivory-400">No notifications.</p>';
+    notifsEl.querySelectorAll('[data-nid]').forEach((el) => {
+      el.addEventListener('click', async () => {
+        const id = el.dataset.nid;
+        const res = await fetch(`/api/notifications/${id}`, { method: 'PATCH', credentials: 'same-origin' });
+        if (!res.ok) return;
+        await loadNotifs();
+      });
+    });
+    const badge = document.getElementById('notifBadge');
+    if (badge) badge.textContent = unread > 0 ? `(${unread})` : '';
+  }
+
+  document.getElementById('refresh')?.addEventListener('click', load);
+  document.getElementById('markAll')?.addEventListener('click', async () => {
+    const unreadIds = (await fetch('/api/notifications', { credentials: 'same-origin' }).then((r) => r.json()).catch(() => ({ notifications: [] })))
+      .notifications.filter((n) => n.unread)
+      .map((n) => n.id);
+    for (const id of unreadIds) await fetch(`/api/notifications/${id}`, { method: 'PATCH', credentials: 'same-origin' });
+    await loadNotifs();
+  });
+
+  load();
+  loadNotifs();
+  setInterval(() => {
+    load();
+    loadNotifs();
+  }, 30000);
+</script>

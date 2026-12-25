@@ -22,14 +22,17 @@ if (!ctx.user || !hasRole(ctx, 'manager')) {
     <div class="rounded-lg border border-charcoal-600 bg-charcoal-800 p-5">
       <p class="font-semibold text-ivory-100">Assigned clients</p>
       <p class="text-sm text-ivory-400">Scoped by Admin assignments.</p>
+      <a href="/manager/clients" class="mt-2 inline-block text-sm text-gold-300 hover:underline">View clients →</a>
     </div>
     <div class="rounded-lg border border-charcoal-600 bg-charcoal-800 p-5">
       <p class="font-semibold text-ivory-100">Quotes</p>
       <p class="text-sm text-ivory-400">Build and send quotes for assigned clients.</p>
+      <a href="/manager/queue" class="mt-2 inline-block text-sm text-gold-300 hover:underline">Open quote queue →</a>
     </div>
     <div class="rounded-lg border border-charcoal-600 bg-charcoal-800 p-5">
       <p class="font-semibold text-ivory-100">Production</p>
-      <p class="text-sm text-ivory-400">Plan jobs, assign Digitizers, review submissions.</p>
+      <p class="text-sm text-ivory-400">Plan jobs, assign Leaders/Designers, review submissions, approve work.</p>
+      <a href="/manager/production" class="mt-2 inline-block text-sm text-gold-300 hover:underline">Open production queue →</a>
     </div>
   </div>
 </AuthenticatedLayout>
