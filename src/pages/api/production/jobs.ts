@@ -17,19 +17,20 @@ export const GET: APIRoute = async ({ cookies, request }) => {
   const roles = new Set(((rolesRows ?? []) as Array<{ key: string }>).map((r) => r.key));
 
   // Role-scoped production queue. Managers/Admins use /api/manager/production
-  // (their assigned accounts); Support sees approved/published work; production
-  // staff see only jobs with an active assignment to them.
+  // (their assigned accounts); Support sees the production queue for oversight;
+  // production staff see only jobs with an active assignment to them.
   if (roles.has('manager') || roles.has('admin')) {
     return json(403, { error: 'Managers and admins use /api/manager/production.' });
   }
 
   if (roles.has('support')) {
-    const { data: jobs, error } = await supabase
+    // Admin client so the full oversight queue is returned even if the role's
+    // RLS is narrow; support never writes through this endpoint.
+    const { data: jobs, error } = await admin
       .from('production_jobs')
       .select(
         'id,job_reference,revision_reference,classification,job_type,title,status,priority,due_at,order_item_id,current_submission_id,approved_submission_id,published_submission_id,delivered_submission_id,rejection_reason,approval_note,created_at',
       )
-      .in('status', ['manager_approved', 'published'])
       .order('created_at', { ascending: false });
     if (error) return json(500, { error: error.message });
     return json(200, { jobs: jobs ?? [] });

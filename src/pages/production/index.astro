@@ -53,6 +53,7 @@ const myStaffProfileId = staffRow?.[0]?.id ?? null;
   const statusEl = document.getElementById('status');
   const roles = new Set(JSON.parse(app.dataset.roles || '[]'));
   const myStaff = app.dataset.myStaff ? JSON.parse(app.dataset.myStaff) : null;
+  let staffOptions: Array<{ staff_profile_id: string; display_name: string; profile_id: string }> = [];
   const esc = (value) =>
     String(value ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -91,6 +92,7 @@ const myStaffProfileId = staffRow?.[0]?.id ?? null;
         </p>
         <select name="staff_profile_id" class="w-full rounded-md border border-charcoal-600 bg-charcoal-900 px-3 py-2 text-sm text-ivory-100">
           <option value="">Choose staff…</option>
+          ${staffOptions.map((s) => `<option value="${esc(s.staff_profile_id)}">${esc(s.display_name)}</option>`).join('')}
         </select>
         <button type="submit" class="mt-2 rounded-md bg-gold-500 px-3 py-2 text-sm font-medium text-charcoal-900">Assign</button>
       </form>`;
@@ -231,6 +233,12 @@ const myStaffProfileId = staffRow?.[0]?.id ?? null;
     statusEl.textContent = 'Loading jobs…';
     try {
       const { jobs } = await api('/api/production/jobs');
+      try {
+        const { staff } = await api('/api/production/roster');
+        staffOptions = staff ?? [];
+      } catch {
+        staffOptions = [];
+      }
       if (!jobs?.length) {
         jobsEl.innerHTML = '<div class="rounded-lg border border-charcoal-600 bg-charcoal-800 p-5 text-ivory-300">No jobs are assigned to your scope right now.</div>';
         statusEl.textContent = '';
@@ -273,10 +281,17 @@ const myStaffProfileId = staffRow?.[0]?.id ?? null;
           if (files.length === 0) return alert('Select at least one deliverable file.');
           const uploaded = [];
           for (const file of files) {
-            const fd = new FormData();
-            fd.append('file', file);
-            fd.append('purpose', 'production');
-            const res = await fetch('/api/files/upload', { method: 'POST', body: fd });
+            const data = await new Promise((resolve, reject) => {
+              const reader = new FileReader();
+              reader.onload = () => resolve(String(reader.result).split(',')[1]);
+              reader.onerror = () => reject(reader.error);
+              reader.readAsDataURL(file);
+            });
+            const res = await fetch('/api/files/upload', {
+              method: 'POST',
+              headers: { 'content-type': 'application/json' },
+              body: JSON.stringify({ filename: file.name, contentType: file.type, data }),
+            });
             const json = await res.json().catch(() => ({}));
             if (!res.ok) return alert(json.error || 'Upload failed.');
             uploaded.push(json.id);

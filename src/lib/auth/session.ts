@@ -42,7 +42,7 @@ export async function getSession(
       Array.isArray(a.system_roles) ? a.system_roles[0]?.key : a.system_roles?.key,
     )
     .filter((k): k is AppRole =>
-      k === 'admin' || k === 'manager' || k === 'support' || k === 'production',
+      k === 'admin' || k === 'manager' || k === 'leader' || k === 'support' || k === 'production',
     );
 
   const hasCustomerMembership = await customerMembership(supabase, user.id);

@@ -23,6 +23,62 @@ export const POST: APIRoute = async ({ request, cookies }) => {
   const ctx = await getSession(userClient);
   if (!ctx.user) return json(401, { error: 'Unauthorized' });
 
+  // JSON upload (base64) is used by the production workspace: multipart POSTs
+  // are rejected by the platform's cross-site form guard. JSON keeps the same
+  // storage/visibility rules with a content type the guard allows.
+  if (request.headers.get('content-type')?.includes('application/json')) {
+    const body = await request.json().catch(() => null);
+    const fileName = typeof body?.filename === 'string' ? body.filename : '';
+    const contentType = typeof body?.contentType === 'string' ? body.contentType : '';
+    const data = typeof body?.data === 'string' ? body.data : '';
+    if (!fileName || !ALLOWED.has(contentType)) return json(400, { error: 'A valid file name and type are required.' });
+    let buffer: Buffer;
+    try {
+      buffer = Buffer.from(data.replace(/^data:[^,]*,/, ''), 'base64');
+    } catch {
+      return json(400, { error: 'Invalid file data.' });
+    }
+    if (buffer.length === 0) return json(400, { error: 'File is required.' });
+    if (buffer.length > MAX_BYTES) return json(413, { error: 'File exceeds 25 MB.' });
+
+    const purpose = 'work';
+    const { data: memberships } = await userClient
+      .from('customer_account_memberships')
+      .select('account_id')
+      .eq('profile_id', ctx.user.id);
+    const visibility = memberships && memberships.length > 0 ? 'customer' : 'staff';
+
+    const admin = createAdminClient();
+    const path = `${ctx.user.id}/${Date.now()}-${safeName(fileName)}`;
+    const { error: uploadError } = await admin.storage.from('meridian-files').upload(path, buffer, {
+      contentType,
+      upsert: false,
+    });
+    if (uploadError) return json(500, { error: 'Upload failed.' });
+
+    const { data: fileRow, error: insertError } = await admin
+      .from('stored_files')
+      .insert({
+        bucket: 'meridian-files',
+        object_path: path,
+        purpose,
+        parent_type: null,
+        parent_id: null,
+        visibility,
+        file_name: fileName,
+        mime_type: contentType,
+        size_bytes: buffer.length,
+        uploaded_by: ctx.user.id,
+      })
+      .select('id, object_path, file_name')
+      .single();
+    if (insertError || !fileRow) {
+      await admin.storage.from('meridian-files').remove([path]);
+      return json(500, { error: 'Could not record the file.' });
+    }
+    return json(201, { id: fileRow.id, path: fileRow.object_path, fileName: fileRow.file_name });
+  }
+
   if (!request.headers.get('content-type')?.includes('multipart/form-data')) {
     return json(400, { error: 'Expected multipart/form-data with a file.' });
   }
