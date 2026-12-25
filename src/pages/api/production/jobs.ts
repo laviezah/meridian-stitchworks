@@ -35,16 +35,18 @@ export const GET: APIRoute = async ({ cookies, request }) => {
       .eq('status', 'active')
       .limit(1);
     const supportStaffId = supportStaff?.[0]?.id ?? null;
-    if (!supportStaffId) return json(200, { jobs: [] });
 
-    const { data: supportAssignments } = await supabase
-      .from('job_assignments')
-      .select('job_id')
-      .eq('staff_profile_id', supportStaffId)
-      .is('unassigned_at', null);
-    const assignedJobIds = new Set(
-      ((supportAssignments ?? []) as Array<{ job_id: string }>).map((a) => a.job_id),
-    );
+    const assignedJobIds = new Set<string>();
+    if (supportStaffId) {
+      const { data: supportAssignments } = await supabase
+        .from('job_assignments')
+        .select('job_id')
+        .eq('staff_profile_id', supportStaffId)
+        .is('unassigned_at', null);
+      for (const a of (supportAssignments ?? []) as Array<{ job_id: string }>) {
+        assignedJobIds.add(a.job_id);
+      }
+    }
 
     // Jobs the support has acted on (published/delivered) — its authorized
     // action history, not an unrestricted queue.
