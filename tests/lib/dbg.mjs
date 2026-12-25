@@ -1,0 +1,14 @@
+import { createClient } from '@supabase/supabase-js';
+const supa = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SECRET_KEY);
+const r = await supa.from('job_assignments').select('job_id,staff_profile_id,unassigned_at');
+console.log('assignments:', JSON.stringify(r.data), r.error?.message);
+const sp = await supa.from('staff_profiles').select('id,profile_id,status');
+console.log('staff:', JSON.stringify(sp.data), sp.error?.message);
+const ura = await supa.from('user_role_assignments').select('profile_id,role_id,revoked_at');
+console.log('ura:', JSON.stringify(ura.data), ura.error?.message);
+const sr = await supa.from('system_roles').select('id,key');
+console.log('roles:', JSON.stringify(sr.data));
+const pw = await supa.from('production_jobs').select('id,job_reference');
+console.log('jobs:', JSON.stringify(pw.data));
+const wf = await supa.from('workflow_events').select('entity_id,event_type,actor_profile_id');
+console.log('events:', JSON.stringify(wf.data));
