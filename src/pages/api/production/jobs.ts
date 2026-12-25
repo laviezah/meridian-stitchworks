@@ -24,13 +24,48 @@ export const GET: APIRoute = async ({ cookies, request }) => {
   }
 
   if (roles.has('support')) {
-    // Admin client so the full oversight queue is returned even if the role's
-    // RLS is narrow; support never writes through this endpoint.
-    const { data: jobs, error } = await admin
+    // Support sees only its authorized cases: jobs actively assigned to its
+    // own staff profile OR jobs it has acted on (published/delivered via the
+    // support RPCs, recorded in workflow_events). It cannot list or read
+    // unrelated production jobs.
+    const { data: supportStaff } = await supabase
+      .from('staff_profiles')
+      .select('id')
+      .eq('profile_id', user.id)
+      .eq('status', 'active')
+      .limit(1);
+    const supportStaffId = supportStaff?.[0]?.id ?? null;
+    if (!supportStaffId) return json(200, { jobs: [] });
+
+    const { data: supportAssignments } = await supabase
+      .from('job_assignments')
+      .select('job_id')
+      .eq('staff_profile_id', supportStaffId)
+      .is('unassigned_at', null);
+    const assignedJobIds = new Set(
+      ((supportAssignments ?? []) as Array<{ job_id: string }>).map((a) => a.job_id),
+    );
+
+    // Jobs the support has acted on (published/delivered) — its authorized
+    // action history, not an unrestricted queue.
+    const { data: supportActions } = await supabase
+      .from('workflow_events')
+      .select('entity_id')
+      .eq('entity_type', 'production_job')
+      .eq('actor_profile_id', user.id)
+      .in('event_type', ['job.published', 'job.delivered']);
+    for (const e of (supportActions ?? []) as Array<{ entity_id: string }>) {
+      assignedJobIds.add(e.entity_id);
+    }
+    const supportJobIds = [...assignedJobIds];
+    if (!supportJobIds.length) return json(200, { jobs: [] });
+
+    const { data: jobs, error } = await supabase
       .from('production_jobs')
       .select(
         'id,job_reference,revision_reference,classification,job_type,title,status,priority,due_at,order_item_id,current_submission_id,approved_submission_id,published_submission_id,delivered_submission_id,rejection_reason,approval_note,created_at',
       )
+      .in('id', supportJobIds)
       .order('created_at', { ascending: false });
     if (error) return json(500, { error: error.message });
     return json(200, { jobs: jobs ?? [] });
