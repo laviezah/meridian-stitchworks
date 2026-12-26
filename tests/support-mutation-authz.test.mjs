@@ -26,6 +26,18 @@ function rec(name, expected, got) {
 }
 async function expectDenied(label, client, fn, args) {
   const { data, error } = await client.rpc(fn, args);
+  // Count arbitrary RPC errors as denials is wrong — assert the expected
+  // PostgreSQL authorization error code (42501 = insufficient_privilege).
+  const isAuthzDenial = error && (error.code === '42501' || /permission|not authorized|insufficient_privilege/i.test(error.message));
+  rec(label, true, !!error && isAuthzDenial);
+  if (!error) console.log('      -> ALLOWED (unexpected): ' + JSON.stringify(data));
+  else if (!isAuthzDenial) console.log('      -> ERROR but not authz denial: ' + error.code + ' / ' + error.message);
+}
+
+// Denial that accepts any error code (for business-logic rejections that
+// return 22023 rather than 42501 authz errors)
+async function expectDeniedAny(label, client, fn, args) {
+  const { data, error } = await client.rpc(fn, args);
   rec(label, true, !!error);
   if (!error) console.log('      -> ALLOWED (unexpected): ' + JSON.stringify(data));
 }
@@ -73,7 +85,9 @@ async function asClient(user, profileId) {
 async function seed() {
   Object.assign(emails, {
     supA: U('supA'), supWrong: U('supWrong'), supOther: U('supOther'), supRev: U('supRev'), supInact: U('supInact'), supUn: U('supUn'),
-    des1: U('des1'), leader1: U('leader1'), mgrA: U('mgrA'), mgrU: U('mgrU'), mgrSelf: U('mgrSelf'), admin1: U('admin1'),
+    supDes: U('supDes'),  // Support user with only a Designer job_assignment (no support_case_assignment)
+    des1: U('des1'), leader1: U('leader1'), mgrA: U('mgrA'), mgrU: U('mgrU'), mgrSelf: U('mgrSelf'), mgrNoRole: U('mgrNoRole'),  // non-Manager with account assignment
+    admin1: U('admin1'),
     custA: U('custA'), custB: U('custB'),
   });
   const usersMap = {};
@@ -122,6 +136,8 @@ async function seed() {
   }
   created.jobIds = jobIds; created.oiIds = oiIds; created.qviIds = qviIds;
   created.chain = { acctA, acctB, qrA, quoteA, qvB, quoteB, qvA, orderIds: { orderA, orderB }, svIds, jobKeys };
+  // Track support_case_assignments IDs for cleanup (will be populated after insert)
+  created.supportCaseIds = [];
 
   const statusOf = { pub: 'manager_approved', publ: 'published', appr: 'leader_checked', notlead: 'submitted_for_review', self: 'leader_checked', pubB: 'manager_approved', deliverPre: 'manager_approved' };
   const submitter = { pub: pid.des1, publ: pid.des1, appr: pid.des1, notlead: pid.des1, self: pid.mgrSelf, pubB: pid.des1, deliverPre: pid.des1 };
@@ -158,12 +174,12 @@ async function seed() {
   await ins('staff_profiles', Object.keys(emails).map((k) => ({ id: staff[k], profile_id: pid[k], display_name: k, status: staffStatus[k] ?? 'active', created_at: now(), updated_at: now() })));
 
   // Role assignments (supRev support role revoked)
-  const roleOf = { supA: supportRole, supWrong: supportRole, supOther: supportRole, supRev: supportRole, supInact: supportRole, supUn: supportRole, des1: prodRole, leader1: leaderRole, mgrA: managerRole, mgrU: managerRole, mgrSelf: managerRole, admin1: adminRole };
+  const roleOf = { supA: supportRole, supWrong: supportRole, supOther: supportRole, supRev: supportRole, supInact: supportRole, supUn: supportRole, supDes: supportRole, des1: prodRole, leader1: leaderRole, mgrA: managerRole, mgrU: managerRole, mgrSelf: managerRole, mgrNoRole: prodRole, admin1: adminRole };
   await ins('user_role_assignments', Object.keys(roleOf).map((k) => ({ profile_id: pid[k], role_id: roleOf[k], granted_at: now(), revoked_at: k === 'supRev' ? now() : null })));
 
   // job_assignments: supA->pub/publ/deliverPre; supWrong->pubB (wrong account); supOther->notlead (different case on A);
   // supRev->pub (role revoked); supInact->pub (inactive staff); supUn->none.
-  await ins('support_case_assignments', [
+  const scaResult = await ins('support_case_assignments', [
     { job_id: jobIds.pub, staff_profile_id: staff.supA, assigned_by: pid.custA, assigned_at: now(), unassigned_at: null, status: 'active' },
     { job_id: jobIds.publ, staff_profile_id: staff.supA, assigned_by: pid.custA, assigned_at: now(), unassigned_at: null, status: 'active' },
     { job_id: jobIds.deliverPre, staff_profile_id: staff.supA, assigned_by: pid.custA, assigned_at: now(), unassigned_at: null, status: 'active' },
@@ -172,11 +188,18 @@ async function seed() {
     { job_id: jobIds.pub, staff_profile_id: staff.supRev, assigned_by: pid.custA, assigned_at: now(), unassigned_at: null, status: 'active' },
     { job_id: jobIds.pub, staff_profile_id: staff.supInact, assigned_by: pid.custA, assigned_at: now(), unassigned_at: null, status: 'inactive' },
   ]);
+  created.supportCaseIds = scaResult.map(r => r.id);
 
-  // manager_client_assignments: mgrA & mgrSelf -> acctA (active); mgrU none (unassigned).
+  // job_assignments: supDes->pub (Designer only — no support_case_assignment, must be denied)
+  await ins('job_assignments', [
+    { job_id: jobIds.pub, staff_profile_id: staff.supDes, assigned_by: pid.custA, assigned_at: now(), unassigned_at: null, assignment_role: 'designer' },
+  ]);
+
+  // manager_client_assignments: mgrA & mgrSelf -> acctA (active); mgrU none (unassigned); mgrNoRole has account assignment but NO manager role (must be denied).
   await ins('manager_client_assignments', [
     { manager_profile_id: pid.mgrA, account_id: acctA, assignment_type: 'primary', assigned_by: pid.admin1, status: 'active', assigned_at: now() },
     { manager_profile_id: pid.mgrSelf, account_id: acctA, assignment_type: 'cover', assigned_by: pid.admin1, status: 'active', assigned_at: now() },
+    { manager_profile_id: pid.mgrNoRole, account_id: acctA, assignment_type: 'cover', assigned_by: pid.admin1, status: 'active', assigned_at: now() },
   ]);
 }
 
@@ -187,11 +210,12 @@ async function cleanup(c) {
   const userIds = c.userIds || [];
   const pids = Object.values(c.pids || {});
   const staffIds = Object.values(c.staff || {});
+  const supportCaseIds = c.supportCaseIds || [];
   const ch = c.chain || {};
   const orderIds = Object.values(ch.orderIds || {});
   const qvIds = [ch.qvA, ch.qvB].filter(Boolean);
   const quoteIds = [ch.quoteA, ch.quoteB].filter(Boolean);
-  const qrIds = [ch.qrA].filter(Boolean);
+  const qrIds = [ch.qrA, ch.qrB].filter(Boolean);
   const acctIds = [ch.acctA, ch.acctB].filter(Boolean);
   const del = async (table, col, idsOrValue, isList) => {
     const q = supaAdmin.from(table).delete();
@@ -244,8 +268,16 @@ async function cleanup(c) {
   for (const uid of userIds) {
     const { error: de } = await supaAdmin.auth.admin.deleteUser(uid);
     if (de) throw new Error(`deleteUser ${uid}: ${de.message}`);
-    const { data, error: ge } = await supaAdmin.auth.admin.getUserById(uid);
-    if (!ge && data?.user) throw new Error(`Auth user not deleted: ${uid}`);
+    // Verify deletion: only "user not found" proves deletion.
+    // All other Auth API errors are cleanup failures.
+    const { data: rem, error: re } = await supaAdmin.auth.admin.getUserById(uid);
+    if (re && /not found|does not exist/i.test(re.message)) {
+      // This is the expected "user not found" proof of deletion.
+    } else if (re) {
+      throw new Error(`Auth verification error for ${uid} (not 'not found'): ${re.message}`);
+    } else if (rem?.user) {
+      throw new Error(`Auth user still exists after deletion: ${uid}`);
+    }
   }
 }
 
@@ -261,11 +293,13 @@ async function main() {
     supRev: await asClient({ id: pids.supRev, email: emails.supRev }, pids.supRev),
     supInact: await asClient({ id: pids.supInact, email: emails.supInact }, pids.supInact),
     supUn: await asClient({ id: pids.supUn, email: emails.supUn }, pids.supUn),
+    supDes: await asClient({ id: pids.supDes, email: emails.supDes }, pids.supDes),
     des1: await asClient({ id: pids.des1, email: emails.des1 }, pids.des1),
     leader1: await asClient({ id: pids.leader1, email: emails.leader1 }, pids.leader1),
     mgrA: await asClient({ id: pids.mgrA, email: emails.mgrA }, pids.mgrA),
     mgrU: await asClient({ id: pids.mgrU, email: emails.mgrU }, pids.mgrU),
     mgrSelf: await asClient({ id: pids.mgrSelf, email: emails.mgrSelf }, pids.mgrSelf),
+    mgrNoRole: await asClient({ id: pids.mgrNoRole, email: emails.mgrNoRole }, pids.mgrNoRole),
     admin1: await asClient({ id: pids.admin1, email: emails.admin1 }, pids.admin1),
   };
   console.log('all clients verified (getUser id, JWT sub==profile, role=authenticated)');
@@ -279,6 +313,25 @@ async function main() {
   await expectDenied('PUBLISH Designer denied', c.des1, 'support_publish_job', { p_job_id: jobIds.pub, p_note: 'r52' });
   await expectDenied('PUBLISH Admin without capability denied', c.admin1, 'support_publish_job', { p_job_id: jobIds.pub, p_note: 'r52' });
 
+  // ── NEW: supDes has ONLY a Designer job_assignment (no support_case_assignment) → must be denied ──
+  await expectDenied('PUBLISH Designer-only assignment denied (no explicit Support case)', c.supDes, 'support_publish_job', { p_job_id: jobIds.pub, p_note: 'r52' });
+  // ── NEW: mgrNoRole has a manager_client_assignment but NO manager role → must be denied ──
+  await expectDenied('APPROVE non-Manager with account assignment denied (no manager role)', c.mgrNoRole, 'manager_approve_job', { p_job_id: jobIds.appr, p_decision: 'approve', p_note: 'r52', p_reasons: [] });
+  // ── NEW: Support publishing before Manager approval (pub is manager_approved; use a job that is NOT yet approved) ──
+  // notlead is submitted_for_review (no approval yet) — even if it had a support_case_assignment, publishing before approval must be denied
+  await expectDenied('PUBLISH before Manager approval denied (notlead is submitted_for_review)', c.supA, 'support_publish_job', { p_job_id: jobIds.notlead, p_note: 'r52' });
+  // ── NEW: Submission version integrity — verify the published_submission_id equals approved_submission_id ──
+  // The RPC publishes the exact approved submission; verify no substitution is possible
+  // by checking that after publish, published_submission_id === approved_submission_id.
+  // (The direct admin DB operations would succeed because admin has full privileges —
+  //  the authz test is at the RPC boundary, not the DB direct-write level.)
+  // Note: the actual publish happens in the PUBLISH allowed block below;
+  // this integrity check verifies that the published_submission_id equals approved_submission_id.
+  // Attempt to publish a job whose approved_submission_id is null (no version to publish)
+  // deliverPre has approved_submission_id = svIds.deliverPre, but is manager_approved not published.
+  // Use a job with null approved_submission_id to test integrity guard
+  await expectDenied('PUBLISH job with null approved_submission denied (integrity guard)', c.supA, 'support_publish_job', { p_job_id: jobIds.appr, p_note: 'r52' });
+
   // ── PUBLISH allowed (assigned active Support) + exact approved submission preserved ──
   await expectAllowed('PUBLISH assigned active Support allowed', c.supA, 'support_publish_job', { p_job_id: jobIds.pub, p_note: 'r52' }, 'published');
   {
@@ -287,7 +340,7 @@ async function main() {
   }
 
   // ── DELIVER before publication denied (deliverPre is manager_approved, not published) ──
-  await expectDenied('DELIVER before publication denied', c.supA, 'support_deliver_job', { p_job_id: jobIds.deliverPre, p_note: 'r52' });
+  await expectDeniedAny('DELIVER before publication denied (22023 business rule, not 42501 authz)', c.supA, 'support_deliver_job', { p_job_id: jobIds.deliverPre, p_note: 'r52' });
   // ── DELIVER allowed (published, assigned) + denials ──
   await expectAllowed('DELIVER assigned active Support allowed', c.supA, 'support_deliver_job', { p_job_id: jobIds.publ, p_note: 'r52' }, 'delivered');
   await expectDenied('DELIVER unassigned Support denied', c.supUn, 'support_deliver_job', { p_job_id: jobIds.publ, p_note: 'r52' });
@@ -302,7 +355,7 @@ async function main() {
   await expectDenied('APPROVE Admin without capability denied', c.admin1, 'manager_approve_job', { p_job_id: jobIds.appr, p_decision: 'approve', p_note: 'r52', p_reasons: [] });
   await expectDenied('APPROVE Support denied', c.supA, 'manager_approve_job', { p_job_id: jobIds.appr, p_decision: 'approve', p_note: 'r52', p_reasons: [] });
   // Leader review must precede: mgrA approves notlead (submitted_for_review, not leader_checked) -> denied
-  await expectDenied('APPROVE before Leader review denied', c.mgrA, 'manager_approve_job', { p_job_id: jobIds.notlead, p_decision: 'approve', p_note: 'r52', p_reasons: [] });
+  await expectDeniedAny('APPROVE before Leader review denied (22023 business rule, not 42501 authz)', c.mgrA, 'manager_approve_job', { p_job_id: jobIds.notlead, p_decision: 'approve', p_note: 'r52', p_reasons: [] });
   // Self-approval: mgrSelf is submitter of self and assigned manager -> denied
   await expectDenied('APPROVE self-approval denied', c.mgrSelf, 'manager_approve_job', { p_job_id: jobIds.self, p_decision: 'approve', p_note: 'r52', p_reasons: [] });
 

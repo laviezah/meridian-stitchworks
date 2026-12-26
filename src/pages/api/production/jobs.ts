@@ -11,10 +11,10 @@ export const GET: APIRoute = async ({ cookies, request }) => {
 
   const { data: rolesRows } = await supabase
     .from('user_role_assignments')
-    .select('system_roles:key')
+    .select('system_roles!inner(key)')
     .eq('profile_id', user.id)
     .is('revoked_at', null);
-  const roles = new Set(((rolesRows ?? []) as Array<{ key: string }>).map((r) => r.key));
+  const roles = new Set(((rolesRows ?? []) as Array<{ system_roles: { key: string } }>).map((r) => r.system_roles.key));
 
   // Role-scoped production queue. Managers/Admins use /api/manager/production
   // (their assigned accounts); Support sees the production queue for oversight;
@@ -40,10 +40,11 @@ export const GET: APIRoute = async ({ cookies, request }) => {
     const assignedJobIds = new Set<string>();
     if (supportStaffId) {
       const { data: supportAssignments, error: assignErr } = await supabase
-        .from('job_assignments')
+        .from('support_case_assignments')
         .select('job_id')
         .eq('staff_profile_id', supportStaffId)
-        .is('unassigned_at', null);
+        .is('unassigned_at', null)
+        .eq('status', 'active');
       if (assignErr) return json(500, { error: `Assignment lookup failed: ${assignErr.message}` });
       for (const a of (supportAssignments ?? []) as Array<{ job_id: string }>) {
         assignedJobIds.add(a.job_id);

@@ -58,11 +58,38 @@ $$;
 revoke all on function public.support_assigned_to_job(uuid) from public, anon;
 grant execute on function public.support_assigned_to_job(uuid) to authenticated, service_role;
 
-comment on table public.support_case_assignments is
-  'Explicit Support case assignments: staff profiled assigned to production jobs.
-   Separate from job_assignments (assignment_role leader/designer, production workflow).
-   A Designer job assignment is NOT a Support case assignment.';
+-- ── 4. Strengthen is_assigned_manager_for_account() to require active Manager role ─
+-- Requires: (a) active Manager role assignment via user_role_assignments + system_roles key='manager',
+--          (b) a valid active manager-client assignment for the relevant account,
+--          and the authenticated user must match both.
+create or replace function public.is_assigned_manager_for_account(p_account_id uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = public, pg_temp
+as $$
+  select exists (
+    select 1
+    from public.manager_client_assignments mca
+    join public.user_role_assignments ura
+      on ura.profile_id = mca.manager_profile_id
+      and ura.revoked_at is null
+    join public.system_roles sr
+      on sr.id = ura.role_id
+      and sr.key = 'manager'
+    where mca.account_id = p_account_id
+      and mca.manager_profile_id = auth.uid()
+      and mca.status = 'active'
+  );
+$$;
 
-comment on column public.support_case_assignments.status is
-  'active | inactive | revoked — tracks assignment lifecycle. unassigned_at/null
-   means still active per this assignment.';
+revoke all on function public.is_assigned_manager_for_account(uuid) from public, anon;
+grant execute on function public.is_assigned_manager_for_account(uuid) to authenticated, service_role;
+
+comment on function public.is_assigned_manager_for_account(uuid) is
+  'True only when the authenticated user holds an active Manager role AND has an active manager-client assignment for the specified account.';
+
+-- ── 5. Grant execution on the updated helper ───────────────────────────────
+revoke all on function public.is_assigned_manager_for_account(uuid) from public, anon;
+grant execute on function public.is_assigned_manager_for_account(uuid) to authenticated, service_role;
