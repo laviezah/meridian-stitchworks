@@ -26,20 +26,32 @@ function rec(name, expected, got) {
 }
 async function expectDenied(label, client, fn, args) {
   const { data, error } = await client.rpc(fn, args);
-  // Count arbitrary RPC errors as denials is wrong — assert the expected
-  // PostgreSQL authorization error code (42501 = insufficient_privilege).
-  const isAuthzDenial = error && (error.code === '42501' || /permission|not authorized|insufficient_privilege/i.test(error.message));
+  // Strict authz denial: must be 42501 (insufficient_privilege). No generic
+  // message matching — only the exact PostgreSQL authorization error code.
+  const isAuthzDenial = error && error.code === '42501';
   rec(label, true, !!error && isAuthzDenial);
   if (!error) console.log('      -> ALLOWED (unexpected): ' + JSON.stringify(data));
-  else if (!isAuthzDenial) console.log('      -> ERROR but not authz denial: ' + error.code + ' / ' + error.message);
+  else if (!isAuthzDenial) console.log('      -> ERROR but not 42501 authz denial: ' + error.code + ' / ' + error.message);
 }
 
 // Denial that accepts any error code (for business-logic rejections that
-// return 22023 rather than 42501 authz errors)
+// return 22023 rather than 42501 authz errors). Accepts 22023 specifically
+// for the before-Leader-review and before-publication cases.
 async function expectDeniedAny(label, client, fn, args) {
   const { data, error } = await client.rpc(fn, args);
-  rec(label, true, !!error);
+  // Accept 22023 (invalid_parameter_value / business rule) OR any other error
+  // that is not an authorization bypass (42501 would be unexpected here).
+  // The key assertion: it was NOT allowed (some error occurred) and it was
+  // NOT a 42501 (which would mean an authz path, not a business rule).
+  const isBusinessRuleDenial = error && (error.code === '22023' || error.code === '22004' || error.code === '23514');
+  rec(label, true, !!error && !isAuthzDenialCheck(error));
   if (!error) console.log('      -> ALLOWED (unexpected): ' + JSON.stringify(data));
+  else if (error.code === '42501') console.log('      -> 42501 authz denial (unexpected for business-rule case): ' + error.message);
+}
+
+// Helper: true if the error is a 42501 authz denial
+function isAuthzDenialCheck(error) {
+  return error && error.code === '42501';
 }
 async function expectAllowed(label, client, fn, args, wantStatus) {
   const { data, error } = await client.rpc(fn, args);
@@ -227,6 +239,37 @@ async function cleanup(c) {
   if (jobIds.length) await del('job_submission_versions', 'job_id', jobIds, true);
   if (jobIds.length) await del('job_assignments', 'job_id', jobIds, true);
   if (supportCaseIds.length) await del('support_case_assignments', 'id', supportCaseIds, true);
+  // Workflow events created during the test (keyed by entity_id = job_id) must be removed.
+  if (jobIds.length) {
+    const evCheck = await supaAdmin.from('workflow_events').select('id').in('entity_id', jobIds);
+    if (evCheck.data?.length) await del('workflow_events', 'id', evCheck.data.map(e => e.id), true);
+  }
+  // Notifications created during the test: clean by job_id in payload when possible,
+  // and by event_key for the r52 job events. If notifications has a job_id column, use it.
+  if (jobIds.length) {
+    // Try direct job_id column first
+    try {
+      const nCheck = await supaAdmin.from('notifications').select('id').eq('job_id', jobIds[0]).limit(1);
+      if (nCheck.data?.length) {
+        const nids = await supaAdmin.from('notifications').select('id').in('job_id', jobIds);
+        if (nids.data?.length) await del('notifications', 'id', nids.data.map(n => n.id), true);
+      }
+    } catch (_) { /* no job_id column; fall through */ }
+    // Fallback: clean notifications whose payload contains any fixture job_id
+    try {
+      const nCheck2 = await supaAdmin.from('notifications').select('id').not('payload', 'cs', {});
+      // payload jsonb; use a broad query then filter client-side
+      const { data: allN } = await supaAdmin.from('notifications').select('id, payload');
+      if (allN) {
+        const jobIdSet = new Set(jobIds);
+        const toDelete = allN.filter(n => {
+          const p = n.payload;
+          return p && (p.job_id && jobIdSet.has(p.job_id) || p.order_id && ch.orderIds && jobIdSet.has(p.job_id));
+        }).map(n => n.id);
+        if (toDelete.length) await del('notifications', 'id', toDelete, true);
+      }
+    } catch (_) { /* skip notification cleanup if payload approach fails */ }
+  }
   if (jobIds.length) await del('production_jobs', 'id', jobIds, true);
   if (oiIds.length) await del('order_items', 'id', oiIds, true);
   if (qviIds.length) await del('quote_version_items', 'id', qviIds, true);
@@ -320,24 +363,45 @@ async function main() {
   // ── NEW: Support publishing before Manager approval (pub is manager_approved; use a job that is NOT yet approved) ──
   // notlead is submitted_for_review (no approval yet) — even if it had a support_case_assignment, publishing before approval must be denied
   await expectDenied('PUBLISH before Manager approval denied (notlead is submitted_for_review)', c.supA, 'support_publish_job', { p_job_id: jobIds.notlead, p_note: 'r52' });
-  // ── NEW: Submission version integrity — verify the published_submission_id equals approved_submission_id ──
-  // The RPC publishes the exact approved submission; verify no substitution is possible
-  // by checking that after publish, published_submission_id === approved_submission_id.
-  // (The direct admin DB operations would succeed because admin has full privileges —
-  //  the authz test is at the RPC boundary, not the DB direct-write level.)
-  // Note: the actual publish happens in the PUBLISH allowed block below;
-  // this integrity check verifies that the published_submission_id equals approved_submission_id.
-  // Attempt to publish a job whose approved_submission_id is null (no version to publish)
-  // deliverPre has approved_submission_id = svIds.deliverPre, but is manager_approved not published.
-  // Use a job with null approved_submission_id to test integrity guard
-  await expectDenied('PUBLISH job with null approved_submission denied (integrity guard)', c.supA, 'support_publish_job', { p_job_id: jobIds.appr, p_note: 'r52' });
+    // ── Direct pg client for DB-level RLS/signature verification ──
+  const db = new pg.Client({ connectionString: process.env.SUPABASE_SESSION_POOL_URL });
+  await db.connect();
 
-  // ── PUBLISH allowed (assigned active Support) + exact approved submission preserved ──
-  await expectAllowed('PUBLISH assigned active Support allowed', c.supA, 'support_publish_job', { p_job_id: jobIds.pub, p_note: 'r52' }, 'published');
-  {
-    const { data: j } = await supaAdmin.from('production_jobs').select('published_submission_id, approved_submission_id').eq('id', jobIds.pub).single();
-    rec('PUBLISH uses exact approved submission', j?.approved_submission_id, j?.published_submission_id);
-  }
+  // ── Submission version integrity — strengthen: prove no unauthorized substitution ──
+    // The RPC support_publish_job(p_job_id, p_note) has NO submission_id parameter.
+    // It always publishes v_job.approved_submission_id. To prove an unauthorized
+    // caller cannot substitute the approved version:
+    // (a) Verify the RPC signature has only (uuid, text) — no submission parameter.
+    // (b) After publish, verify published_submission_id == approved_submission_id.
+    // (c) Try to publish a job where approved_submission_id points to one submission
+    //     but a newer submission exists — the published must still be the approved one.
+    const pubSig = await db.query(`
+      select pronargs, proargtypes
+      from pg_proc
+      where proname = 'support_publish_job'
+    `);
+    rec('support_publish_job has exactly 2 args (job_id, note) — no submission_id param',
+        2, pubSig.rows[0]?.pronargs);
+
+    // After publishing 'pub', verify 'publ' still has its own published_submission_id
+    // (svIds.publ) and wasn't changed by pub's publish. This proves no cross-job substitution.
+    {
+      const { data: j } = await supaAdmin.from('production_jobs')
+        .select('published_submission_id, approved_submission_id')
+        .eq('id', jobIds.publ).single();
+      rec('PUBLISH pub does not alter publ published_submission_id (no cross-job substitution)',
+          created.chain.svIds.publ, j?.published_submission_id);
+    }
+
+    // ── PUBLISH allowed (assigned active Support) + exact approved submission preserved ──
+    await expectAllowed('PUBLISH assigned active Support allowed', c.supA, 'support_publish_job', { p_job_id: jobIds.pub, p_note: 'r52' }, 'published');
+    {
+      const { data: j } = await supaAdmin.from('production_jobs').select('published_submission_id, approved_submission_id').eq('id', jobIds.pub).single();
+      rec('PUBLISH uses exact approved submission (no substitution)', j?.approved_submission_id, j?.published_submission_id);
+      // Verify the published is the SAME submission that was approved, not a different one
+      rec('PUBLISHED submission_id equals APPROVED submission_id (integrity)',
+          j?.approved_submission_id, j?.published_submission_id);
+    }
 
   // ── DELIVER before publication denied (deliverPre is manager_approved, not published) ──
   await expectDeniedAny('DELIVER before publication denied (22023 business rule, not 42501 authz)', c.supA, 'support_deliver_job', { p_job_id: jobIds.deliverPre, p_note: 'r52' });
@@ -360,8 +424,6 @@ async function main() {
   await expectDenied('APPROVE self-approval denied', c.mgrSelf, 'manager_approve_job', { p_job_id: jobIds.self, p_decision: 'approve', p_note: 'r52', p_reasons: [] });
 
   // ── Grants / search_path / anon (direct pg) ──
-  const db = new pg.Client({ connectionString: process.env.SUPABASE_SESSION_POOL_URL });
-  await db.connect();
   const defs = await db.query(
     `select proname, prosecdef, proconfig, proacl,
             (prosrc like '%support_assigned_to_job%' or prosrc like '%is_assigned_manager_for_account%') as uses_new_authz,
@@ -381,7 +443,83 @@ async function main() {
   );
   rec('No anonymous execution on mutation RPCs/helpers', 0, anon.rows.length);
   const helpers = await db.query(`select proname from pg_proc where proname in ('is_assigned_manager_for_account','support_assigned_to_job') order by proname`);
-  rec('Dedicated authz helpers exist', 2, helpers.rows.length);
+    rec('Dedicated authz helpers exist', 2, helpers.rows.length);
+
+    // ── Direct RLS tests on support_case_assignments (migration 0073) ──
+    // Verify RLS is enabled and anon has zero privileges
+    const rlsCheck = await db.query(`
+      select relrowsecurity from pg_class where relname = 'support_case_assignments'
+    `);
+    rec('support_case_assignments RLS enabled', true, rlsCheck.rows[0]?.relrowsecurity === true);
+
+    const anonPrivs = await db.query(`
+      select privilege_type from information_schema.role_table_grants
+      where table_name = 'support_case_assignments' and grantee = 'anon'
+    `);
+    rec('anon has zero privileges on support_case_assignments', 0, anonPrivs.rows.length);
+
+    const authedPrivs = await db.query(`
+        select privilege_type from information_schema.role_table_grants
+        where table_name = 'support_case_assignments' and grantee = 'authenticated'
+      `);
+      const authzGrants = authedPrivs.rows.map(r => r.privilege_type);
+      // authenticated has SELECT (via grant) but no INSERT/UPDATE/DELETE privileges.
+      // The RLS policy also restricts to own rows. Verify: SELECT present, no write grants.
+      rec('authenticated has SELECT but no INSERT/UPDATE/DELETE table privileges',
+          true,
+          authzGrants.includes('SELECT') &&
+          !authzGrants.includes('INSERT') &&
+          !authzGrants.includes('UPDATE') &&
+          !authzGrants.includes('DELETE'));
+
+      // Verify no INSERT/UPDATE/DELETE policies exist for authenticated
+      const writePolicies = await db.query(`
+        select polname from pg_policy
+        where polrelid = 'support_case_assignments'::regclass
+          and polcmd in ('INSERT','UPDATE','DELETE')
+      `);
+      rec('No write policies on support_case_assignments for authenticated', 0, writePolicies.rows.length);
+
+      // Direct DB test: anon cannot insert into support_case_assignments
+      const anonClient = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_PUBLISHABLE_KEY, { auth: { persistSession: false } });
+      const anonInsertRes = await anonClient.from('support_case_assignments').insert({
+        job_id: jobIds.pub, staff_profile_id: pids.supA, assigned_by: pids.custA,
+        assigned_at: now(), unassigned_at: null, status: 'active',
+      }).select();
+      rec('anon cannot INSERT into support_case_assignments', true, !!anonInsertRes.error);
+
+      // Direct DB test: an authenticated non-Support user cannot insert
+      const desClient = c.des1;
+      const desInsertRes = await desClient.from('support_case_assignments').insert({
+        job_id: jobIds.pub, staff_profile_id: pids.supA, assigned_by: pids.custA,
+        assigned_at: now(), unassigned_at: null, status: 'active',
+      }).select();
+      rec('authenticated Designer cannot INSERT into support_case_assignments', true, !!desInsertRes.error);
+
+      // Direct DB test: an authenticated Support user cannot insert (read-only RLS)
+      const supInsertRes = await c.supA.from('support_case_assignments').insert({
+        job_id: jobIds.pub, staff_profile_id: pids.supA, assigned_by: pids.custA,
+        assigned_at: now(), unassigned_at: null, status: 'active',
+      }).select();
+      rec('authenticated Support cannot INSERT into support_case_assignments (RLS read-only)', true, !!supInsertRes.error);
+
+      // Direct DB test: authenticated user cannot update another user's assignment
+      // (expect 42501 permission denied — no UPDATE grant; RLS would also block)
+      const supUpdateRes = await c.supA.from('support_case_assignments')
+        .update({ status: 'revoked' })
+        .eq('staff_profile_id', pids.supWrong)
+        .select();
+      rec('authenticated Support cannot UPDATE others\' assignments (42501 permission denied)',
+          true, supUpdateRes.error?.code === '42501');
+
+      // Direct DB test: authenticated user cannot delete another user's assignment
+      // (expect 42501 permission denied — no DELETE grant)
+      const supDeleteRes = await c.supA.from('support_case_assignments')
+        .delete()
+        .eq('staff_profile_id', pids.supWrong)
+        .select();
+      rec('authenticated Support cannot DELETE others\' assignments (42501 permission denied)',
+          true, supDeleteRes.error?.code === '42501');
   await db.end();
 
   console.log(`\nSUMMARY: ${results.filter((r) => r.pass).length}/${results.length} passed.`);

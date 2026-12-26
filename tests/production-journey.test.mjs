@@ -173,7 +173,6 @@ try {
   designer = await mkStaff('designer', ['production']);
   designer2 = await mkStaff('designer2', ['production']);
   support = await mkStaff('support', ['support']);
-  console.log('DEBUG support.staffProfileId:', support.staffProfileId);
 
   custA = await mkUser('custA');
   custA2 = await mkUser('custA2');
@@ -384,12 +383,8 @@ try {
   // Support can see the approved/published queue but cannot approve.
   const supportClient = await signInClient(support.email);
   const supportList = await api('/api/production/jobs', { cookie: cSupport });
-  console.log('DEBUG support list:', supportList.status, 'jobs:', (supportList.body?.jobs ?? []).length);
-  console.log('DEBUG aJobs.vector.id:', aJobs.vector.id);
-  console.log('DEBUG support staff:', support.staffProfileId, 'profile:', support.id);
   // Check if the support_case_assignments exist for the vector job
   const scaCheck = await admin.from('support_case_assignments').select('job_id, staff_profile_id, status').eq('job_id', aJobs.vector.id);
-  console.log('DEBUG SCA for vector job:', JSON.stringify(scaCheck.data));
   ok('support can see approved/published jobs', supportList.status === 200 && (supportList.body?.jobs ?? []).some((j) => j.id === aJobs.vector.id), 'status=' + supportList.status + ' jobs=' + (supportList.body?.jobs ?? []).length);
 
   // Direct RLS / database access as a customer.

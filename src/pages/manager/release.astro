@@ -1,0 +1,39 @@
+---
+import AuthenticatedLayout from '../../layouts/AuthenticatedLayout.astro';
+import { createSupabaseServerClient } from '../../lib/supabase/server';
+import { getSession, hasRole } from '../../lib/auth/session';
+
+export const prerender = false;
+
+const supabase = createSupabaseServerClient(Astro.cookies, Astro.request.headers.get('cookie'));
+const ctx = await getSession(supabase);
+
+// Support is allowed here (release workspace), not just manager.
+if (!ctx.user || !hasRole(ctx, 'support')) {
+  return Astro.redirect('/login/?next=/manager/release/');
+}
+---
+
+<AuthenticatedLayout title="Support release workspace" workspace="Support Release" user={ctx.user?.user_metadata} roles={ctx.roles}>
+  <h1 class="text-2xl font-bold text-ivory-100">Support release workspace</h1>
+  <p class="mt-2 text-ivory-300">
+    Publish Manager-approved work to the customer and mark delivery for your assigned cases.
+  </p>
+  <div class="mt-6 grid gap-4 sm:grid-cols-3">
+    <div class="rounded-lg border border-charcoal-600 bg-charcoal-800 p-5">
+      <p class="font-semibold text-ivory-100">My assigned cases</p>
+      <p class="text-sm text-ivory-400">Jobs with an active Support case assignment for you.</p>
+      <a href="/api/production/jobs" class="mt-2 inline-block text-sm text-gold-300 hover:underline">Open assignment API →</a>
+    </div>
+    <div class="rounded-lg border border-charcoal-600 bg-charcoal-800 p-5">
+      <p class="font-semibold text-ivory-100">Publish approved work</p>
+      <p class="text-sm text-ivory-400">Only Manager-approved submissions can be published.</p>
+      <p class="mt-2 text-xs text-ivory-500">Assignment mutations require an authorized assigner (Owner decision pending).</p>
+    </div>
+    <div class="rounded-lg border border-charcoal-600 bg-charcoal-800 p-5">
+      <p class="font-semibold text-ivory-100">Mark delivery</p>
+      <p class="text-sm text-ivory-400">Only published jobs can be marked delivered.</p>
+      <p class="mt-2 text-xs text-ivory-500">Read-only assignment table until assigner is settled.</p>
+    </div>
+  </div>
+</AuthenticatedLayout>

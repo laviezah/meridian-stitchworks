@@ -5,7 +5,7 @@ import { getSession, hasRole, type AppRole } from './lib/auth/session';
 const PROTECTED_ROUTES: Record<string, AppRole[]> = {
   '/portal/': ['customer'],
   '/manager/': ['manager', 'support'],
-  '/production/': ['production', 'leader'],
+  '/production/': ['production', 'leader', 'support'],
   '/admin/': ['admin'],
 };
 
