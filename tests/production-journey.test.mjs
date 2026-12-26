@@ -225,6 +225,15 @@ try {
   const bJob = bJobs[0];
 
   ok('three service jobs created (digitizing/vector/patches)', Object.keys(aJobs).length === 3, 'keys=' + Object.keys(aJobs).join(','));
+
+  // R52: Support holds an explicit case assignment to the jobs it publishes/delivers
+  // (0070 assignment-based authorization; using the explicit support_case_assignments model).
+  await admin.from('support_case_assignments').insert(
+    ['digitizing', 'vector', 'patches'].map((k) => ({
+      job_id: aJobs[k].id, staff_profile_id: support.staffProfileId, assigned_by: adminUser.id,
+      assigned_at: new Date().toISOString(), unassigned_at: null, status: 'active',
+    }))
+  );
   ok('Customer B has an isolated job', !!bJob.id, 'job=' + bJob.id);
 
   // ── E: digitizing with a Leader return and Designer resubmission ──
@@ -321,6 +330,11 @@ try {
   ok('leader reviews revision', rev.status === 200 && rev.body.result?.status === 'leader_checked', JSON.stringify(rev.body));
   appr = await approve(revJobId, cmgA, 'approve');
   ok('manager approves revision', appr.status === 200 && appr.body.result?.status === 'manager_approved', JSON.stringify(appr.body));
+  // R52: Support holds an explicit case assignment for the revision job (0070).
+  await admin.from('support_case_assignments').insert({
+    job_id: revJobId, staff_profile_id: support.staffProfileId, assigned_by: adminUser.id,
+    assigned_at: new Date().toISOString(), unassigned_at: null, status: 'active',
+  });
   pub = await publish(revJobId, cSupport);
   ok('support publishes revision', pub.status === 200 && pub.body.result?.status === 'published', JSON.stringify(pub.body));
   del = await deliver(revJobId, cSupport);

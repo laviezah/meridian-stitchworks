@@ -146,21 +146,27 @@ const quoteSchema = {
         var raw = sessionStorage.getItem('msw_quote_draft');
         if (!raw) return;
         var draft = JSON.parse(raw);
-        var form = document.getElementById('meridian-quote-form');
+        var form = document.getElementById('meridian-quote-form') as HTMLFormElement | null;
         if (!form) return;
         // Activate the matching workflow tab so the right panel is visible.
         if (draft.service_type) {
-          var tab = document.querySelector('.tab-trigger[data-tab="' + draft.service_type + '"]');
+          var tab = document.querySelector('.tab-trigger[data-tab="' + draft.service_type + '"]') as HTMLElement | null;
           if (tab) tab.click();
         }
         var filled = 0;
         for (var name in draft) {
           if (name === 'service_type') continue;
-          var el = form.elements[name];
-          if (!el || el.type === 'file') continue;
+          var el = form.elements.namedItem(name) as HTMLInputElement | RadioNodeList | null;
+          if (!el) continue;
+          if (el instanceof RadioNodeList) {
+            for (const r of Array.from(el) as HTMLInputElement[]) if (r.value === draft[name]) r.checked = true;
+            filled++;
+            continue;
+          }
+          if (el.type === 'file') continue;
           if (el.type === 'radio') { if (el.value === draft[name]) el.checked = true; }
           else if (el.type === 'checkbox') { el.checked = !!draft[name]; }
-          else el.value = draft[name];
+          else el.value = String(draft[name] ?? '');
           filled++;
         }
         if (filled > 0) {

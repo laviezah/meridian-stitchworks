@@ -1,0 +1,13 @@
+import pg from "pg";
+const db = new pg.Client({ connectionString: process.env.SUPABASE_SESSION_POOL_URL });
+await db.connect();
+const q = async (label, s) => { try { const r = await db.query(s); console.log("\n== "+label+" ==\n"+JSON.stringify(r.rows, null, 1)); } catch(e){ console.log("\n!! "+label+" ERROR: "+e.message); } };
+console.log("DB:", JSON.stringify((await db.query("select current_database() db, current_user usr")).rows[0]));
+console.log("HOST ref check:", JSON.stringify((await db.query("select current_database() d")).rows));
+await q("ledger", "select version, name, inserted_at from supabase_migrations.schema_migrations order by version");
+await q("4 RPC defs + grants", `select p.proname, p.prosecdef, p.proconfig, p.proacl, pg_get_functiondef(p.oid) as def from pg_proc p where p.proname in ('support_publish_job','support_deliver_job','manager_approve_job','support_can_view_job') order by p.proname`);
+await q("assignment/support/case/manager tables", `select tablename from pg_tables where schemaname='public' and (tablename like '%support%' or tablename like '%assignment%' or tablename like '%case%' or tablename like '%manager%') order by tablename`);
+await q("capabilities", `select tablename from pg_tables where schemaname='public' and tablename like '%capab%'`);
+await q("role helpers", `select proname, prosrc from pg_proc where proname in ('is_admin','has_role','managed_account_ids','job_order_account_id','is_manager_for_account') order by proname`);
+await q("key tables + RLS", `select tablename, has_row_level_security from pg_tables where schemaname='public' and tablename in ('production_jobs','job_assignments','job_submission_versions','workflow_events','staff_profiles','user_role_assignments','system_roles','manager_client_assignments') order by tablename`);
+await db.end();

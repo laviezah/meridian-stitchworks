@@ -129,7 +129,7 @@ if (!ctx.user || !requireRole(ctx, 'manager', 'admin')) return Astro.redirect('/
 
   function render() {
     const versions = state.quote?.quote_versions ?? [];
-    const current = versions.find((x) => x.id === state.quote?.current_version_id);
+    const current = versions.find((x: { id: string }) => x.id === state.quote?.current_version_id);
     const v = current ?? versions[0];
     if (!v) {
       el.innerHTML = `<section class="rounded border border-charcoal-600 bg-charcoal-900/40 p-4">
@@ -279,7 +279,7 @@ if (!ctx.user || !requireRole(ctx, 'manager', 'admin')) return Astro.redirect('/
     const j = await r.json();
     state.quote = j.quote; state.request = j.request; state.requestItems = j.requestItems ?? [];
     const versions = state.quote?.quote_versions ?? [];
-    const current = versions.find((x) => x.id === state.quote?.current_version_id);
+    const current = versions.find((x: { id: string }) => x.id === state.quote?.current_version_id);
     const v = current ?? versions[0];
     if (!v) {
       state.lines = (state.requestItems?.length ? state.requestItems : [{ description: 'Custom work', quantity: 1 }]).map((it: any) => ({
