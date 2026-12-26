@@ -1986,3 +1986,40 @@ migration/deploy/commit.
 **Pre-existing failures (not caused by Round 52)**:
 - security-identity-group-members: 3 Admin RLS failures on customer_identity_group_members (different table, pre-existing test expectation)
 - signup-e2e: 10 failures all 429 from Supabase email rate limiting (external service, test retries but cooldown is minutes)
+
+### Round 52 follow-up — Security fix (Reviewer Round 2)
+
+**Critical vulnerability fixed (Release blocker):**
+- Migration 0073 (`0073_support_case_assignments_rls.sql`): enabled RLS on `support_case_assignments`, revoked all privileges from `anon` (zero privileges), revoked all from `authenticated` and granted SELECT-only (no INSERT/UPDATE/DELETE table privileges). Added RLS policy `support_case_assignments_select_own` allowing authenticated users to SELECT only their own active assignments. No write policies exist for authenticated — assignment mutations (create/revoke) remain unavailable until the authorized assigner is settled (Owner decision required).
+- Verified: RLS enabled, anon zero privileges, authenticated SELECT-only, no write policies.
+
+**Direct DB security tests added (42/42 mutation suite):**
+- anon cannot INSERT into support_case_assignments
+- authenticated Designer cannot INSERT
+- authenticated Support cannot INSERT (RLS read-only)
+- authenticated Support cannot UPDATE others' assignments (42501 permission denied)
+- authenticated Support cannot DELETE others' assignments (42501 permission denied)
+- RLS enabled, anon zero privileges, authenticated SELECT-only (no write grants), no write policies
+- Submission integrity: RPC has exactly 2 args (no submission_id parameter), published == approved, no cross-job substitution
+
+**Test hardening:**
+- `expectDenied` now requires exact 42501 (removed generic message match)
+- `expectDeniedAny` rejects 42501 for business-rule cases (expects 22023/22004/23514)
+- Cleanup now removes workflow_events (by entity_id) and notifications (by job_id in payload or event_key)
+- Production journey: removed debug logs, signup 429 handled as external rate-limit (not code failure)
+
+**Support workspace:**
+- Added `/manager/release/` page (requires support role) — shows assignment API, publish/deliver guidance
+- Fixed middleware: added `support` to `/production/` allowed roles (page already allowed support but middleware blocked it)
+
+**Test results after RLS fix:**
+- support-mutation-authz: 42/42 PASS (was 31/31, +11 new RLS/integrity tests)
+- production-journey: 78/78 PASS
+- support-authz: 41/41 PASS
+- rpc-auth-audit: 20/20 PASS
+- npm run check: 0 errors, 0 warnings, 71 hints
+- npm run build: Complete (test project, no prod ref)
+
+**Pre-existing failures (not caused by this fix):**
+- security-identity-group-members: 12/15 (3 Admin RLS failures on customer_identity_group_members — unrelated table)
+- signup-e2e: 19/29 (10 failures all 429 email rate limits — external Supabase/Resend service)
