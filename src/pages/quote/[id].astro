@@ -78,7 +78,13 @@ if (!ctx.user) return Astro.redirect(`/login/?next=/quote/${id}`);
   }
 
   function render() {
-    const v = data.quote?.quote_versions?.[0];
+    // Prefer the current version when it is the actionable sent one; otherwise show the
+    // earliest version so a manager draft (customer revision awaiting review) doesn't
+    // expose an in-progress draft to the customer. (was: quote_versions[0], which rendered
+    // the superseded v1 after a manager republish and blocked Accept)
+    const versions = data.quote?.quote_versions ?? [];
+    const current = versions.find((x) => x.id === data.quote?.current_version_id);
+    const v = current && current.status === 'sent' ? current : versions[0];
     if (!v) {
       el.innerHTML = '<p class="text-sm text-ivory-300">No quote has been prepared for this request yet.</p>';
       return;

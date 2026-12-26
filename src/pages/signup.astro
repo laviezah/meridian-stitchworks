@@ -68,10 +68,11 @@ import BaseLayout from '../layouts/BaseLayout.astro';
       errorEl.classList.remove('hidden');
       return;
     }
+    const next = new URL(window.location.href).searchParams.get('next') || '/portal/';
     if (payload.needsConfirmation) {
-      window.location.href = '/login/?next=/portal/';
+      window.location.href = '/login/?next=' + encodeURIComponent(next);
     } else {
-      window.location.href = '/portal/';
+      window.location.href = next;
     }
   });
 </script>

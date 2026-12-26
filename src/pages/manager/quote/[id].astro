@@ -128,7 +128,9 @@ if (!ctx.user || !requireRole(ctx, 'manager', 'admin')) return Astro.redirect('/
   }
 
   function render() {
-    const v = state.quote?.quote_versions?.[0];
+    const versions = state.quote?.quote_versions ?? [];
+    const current = versions.find((x) => x.id === state.quote?.current_version_id);
+    const v = current ?? versions[0];
     if (!v) {
       el.innerHTML = `<section class="rounded border border-charcoal-600 bg-charcoal-900/40 p-4">
         <h2 class="font-semibold text-ivory-100">Prepare a quote</h2>
@@ -276,7 +278,9 @@ if (!ctx.user || !requireRole(ctx, 'manager', 'admin')) return Astro.redirect('/
     if (!r.ok) { el.innerHTML = '<p class="text-sm text-ivory-400">We could not load this request.</p>'; return; }
     const j = await r.json();
     state.quote = j.quote; state.request = j.request; state.requestItems = j.requestItems ?? [];
-    const v = state.quote?.quote_versions?.[0];
+    const versions = state.quote?.quote_versions ?? [];
+    const current = versions.find((x) => x.id === state.quote?.current_version_id);
+    const v = current ?? versions[0];
     if (!v) {
       state.lines = (state.requestItems?.length ? state.requestItems : [{ description: 'Custom work', quantity: 1 }]).map((it: any) => ({
         description: it.description || 'Custom work',

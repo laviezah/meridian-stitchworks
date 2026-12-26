@@ -1208,7 +1208,40 @@ const {
         return data;
       }
       function stashDraft() { try { sessionStorage.setItem('msw_quote_draft', JSON.stringify(collectDraft())); } catch (_) {} }
-      function clearDraft() { try { sessionStorage.removeItem('msw_quote_draft'); } catch (_) {} }
+            function clearDraft() { try { sessionStorage.removeItem('msw_quote_draft'); } catch (_) {} }
+
+            // Idempotency: a stable key per draft content (reused across retries/duplicate
+            // clicks of the SAME draft, regenerated if the draft changes, cleared on success)
+            // so the server dedupes via quote_requests_idem_uq instead of creating duplicates.
+            function draftHash() {
+              try {
+                var d = collectDraft();
+                var f = fileInput && fileInput.files && fileInput.files[0];
+                var str = JSON.stringify(d) + '|' + (f ? f.name + ':' + f.size : '');
+                var h = 0; for (var i = 0; i < str.length; i++) h = (h * 31 + str.charCodeAt(i)) >>> 0;
+                return h.toString(36);
+              } catch (_) { return ''; }
+            }
+            function getIdem() {
+              try {
+                var stored = JSON.parse(sessionStorage.getItem('msw_quote_idem') || 'null');
+                var h = draftHash();
+                if (stored && stored.hash === h && stored.key) return stored.key;
+                var key = (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : 'idem-' + Date.now() + '-' + Math.random().toString(36).slice(2);
+                sessionStorage.setItem('msw_quote_idem', JSON.stringify({ key: key, hash: h, fileId: (stored && stored.fileId) || null }));
+                return key;
+              } catch (_) { return null; }
+            }
+            function setIdemFile(fileId) {
+              try {
+                var s = JSON.parse(sessionStorage.getItem('msw_quote_idem') || 'null');
+                if (s) { s.fileId = fileId; sessionStorage.setItem('msw_quote_idem', JSON.stringify(s)); }
+              } catch (_) {}
+            }
+            function getStoredFileId() {
+              try { var s = JSON.parse(sessionStorage.getItem('msw_quote_idem') || 'null'); return (s && s.fileId) || null; } catch (_) { return null; }
+            }
+            function clearIdem() { try { sessionStorage.removeItem('msw_quote_idem'); } catch (_) {} }
 
       (async function() {
         try {
@@ -1237,8 +1270,9 @@ const {
           requestedDeadline: q('patch_deadline') || null,
           projectNotes: q('instructions') || null,
           items: [{ description: workflowTitle + (specSummary ? ' — ' + specSummary : ''), quantity: q('quantity') || '1', specifications: specifications }],
-          fileIds: fileIds,
-        };
+                  fileIds: fileIds,
+                  idempotencyKey: getIdem(),
+                };
         var r2 = await fetch('/api/quotes/request/', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(payload) });
         if (r2.status === 401) { stashDraft(); window.location.href = '/signup/?next=/get-a-quote/'; return new Response(JSON.stringify({ error: 'Sign in required.' }), { status: 401, headers: { 'content-type': 'application/json' } }); }
         var data2 = await r2.json().catch(function() { return {}; });

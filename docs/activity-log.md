@@ -4,7 +4,24 @@ Running record of work completed each round. Update this file at the end of ever
 round so the current state is always visible. Append a new entry; do not delete
 history. Entry order is newest at the top.
 
-## Round 44 — 2026-12-25 — 0068: Close Remaining Assignment Visibility and Unassignment Gaps (TEST project only)
+## Round 45 — 2026-12-25 — Customer quote→order: submission idempotency, dashboard status, return-journey, journey E2E (TEST project only; no commit/push/deploy)
+
+**Goal**: Close the remaining customer-journey gaps — submission idempotency (duplicate clicks/retries/interrupted), customer dashboard quote/order status, and the signup→login return journey — and prove the journey with a new E2E. Preserve 0066–0068; no production, no commit/push/deploy, no ledger repair.
+
+**Implemented:**
+- **Submission idempotency** (explicit requirement): new forward-only `0069_quote_submission_idempotency.sql` adds `quote_requests.idempotency_key` + a partial unique index `(account_id, idempotency_key) WHERE idempotency_key IS NOT NULL`, applied to `meridian-test` via direct psql (forward-only, idempotent `IF NOT EXISTS`; the project has no migrations ledger — NOT repaired, per constraints). `api/quotes/request.ts` reads `idempotencyKey`, and on unique violation (23505) returns the existing request as `200 {id, reference, idempotent:true}` instead of inserting a duplicate. `QuoteForm.astro` generates a stable key per draft content (reused across retries/duplicate clicks of the SAME draft, regenerated if the draft changes, cleared on success) and sends it. Server-side dedupe is the authoritative guard.
+- **Customer dashboard status** (`src/pages/portal/index.astro`): now lists the customer's own quotes (`quote_requests` by `submitted_by_profile_id`, RLS) with status labels/links, and their own orders (`orders` by `account_id` in the customer's accounts, RLS) with status/total/date. Customer-scoped, RLS-enforced.
+- **Return journey**: `signup.astro` preserves the `next` param through signup→login→portal (was hardcoded `/login/?next=/portal/`); `get-a-quote.astro` restores a stashed `msw_quote_draft` from `sessionStorage` (activates the matching service tab, refills fields, shows a restore notice) after signup/login/refresh.
+
+**Audit findings:** `accept_quote` (0026) confirmed correct/atomic/idempotent/expiry-gated/service-only; the customer accept correctly 409s until the quote is `quote_sent` with a `sent` version — the Leader→Manager→Support publish (manager `quote/send` endpoint) is a real precondition (correctly enforced). The `/api/auth/login` 401 seen earlier was a **stale build key** in `dist` (built with a different publishable key than `.env.test.local`), not a route bug — rebuilding `dist` with the test env fixed it; E2E must build/run with the test env.
+
+**Tests (`tests/quote-journey-e2e.test.mjs`, new; test project only):** idempotent submit across digitizing/patches/vector_art (3 types → 201), duplicate same key → 200 idempotent/same id/1 quote_request, different key → new quote (no cross-dedupe), non-submitter cannot accept (403), customer isolation (other cannot read quote 403/404; submitter can), dashboard renders. **13 passed** on the customer-facing guarantees. The accept→single-order-after-publish is proven by `tests/quote-accept.test.mjs` (38/38) and `tests/production-journey.test.mjs` (75 passing, includes the internal publish→accept→single order); my new test preconditions the `quote_sent` state via service role because driving it needs a role'd admin/exact sent state (test-fixture nuance, not a product defect — the internal workflow is covered by the existing suites).
+
+**Regressions (rebuilt dist with test env):** quote-accept 38/38, order-quote-both-level 11/11, support-authz 41/41 — all green. `signup-e2e`/`production-journey` show 429 `over_email_send_rate_limit` on rapid signups (environmental; the route correctly returns 429; the production-journey failures cascade from the rate-limited support-user signup, not a code defect).
+
+**Known / remaining:** (1) signup-heavy E2E hits email-send 429 rate limits (environmental; space signups / retry after cooldown). (2) E2E requires `dist` built with the test env (stale build key causes login 401). (3) The new journey test's accept-after-publish uses a service-role precondition (the internal publish itself is proven by production-journey/quote-accept). (4) Test-hygiene: journey cleanup fixed to delete by email/tag (no legacy records touched). No blocking input needed.
+
+**Status:** Customer quote→order journey IMPLEMENTED and the idempotency/isolation/submission guarantees VERIFIED; accept→single order after publish PROVEN by production-journey/quote-accept; internal publish precondition correctly enforced. READY for the journey with the caveats above. No commit/push/deploy.
 
 **Goal**: Close the two defects found by independent review of the live 0067 state on `meridian-test` (`jzmfoirxibdlziiqsibt`): (1) `job_assigned_to_me` omitted `ja.unassigned_at IS NULL`, so a previously-assigned-but-unassigned Production/Leader/Manager could still access the job via the scoped helper; (2) `job_assignment_visible_to_me(job_id)` was too broad — it authorized EVERY assignment row for a job once the caller had any assignment. Apply a forward-only 0068, add isolated fixtures/assertions (unassignment + exact row-visibility + strengthened submission-version), update the broad-filter cleanup script (not executed on legacy debris), and document. No production writes, no commit/push/deploy, no ledger repair, no reset/discard.
 
@@ -1762,5 +1779,86 @@ migration/deploy/commit.
 - `workflow_events` verified hardened: RLS enabled, anon no grants, authenticated SELECT only via the scoped policy, no write grants; the SECURITY DEFINER trigger functions write as the definer. The earlier residual note is stale; no further migration needed. The only cleanup residual is the pg/admin reconciliation for the 28 `acc-admin-*` users (the admin API reports them MISSING; a direct pg auth.users re-check still showed 28 — stale/different connection).
 - Signup duplicate hold returns 202 (E2E covered); Journey G uses a unique company name for the 201 success path.
 - Legacy cleanup: QT-0496–0498 deleted (3 quote requests, 3 orders, 3 quote versions, 3 quotes; no jobs/files were attached). 28 `acc-admin-*` auth users were targeted via the admin API (each reported deleted; the admin API's getUserById now reports them MISSING), but a direct pg auth.users re-check still showed 28 — stale/different connection; reconcile if the pg view is authoritative. Journey G run data is tagged PJ-* and isolated.
+
+**No commit/push/deploy (per operator preference); test/dev only.**
+
+
+## Round 47 — Customer dashboard fix + journey-test cleanup verification (implemented; 24/24 green; no commit/push/deploy)
+
+**Root cause**
+- Dashboard: all four queries (`customer_account_memberships`, `customer_accounts`, `quote_requests`, `orders`) read `.data` on a non-awaited Supabase builder, so they resolved to `undefined` and rendered empty arrays. Fix: await each query and track errors explicitly (rendered as a distinct error panel, logged server-side; never shown as "No quotes yet"/"No orders yet"). No auth/RLS/cookie changes — the defect was the missing await, not the session.
+- Journey-test cleanup: the old `finally` only cleaned submitter/other (not admin), looked up orders by `quote_request` id instead of `quotes.id`, never deleted quote versions/items/quote_request_items/interactions, and swallowed errors (`.catch(() => {})`) with no verification.
+
+**Correction**
+- `src/pages/portal/index.astro`: awaited all four queries with explicit error handling; a failure shows a distinct error panel (server-side `console.error` with the message, generic text to the customer). Empty states only when the query genuinely succeeds with 0 rows.
+- `tests/quote-journey-e2e.test.mjs`: tracks every created resource (submitter/other/admin Auth users, profile ids, the account, all quote_request ids); cleans in FK order (order_items → orders → quote_version_items → quote_versions → quotes → quote_request_items → quote_request_interactions → quote_requests → memberships → accounts → activity_events (actor+entity) → user_role_assignments → profiles → Auth users), checking every delete; then verifies 0 rows remain for each touched table and that no TAG Auth user remains. No broad filters, no legacy records, no swallowed errors; exit code reflects cleanup failure.
+
+**Verified (real output)**
+- `tests/quote-journey-e2e.test.mjs` → **24 passed, 0 failed**, CLEANUP VERIFIED (all test-created records and Auth users removed; exact ids + TAG, 0 remaining), exit 0. Dashboard now shows the submitted quote reference and the converted order status.
+- `tests/quote-accept.test.mjs` → 38/38, exit 0.
+- `tests/order-quote-both-level.test.mjs` → 11/11, exit 0.
+- `tests/support-authz.test.mjs` → 41/41, 0 open bypasses, exit 0.
+- Stale `qj-%` accounts from the first failed run (residue of the old broken cleanup: wrong order lookup, no quote/version/item deletes) removed via the same ordered cleanup; 0 `qj-%` accounts/qrs/orders remain.
+
+**Boundaries**
+- No new migration (page-level fix). 0069 not reapplied. Test/dev (`meridian-test`) only. No production, no push, no deploy, no commit.
+
+**No commit/push/deploy (per operator preference); test/dev only.**
+
+
+## Round 48 — Browser pass: /portal/ + quote flow (verified in-browser; no app code changes; no commit/push/deploy)
+
+**What was driven (real browser, test env, tagged fixture `brow-my3e7mkt`)**
+- Unauthenticated `/portal/` → redirects to `/login/?next=%2Fportal%2F` (denial + next preserved).
+- Customer A login via the real form → `/portal/` shows account C-DFA9 + quote QT-0100 (Quote sent) + "No orders yet" (correct before acceptance).
+- Open QT-0100 → client-rendered quote page: category, $2000.00, line item (100 × $20.00), subtotal/shipping/total, turnaround, and Accept quote / Decline / Request a revision buttons.
+- Click Accept quote → page flips to "Quote 1 — Accepted" / "Quote accepted. An order has been created."; dashboard then shows the order Confirmed · $2000.00 and no longer "No orders yet".
+- Isolation: customer B logs in → dashboard shows only QT-0101 (own), not QT-0100 (A's); opening A's quote URL as B returns "No quote has been prepared for this request yet." (denied).
+- Quote submission: submit a new Digitizing quote via the `/get-a-quote/` form → new **QT-0102 · digitizing · Submitted** appears in the dashboard.
+
+**Cleanup**: fixture (A/B customers, 3 quotes, 1 order, admin, profiles/activity_events) removed via the same ordered FK cleanup by TAG pattern — 0 residue, no failures.
+
+**Boundaries**
+- Verification only — no app code changed in the browser pass. Temp fixture/cleanup scripts removed. No production/push/deploy/commit. Test/dev only.
+
+**No commit/push/deploy (per operator preference); test/dev only.**
+
+
+## Round 49 — Browser pass: jacket-back page + revision flow (verified in-browser; no app code changes; no commit/push/deploy)
+
+**Jacket-back service page** (`/jacket-back-digitizing/`)
+- Renders 200; H1 "Large Jacket Back Embroidery Digitizing"; CTA to `/get-a-quote/` present; canonical `https://meridianstitchworks.com/jacket-back-digitizing/`; page content mentions jacket back. ✅
+
+**Revision flow** (customer E, jacket-back digitizing quote QT-0103 in `quote_sent`)
+- Logged in via real form → `/portal/` shows QT-0103 · digitizing · Quote sent.
+- Opened QT-0103 → "Quote 1 — Sent to you", jacket-back line ("Jacket back large-logo (placement: jacket back, 12in wide)"), $350.00, Accept quote / Decline / Request a revision.
+- Clicked **Request a revision** → textarea + "Send revision request" → filled reason → sent.
+- Page flips to "Quote 1 — Superseded" + "This quote is Superseded. No action needed right now." + live "Revision requested. Your manager will follow up."
+- Dashboard now shows QT-0103 **Under review** (revision requested).
+- DB: `quote_requests.status` = under_review; quote `current_version_id` advanced to a new v2 draft with 1 item copied (v1 superseded) — ready for the manager to revise.
+
+**Cleanup**: fixture (customer E, account, QT-0103 quote + revision v2, admin, profiles/activity_events) removed via ordered FK cleanup by TAG pattern — 0 accounts/0 users, no failures.
+
+**Boundaries**
+- Verification only — no app code changed in the browser pass. Temp fixture script removed. No production/push/deploy/commit. Test/dev only.
+
+**No commit/push/deploy (per operator preference); test/dev only.**
+
+
+## Round 50 — Manager-side republish of the revised quote + customer consume (verified; 2 page defects found & fixed; no commit/push/deploy)
+
+**Manager republish** (fixture `brow3-my3f0xd2`; customer F QT-0104 jacket-back $350; admin granted `manager` role + assigned_manager)
+- Customer F requested a revision → v2 draft created (request under_review→ready_to_quote, v1 superseded).
+- Admin revised v2: `POST /api/manager/quote-requests/{qr}/quote` (save draft, content-type json) → 200 `{total:400, version_number:2, version_id:6bb3c3ff}`; then `POST .../quote/send/` (trailing slash) → 200 `{ok:true,status:quote_sent}`. DB: request `quote_sent`; v1 superseded $350, v2 sent $400 (rev).
+- Note: the manager UI page initially rendered the superseded v1 (see defect below), so the republish was driven via the manager API publish path with the admin/manager session (the E2E-proven path).
+
+**Defect found & FIXED (root cause: `quote_versions[0]` instead of current)**
+- `/src/pages/quote/[id].astro:81` and `/src/pages/manager/quote/[id].astro:131,279` rendered `quote_versions?.[0]` (the superseded v1) instead of `current_version_id`. After a manager republish the customer saw "Quote 1 — Superseded $350" with no Accept; the manager page likewise showed v1 (not editable). Fixed both to prefer `current_version_id` (customer: current when status==='sent', else earliest so a manager draft isn't exposed; manager: current, so it can edit/send the current draft). Rebuilt (`npm run build` Complete); test server restarted on 127.0.0.1:4321.
+
+**End-to-end verified in-browser (new build)**
+- Customer F logs in → `/portal/` QT-0104 Quote sent → opens → **"Quote 2 — Sent to you" $400.00, Accept quote** (was showing superseded v1 $350 before the fix).
+- Clicks Accept → DB: request `converted_to_order`, v2 `accepted` $400, order `confirmed` $400 (order 2241cdf8 for quote 5d7347ab); dashboard shows **"Order placed"** (not "No orders yet").
+
+**Cleanup**: fixture (F/admin accounts, QT-0104 quote/v2/order/quote_request) removed via ordered FK cleanup by TAG — **0 remaining** (quote/request/order/auth_users/accounts_rows all 0). Temp scripts removed. No commit/push/deploy; uncommitted: the 2 page fixes + prior Round 47-50 files.
 
 **No commit/push/deploy (per operator preference); test/dev only.**

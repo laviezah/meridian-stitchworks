@@ -138,4 +138,40 @@ const quoteSchema = {
     subtitle="Common questions regarding file uploads, payment terms, and delivery schedules."
     tag="Quote FAQ"
   />
+
+  {/* Restore a quote draft stashed before signup/login, if present (same tab). */}
+  <script>
+    (function () {
+      try {
+        var raw = sessionStorage.getItem('msw_quote_draft');
+        if (!raw) return;
+        var draft = JSON.parse(raw);
+        var form = document.getElementById('meridian-quote-form');
+        if (!form) return;
+        // Activate the matching workflow tab so the right panel is visible.
+        if (draft.service_type) {
+          var tab = document.querySelector('.tab-trigger[data-tab="' + draft.service_type + '"]');
+          if (tab) tab.click();
+        }
+        var filled = 0;
+        for (var name in draft) {
+          if (name === 'service_type') continue;
+          var el = form.elements[name];
+          if (!el || el.type === 'file') continue;
+          if (el.type === 'radio') { if (el.value === draft[name]) el.checked = true; }
+          else if (el.type === 'checkbox') { el.checked = !!draft[name]; }
+          else el.value = draft[name];
+          filled++;
+        }
+        if (filled > 0) {
+          var fb = document.getElementById('form-feedback');
+          if (fb) {
+            fb.classList.remove('hidden');
+            fb.className = 'mb-6 p-4 rounded-xl text-sm bg-charcoal-900/80 border border-gold-500/30 text-ivory-200';
+            fb.innerHTML = '<p class="font-bold text-ivory-100">Your quote draft was restored.</p><p class="text-xs text-ivory-400 mt-1">Review it and submit, or start a new quote.</p>';
+          }
+        }
+      } catch (_) { /* ignore malformed draft */ }
+    })();
+  </script>
 </BaseLayout>

@@ -11,21 +11,84 @@ const supabase = createSupabaseServerClient(
 );
 const ctx = await getSession(supabase);
 
-const memberships: Array<{ account_id: string }> = ctx.user
-  ? (await supabase
-      .from('customer_account_memberships')
-      .select('account_id')
-      .eq('profile_id', ctx.user.id)
-      .data) ?? []
-  : [];
-const accountIds = memberships.map((m) => m.account_id);
+// Every query is awaited explicitly. A failure is tracked and rendered as a
+// query error — never silently presented as empty data. All reads remain
+// RLS-scoped to the signed-in customer; no cookie/RLS/authentication changes
+// are involved (the defect was the missing await, not the session).
+const customerAccounts: Array<{ id: string; name: string; code: string | null }> = [];
+const myQuotes: Array<{ id: string; reference: string | null; category: string; status: string; created_at: string }> = [];
+const myOrders: Array<{ id: string; quote_id: string | null; status: string; total: number | null; created_at: string }> = [];
+let queryFailed = false;
 
-const customerAccounts: Array<{ id: string; name: string; code: string | null }> = accountIds.length
-  ? ((await supabase.from('customer_accounts').select('id, name, code').in('id', accountIds).data) ?? [])
-  : [];
+if (ctx.user) {
+  const m = await supabase
+    .from('customer_account_memberships')
+    .select('account_id')
+    .eq('profile_id', ctx.user.id);
+  const accountIds = (m.data ?? []).map((x) => x.account_id);
+  if (m.error) {
+    queryFailed = true;
+    console.error('dashboard: customer_account_memberships query failed:', m.error.message);
+  } else {
+    const a = await supabase.from('customer_accounts').select('id, name, code').in('id', accountIds);
+    if (a.error) {
+      queryFailed = true;
+      console.error('dashboard: customer_accounts query failed:', a.error.message);
+    } else {
+      customerAccounts.push(...(a.data ?? []));
+    }
+
+    const o = await supabase
+      .from('orders')
+      .select('id, quote_id, status, total, created_at')
+      .in('account_id', accountIds)
+      .order('created_at', { ascending: false })
+      .limit(25);
+    if (o.error) {
+      queryFailed = true;
+      console.error('dashboard: orders query failed:', o.error.message);
+    } else {
+      myOrders.push(...(o.data ?? []));
+    }
+  }
+
+  const q = await supabase
+    .from('quote_requests')
+    .select('id, reference, category, status, created_at')
+    .eq('submitted_by_profile_id', ctx.user.id)
+    .order('created_at', { ascending: false })
+    .limit(25);
+  if (q.error) {
+    queryFailed = true;
+    console.error('dashboard: quote_requests query failed:', q.error.message);
+  } else {
+    myQuotes.push(...(q.data ?? []));
+  }
+}
 
 const fullName = ctx.user?.user_metadata?.full_name ?? '';
 const greeting = fullName ? `Welcome, ${fullName}.` : 'Welcome.';
+
+const statusLabel = (s: string) => ({
+  submitted: 'Submitted',
+  under_review: 'Under review',
+  quote_sent: 'Quote sent',
+  accepted: 'Accepted',
+  declined: 'Declined',
+  converted_to_order: 'Order placed',
+  revised: 'Revision requested',
+  cancelled: 'Cancelled',
+}[s] || (s ? String(s) : 'Unknown'));
+const orderLabel = (s: string) => ({
+  confirmed: 'Confirmed',
+  in_production: 'In production',
+  fulfilled: 'Fulfilled',
+  shipped: 'Shipped',
+  delivered: 'Delivered',
+  cancelled: 'Cancelled',
+}[s] || (s ? String(s) : 'Unknown'));
+const money = (n: number | null) => (n == null ? '—' : '$' + Number(n).toFixed(2));
+const fmtDate = (d: string) => { try { return new Date(d).toLocaleDateString('en-US'); } catch { return d; } };
 ---
 
 <BaseLayout
@@ -43,14 +106,63 @@ const greeting = fullName ? `Welcome, ${fullName}.` : 'Welcome.';
 
     <p class="text-ivory-300 mb-6">{greeting}</p>
 
-    <div class="grid gap-4 sm:grid-cols-2">
-      {customerAccounts.map((acct) => (
-        <div class="rounded-lg border border-charcoal-600 bg-charcoal-800 p-5">
-          <p class="font-semibold text-ivory-100">{acct.name}</p>
-          <p class="text-sm text-ivory-400">Account {acct.code ?? '—'}</p>
+    {queryFailed ? (
+      <div class="rounded-lg border border-red-500/40 bg-red-500/10 p-5" role="alert">
+        <p class="font-semibold text-red-200">Couldn't load your dashboard data</p>
+        <p class="text-sm text-red-200/80 mt-1">
+          We couldn't retrieve your quotes and orders right now. Please try again in a moment.
+        </p>
+      </div>
+    ) : (
+      <>
+        <div class="grid gap-4 sm:grid-cols-2">
+          {customerAccounts.map((acct) => (
+            <div class="rounded-lg border border-charcoal-600 bg-charcoal-800 p-5">
+              <p class="font-semibold text-ivory-100">{acct.name}</p>
+              <p class="text-sm text-ivory-400">Account {acct.code ?? '—'}</p>
+            </div>
+          ))}
         </div>
-      ))}
-    </div>
+
+        {/* Quote and order status (customer's own records, RLS-scoped) */}
+        <div class="mt-8 grid gap-4 sm:grid-cols-2">
+          <div class="rounded-lg border border-charcoal-600 bg-charcoal-800 p-5">
+            <h2 class="font-semibold text-ivory-100 mb-3">Your quotes</h2>
+            {myQuotes.length === 0 ? (
+              <p class="text-sm text-ivory-400">No quotes yet.</p>
+            ) : (
+              <ul class="divide-y divide-charcoal-700 text-sm">
+                {myQuotes.map((q) => (
+                  <li class="py-2">
+                    <a href={`/quote/${q.id}`} class="text-gold-300 hover:underline font-mono">{q.reference ?? q.id.slice(0, 8)}</a>
+                    <span class="text-ivory-400"> · {q.category}</span>
+                    <div class="text-ivory-300">{statusLabel(q.status)}</div>
+                    <div class="text-xs text-ivory-500">{fmtDate(q.created_at)}</div>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+          <div class="rounded-lg border border-charcoal-600 bg-charcoal-800 p-5">
+            <h2 class="font-semibold text-ivory-100 mb-3">Your orders</h2>
+            {myOrders.length === 0 ? (
+              <p class="text-sm text-ivory-400">No orders yet.</p>
+            ) : (
+              <ul class="divide-y divide-charcoal-700 text-sm">
+                {myOrders.map((o) => (
+                  <li class="py-2">
+                    <span class="font-mono text-ivory-200">{o.id.slice(0, 8)}</span>
+                    {o.quote_id ? <span class="text-ivory-400"> · from quote</span> : ''}
+                    <div class="text-ivory-300">{orderLabel(o.status)} · {money(o.total)}</div>
+                    <div class="text-xs text-ivory-500">{fmtDate(o.created_at)}</div>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        </div>
+      </>
+    )}
 
     <div class="mt-8 rounded-lg border border-charcoal-600 bg-charcoal-800 p-5">
       <h2 class="font-semibold text-ivory-100 mb-2">Next step</h2>
