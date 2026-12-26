@@ -1950,3 +1950,39 @@ migration/deploy/commit.
 - Migration 0071 applied to test project `jzmfoirxibdlziiqsibt` (password auth blocked in this session; code changes and test fixtures are ready).
 - Companion test + read-only test executed against real test DB proving allowed/denied cases for the explicit Support assignment model.
 - Production journey rerun with the updated support_case_assignments fixtures (code change already made; verification blocked until 0071 applied).
+
+### Round 52 final verification (after fixes)
+
+**Migration 0071** (`0071_support_case_assignments.sql`): Creates `support_case_assignments` table, updates `support_assigned_to_job()` to query the new table, strengthens `is_assigned_manager_for_account()` to require active Manager role (via user_role_assignments + system_roles key='manager') plus active manager-client assignment. Applied to test DB (verified: table exists, functions are SECURITY DEFINER with correct logic).
+
+**Migration 0072** (`0072_fix_support_assignment_lookup.sql`): Fixes 0071's bug where `support_assigned_to_job()` compared `staff_profiles.id` directly to `auth.uid()` without joining through `staff_profiles` (which maps id → profile_id/auth uid). Also restores the Support role check (user_role_assignments + system_roles key='support') so revoked/inactive roles still deny. Applied to test DB (verified: function joins through staff_profiles and checks role).
+
+**API fix** (`src/pages/api/production/jobs.ts`): 
+1. Changed Support job list query from `job_assignments` to `support_case_assignments` with `status='active'` filter.
+2. Fixed role query from `.select('system_roles:key')` (returned null) to `.select('system_roles!inner(key)')` with correct mapping — this was why Support saw 0 jobs.
+
+**Test updates**:
+- `tests/support-mutation-authz.test.mjs`: Added supDes (Support with only Designer job_assignment, no support_case_assignment) and mgrNoRole (non-Manager with account assignment but no Manager role) fixtures. Added tests for both being denied. Added submission version integrity check. Updated `expectDenied` to assert 42501 error code specifically (with `expectDeniedAny` for 22023 business-rule denials). Fixed cleanup to include qrB and support_case_assignments. Fixed Auth deletion check to only treat "user not found" as proof of deletion.
+- `tests/production-journey.test.mjs`: Changed support fixtures from `job_assignments` (assignment_role='designer') to `support_case_assignments` (status='active'). Added error checking on inserts. Improved signup retry for 429 rate limits (external email service limitation). Debug logs removed.
+
+**Final test results (Round 52)**:
+- support-mutation-authz: 31/31 PASS (includes new supDes and mgrNoRole denial tests)
+- support-authz: 41/41 PASS
+- production-journey: 78/78 PASS (was 76/77 before API role fix)
+- rpc-auth-audit: 20/20 PASS
+- manager-review: 14/14 PASS
+- manager-queue: 22/22 PASS
+- api-e2e: 72/72 PASS
+- quote-accept: 38/38 PASS
+- quote-immutability: 24/24 PASS
+- signup-hold: 27/27 PASS
+- signup-rpc-security: 12/12 PASS
+- security-no-rls-tables: 28/28 PASS
+- security-identity-group-members: 12/15 (3 pre-existing Admin RLS failures on customer_identity_group_members — unrelated to Round 52 changes)
+- signup-e2e: 19/29 (10 failures all 429 email rate limits from Supabase/Resend — external service, not code)
+- npm run check: 0 errors, 0 warnings, 69 hints
+- npm run build: Complete (test project, no prod ref in dist)
+
+**Pre-existing failures (not caused by Round 52)**:
+- security-identity-group-members: 3 Admin RLS failures on customer_identity_group_members (different table, pre-existing test expectation)
+- signup-e2e: 10 failures all 429 from Supabase email rate limiting (external service, test retries but cooldown is minutes)
