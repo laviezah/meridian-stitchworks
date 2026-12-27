@@ -2050,3 +2050,37 @@ Outstanding (Owner decision, unchanged): who may create/revoke Support assignmen
 **Outstanding (Owner decision, unchanged):** who may create/revoke Support assignments is still undecided; support_case_assignments remains authenticated-read-only. 0080 is not deployed to production (test/dev only). No commit/push/deploy by the agent.
 
 **Git note:** the split work is present in the working tree; a commit 44c0458 (the split) exists that the agent did not create (the environment auto-commits, as with 9dd94ad). The latest journey-test refinements (UI/API separation assertions + api-helper fix) are uncommitted. The agent ran no commit/push/deploy/reset.
+
+
+---
+
+## Round 55 — Quote/order re-verification + apply the never-applied identity-membership hardening (implemented + verified on meridian-test; no commit/push/deploy)
+
+**Goal (from the carried next-task):** re-verify the quote→order surface — accepting a quote creates exactly one Order; retries return that same Order; blocked direct Order/Order Item writes leave the accepted quote version's line items unchanged; quote submissions are idempotent (same key → same Quote Request, different key → new Quote Request). While re-running the suites, chase the 3 failing security assertions in `security-identity-group-members` to root cause rather than assume.
+
+**Quote/order re-verification (all green, real output):**
+- `tests/quote-accept.test.mjs` — **38/38**: valid accept → 200 `converted_to_order`; exactly ONE Order after accept; Order matches quote/version/account/total and line items (ids + descriptions); retry returns the SAME Order (idempotent, no duplicate); concurrent accepts both 200 and return the same `order_id` with exactly ONE order; manager cannot INSERT an Order or Order Item (0027/0028) and cannot UPDATE/change an accepted Order's total, quote_version_id or account (0029); line items still match after blocked attempts and after a legitimate status transition; expired quote → 409 with no Order; non-submitter 403 with no Order; service-only RPC cannot be called with a forged actor.
+- `tests/order-quote-both-level.test.mjs` — **11/11**: non-member accountId on submit → 403 and no cross-tenant Quote Request; non-owner GET → 404; non-manager queue → 403; Manager 1 sees only accA (cross-tenant isolation); non-assigned Manager send → 403 with status unchanged; assigned Manager send → 200 `quote_sent`.
+- `tests/quote-journey-e2e.test.mjs` — **24/24**: idempotent submit (same key → 200 idempotent, same id, still 1 quote_request); different key → new quote (no cross-dedupe) across digitizing/patches/vector_art; submitter accept → 200 converted_to_order with one Order and version line items; retry accept idempotent, no duplicate; non-submitter 403 no Order; other customer cannot read the quote (403/404) but submitter can; dashboard renders quote reference and order status; cleanup verified (0 remaining).
+- `tests/production-journey.test.mjs` — **120/120** (unchanged: Journey E/F/G, 77 identity/access assertions, queue/history split, production flow).
+
+**Root cause of the 3 "pre-existing" failures — not a test-expectation bug:**
+`tests/security-identity-group-members.test.mjs` was failing 12/15 with "Admin INSERT/UPDATE/DELETE is denied". Live-DB inspection (read-only `pg` query through the session pooler) showed the hardening migration **`20261223140947_harden_customer_identity_group_members.sql` had never been applied to the test project**: the table still carried the original `identity_group_members_admin` **ALL** policy for `authenticated` and full table/column grants to `anon` and `authenticated` (anon INSERT/UPDATE/DELETE/REFERENCES/TRUNCATE/TRIGGER present). RLS was on and the old policy was Admin-only, so effective reads were still restricted, but the intended "no authenticated direct writes, including Admin" state was not in force — the log's "pre-existing test expectation" classification was wrong; the fix existed in the repo but had not been applied.
+- Applied the forward-only hardening to `meridian-test` only via the repo runner (`apply_mig.mjs`, target-validated; used a thin wrapper that loads `tests/lib/env.mjs` so it cannot fall back to `.env.local`/production). Verified after apply: RLS on, policies = single `customer_identity_group_members_admin_select` (SELECT, authenticated, `is_admin()`), authenticated/anon have no INSERT/UPDATE/DELETE privileges, `authenticated` has SELECT only.
+- Re-ran: `security-identity-group-members` **15/15** (all read denials, all write denials incl. Admin, service_role trusted access, signup definer still creates the link, cleanup 0 orphans).
+- Regressions after the apply: `security-no-rls-tables` **28/28**; `quote-accept` **38/38**.
+
+**State:** test/dev only; 0080 and this hardening remain **not deployed to production**. Working tree clean; no commit/push/deploy/reset by the agent. Docs corrected: the earlier "3 pre-existing Admin RLS failures" were an unapplied hardening migration, now applied and green.
+
+**Recommended next:** continue automated coverage expansion (roadmap item 4) — next candidates: quote-version immutability under concurrent edits, partner-order/one-order-per-patch-order invariants, and support assignment authorization once the Owner decides who may create/revoke assignments.
+
+**Addendum — partner-order invariant coverage (same round, after the re-verification):**
+- New `tests/partner-order-invariants.test.mjs` (**8/8**, `npm run test:partner:invariants`) proves the M14/V2 database invariants for the outsourced-patch flow: exactly one partner order per confirmed Patch order (unique `order_id`, second insert → 23505); every bridge item must belong to the partner order's order (cross-order insert → P0001); `sent` is blocked while any design item is uncovered, lacks an approved `patch_prep` job, or lacks an approved proof (each → P0001); full coverage reaches `sent`; after a send, removing coverage requires a reset and re-blocks send; restored coverage sends again. Cleanup verified (0 leftover fixture rows/Auth users).
+- The test resets ALL patch_prep jobs for an item and deletes ALL proofs for an item before each negative case, so a stale duplicate job/proof from an earlier failed fixture run cannot mask the guard (an initial run exposed a leftover duplicate job; the fixture is now deterministic).
+- `package.json`: added `test:partner:invariants`.
+- Regression: `npm run check` 0 errors / 0 warnings (71 hints); `npm run build` Complete.
+- Working tree now has the new test, the package.json script and this log entry; no commit/push/deploy by the agent.
+
+**Post-apply regression check (after the identity-membership hardening):**
+- `rls-denial-suite` 32/32; `support-authz` 41/41 (0 bypasses); `support-mutation-authz` 69/69; `rpc-auth-audit` 20/20 — all green on meridian-test. The hardening apply introduced no regressions.
+- Note: `tests/support-authz.test.mjs` does not import `tests/lib/env.mjs`; run it with the env loaded (e.g. a wrapper that imports the fail-closed env loader first) — standalone it fails with "supabaseUrl is required", not a product failure.
