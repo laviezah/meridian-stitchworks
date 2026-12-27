@@ -56,60 +56,6 @@ if (!ctx.user || !requireRole(ctx, 'senior_sales')) {
 </AuthenticatedLayout>
 
 <script>
-  const accountsEl = document.getElementById('accounts');
-  const statusEl = document.getElementById('status');
-  const formEl = document.getElementById('noteForm');
-  const accountEl = document.getElementById('accountId');
-
-  function el(tag, text, className) {
-    const n = document.createElement(tag);
-    if (text !== undefined) n.textContent = text;
-    if (className) n.className = className;
-    return n;
-  }
-
-  async function load() {
-    const res = await fetch('/api/sales/accounts');
-    if (!res.ok) {
-      accountsEl.replaceChildren(el('p', 'Could not load assigned accounts.', 'text-sm text-red-300'));
-      return;
-    }
-    const { accounts } = await res.json();
-    accountEl.replaceChildren();
-    if (!accounts.length) {
-      accountsEl.replaceChildren(el('p', 'No assigned accounts yet.', 'text-sm text-ivory-400'));
-      return;
-    }
-    for (const a of accounts) {
-      const card = el('div', undefined, 'rounded border border-charcoal-600 bg-charcoal-800/60 p-3');
-      card.append(el('p', a.name, 'font-medium text-ivory-100'));
-      card.append(el('p', `${a.code ?? ''} · ${a.assignmentType} · ${a.accountStatus ?? ''}`, 'text-xs text-ivory-400'));
-      accountsEl.appendChild(card);
-
-      const opt = document.createElement('option');
-      opt.value = a.accountId;
-      opt.textContent = a.name;
-      accountEl.appendChild(opt);
-    }
-  }
-
-  formEl.addEventListener('submit', async (e) => {
-    e.preventDefault();
-    statusEl.textContent = 'Saving…';
-    const body = Object.fromEntries(new FormData(formEl).entries());
-    const res = await fetch('/api/sales/accounts', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify(body),
-    });
-    if (!res.ok) {
-      const err = await res.json().catch(() => ({ error: 'Failed' }));
-      statusEl.textContent = err.error ?? 'Failed';
-      return;
-    }
-    statusEl.textContent = 'Logged.';
-    formEl.reset();
-  });
-
-  load();
+  import { initSalesWorkspace } from '../../lib/sales-workspace';
+  initSalesWorkspace();
 </script>

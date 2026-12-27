@@ -658,11 +658,10 @@ begin
     on ura.profile_id = mca.manager_profile_id and ura.revoked_at is null
   join public.system_roles sr
     on sr.id = ura.role_id and sr.key = 'manager'
-  join public.quote_requests qr on qr.id = mca.account_id
   where mca.status = 'active'
     and mca.ended_at is null
     and ura.profile_id = auth.uid()
-    and qr.id = v_row.quote_request_id
+    and mca.account_id = (select qr.account_id from public.quote_requests qr where qr.id = v_row.quote_request_id)
   limit 1;
 
   if v_row.staff_profile_id <> (select sp.id from public.staff_profiles sp where sp.profile_id = auth.uid())

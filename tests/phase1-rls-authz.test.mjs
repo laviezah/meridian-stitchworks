@@ -230,7 +230,7 @@ async function main() {
   rec('manager authorizes temporary cover', cover.error === null && cover.data?.ok === true,
     cover.error?.message ?? String(cover.data?.ok));
 
-  const coverVisible = await ss2.from('senior_sales_assignments').select('account_id').eq('status', 'active');
+  const coverVisible = await ss2.from('senior_sales_assignments').select('id, account_id').eq('status', 'active');
   rec('temporary cover SS sees account', (coverVisible.data ?? []).some((r) => r.account_id === c.acct),
     coverVisible.error?.message ?? String((coverVisible.data ?? []).length));
 
