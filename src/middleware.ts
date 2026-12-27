@@ -14,6 +14,7 @@ const PROTECTED_ROUTES: Record<string, AppRole[]> = {
   '/manager/': ['manager'],
   '/production/': ['production', 'leader'],
   '/admin/': ['admin'],
+  '/sales/': ['senior_sales'],
   '/portal/': ['customer'],
 };
 
@@ -45,14 +46,18 @@ export const onRequest = defineMiddleware(async (context, next) => {
     // A signed-in user on the wrong realm: send them to their own surface.
     // Support goes to its dedicated release workspace, not the Manager home.
     const own = ctx.roles.includes('admin')
-      ? '/admin/'
-      : ctx.roles.includes('support')
-        ? '/manager/release/'
-        : ctx.roles.includes('manager')
-          ? '/manager/'
-          : ctx.roles.includes('production')
-            ? '/production/'
-            : '/portal/';
+          ? '/admin/'
+          : ctx.roles.includes('support')
+            ? '/manager/release/'
+            : ctx.roles.includes('manager')
+              ? '/manager/'
+              : ctx.roles.includes('production')
+                ? '/production/'
+                : ctx.roles.includes('leader')
+                  ? '/production/'
+                  : ctx.roles.includes('senior_sales')
+                    ? '/sales/'
+                    : '/portal/';
     return context.redirect(own);
   }
 

@@ -1,7 +1,7 @@
 import type { SupabaseClient, User } from '@supabase/supabase-js';
 import type { AstroCookies } from 'astro';
 
-export type AppRole = 'admin' | 'manager' | 'leader' | 'support' | 'production' | 'customer';
+export type AppRole = 'admin' | 'manager' | 'leader' | 'production' | 'support' | 'senior_sales' | 'customer';
 
 export type SessionContext = {
   user: User | null;
@@ -42,7 +42,7 @@ export async function getSession(
       Array.isArray(a.system_roles) ? a.system_roles[0]?.key : a.system_roles?.key,
     )
     .filter((k): k is AppRole =>
-      k === 'admin' || k === 'manager' || k === 'leader' || k === 'support' || k === 'production',
+      k === 'admin' || k === 'manager' || k === 'leader' || k === 'support' || k === 'production' || k === 'senior_sales',
     );
 
   const hasCustomerMembership = await customerMembership(supabase, user.id);

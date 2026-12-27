@@ -4,7 +4,7 @@ import { getSession, hasRole } from '../../../lib/auth/session';
 
 export const prerender = false;
 
-const ROLES = ['admin', 'manager', 'support', 'production'] as const;
+const ROLES = ['admin', 'manager', 'leader', 'support', 'production', 'senior_sales'] as const;
 
 export const POST: APIRoute = async ({ request, cookies }) => {
   const supabase = createSupabaseServerClient(cookies, request.headers.get('cookie'));
