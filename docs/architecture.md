@@ -528,3 +528,37 @@ Distinguish order lineage types explicitly instead of reusing migration `0030` r
 ### Implementation implications (planning only)
 
 Forward-only phases after documentation approval: Phase 1 roles/assignments (`assign-role.ts`, `session.ts`, `middleware.ts`, `support_case_assignments` XOR, Senior Sales assignment, `quote_request_interactions` account-level extension); Phase 2 simplified signup + multi-item/multi-file intake + Q24 pending-verification manual Support intake; Phase 3 shared Order creation + nullable origin-checked FKs + `repeat`/`variation`/`replacement` lineage; Phase 4 Owner-configurable pricing limits + Support Quote Desk allowlist + external approval provenance (customer approver distinct from Support recorder); Phase 5 atomic Digitizing Free Trial across Quote-accepted and Direct Orders; Phase 6 Portal Place an Order (Direct + Quote First); Phase 7 `/sales/` workspace; Phase 8 production/notification/security verification. Recheck the live local migration directory and test-project DB objects before creating any migration (do not assume `0081`). No schema or code changes are authorized by this documentation reconciliation.
+
+## Round 60 — Phase 1 implementation: roles, Senior Sales assignments, Support shared queue (implemented; no commit/push/deploy)
+
+Implemented in the existing architecture only; no parallel systems, no signup/intake/pricing/Direct-Order changes.
+
+### Migration
+`supabase/migrations/0081_phase1_roles_senior_sales_support_queue.sql` — applied to the test project `jzmfoirxibdlziiqsibt` only. The ledger (`supabase_migrations.schema_migrations`) is absent, so the migration was reconciled against live objects and verified by querying `pg_class`/`pg_policy`/`pg_constraint` after apply; no ledger was fabricated.
+
+Objects changed:
+- `system_roles`: added `senior_sales`; widened the seeded key check constraint to include it (the original constraint predated the role).
+- `support_case_assignments`: `job_id` nullable, added nullable `quote_request_id` FK to `quote_requests(id)`, XOR CHECK `(job_id IS NOT NULL) <> (quote_request_id IS NOT NULL)`, partial unique index `support_case_assignments_one_active_owner_per_request` on `quote_request_id` where active/unassigned-at-is-null, index `(quote_request_id, staff_profile_id)`.
+- `senior_sales_assignments` (new): `account_id`, `staff_profile_id`, `assignment_type` in (`primary`,`cover`), `status` in (`active`,`ended`), `assigned_by`, `assigned_at`, `ended_at`, `reason`, end-has-date CHECK; unique index for one active primary per account; indexes for staff/account; RLS enabled with three SELECT policies (own via active staff profile, Manager via active `manager_client_assignments`, Admin via `is_admin()`). No INSERT/UPDATE/DELETE policies — all writes go through SECURITY DEFINER functions.
+- `quote_request_interactions`: `quote_request_id` nullable, `account_id` NOT NULL (backfilled from `quote_requests`), `outcome` CHECK, `follow_up_at`, `visibility` CHECK (`internal`/`customer_visible`), staff INSERT/UPDATE policies scoped to assigned accounts; account-level rows allowed with nullable `quote_request_id`.
+- `staff_profiles_select_self` policy (new): a staff member may read their own `staff_profiles` row. Required because the Senior Sales assignment SELECT policy joins `staff_profiles` inside a policy subquery, which is itself RLS-filtered; without it the policy returned zero rows for Support/Senior Sales.
+
+Functions (all SECURITY DEFINER, pinned `search_path`, in-function active staff-profile + role validation, 42501 otherwise):
+`is_senior_sales_staff`, `senior_sales_assign_account(account, staff, type, reason)`, `senior_sales_release_assignment(assignment, reason)`, `support_claim_quote_request(request, reason)`, `support_assign_quote_request(request, staff, reason)`, `support_release_quote_request(assignment, reason)`, `support_authorized_quote_requests()`.
+
+### Functional defects found and fixed during implementation
+1. `support_authorized_quote_requests` aggregated `jsonb_agg(row order by qr.created_at)` with `qr` out of scope at the aggregate level (`42P01`). Fixed by ordering on the row's own `created_at` field.
+2. `support_assign_quote_request` and `support_release_quote_request` joined `quote_requests` on `qr.id = mca.account_id`, so no Manager could ever be authorized. Fixed to compare `mca.account_id` with the target request's account.
+3. Senior Sales assignment visibility was empty for the assigned user due to the `staff_profiles` RLS interaction described above; fixed with the self-read policy.
+
+### API routes (authorization independent of middleware)
+- `src/pages/api/sales/accounts.ts` — GET/POST, `senior_sales` only; lists own active assignments; logs account-level interactions (internal vs customer_visible, optional outcome/follow-up).
+- `src/pages/api/manager/sales-assignments.ts` — POST/DELETE, `manager`/`admin`; assigns primary/cover and revokes via the RPCs (Manager client scope enforced in-database).
+- `src/pages/api/support/queue.ts` — GET, `support`/`manager`/`admin`; returns the shared queue plus own assignments.
+- `src/pages/api/support/claim.ts` — POST claim; `src/pages/api/support/assign.ts` — Manager/Admin assign or reassign; `src/pages/api/support/release.ts` — release own or Manager/Admin any.
+
+### Tests
+`tests/phase1-rls-authz.test.mjs` (npm script `test:phase1:authz`), 28/28 passing: primary assignment, assigned/unassigned visibility, cover grant and revocation, quote/order/pricing/production-job denials, queue visibility, claim, duplicate-claim rejection, concurrent claims producing exactly one owner, own release, foreign release denial, reclaim, Manager reassign, history retention, Manager revoke, inactive/revoked staff denial, existing production-job scope regression, anon denial.
+
+### Verification
+`npx astro check` 0 errors / 0 warnings (194 files); `npm run build` Complete; `node tests/phase1-rls-authz.test.mjs` 28/28. No commit, push or deploy; production never accessed.

@@ -49,10 +49,18 @@ The Round 57/58 doc edits are documentation-only and came after this baseline; n
 - Five Owner decisions are open: sample charges; who sets `sample_required`; Designer proof permissions; Support proof permissions; job-approval gating.
 - Spec-integration findings: no Sales Rep role exists despite the required attribution path; quote creation must be two-step (Digitizing/Patches/Vector forms); the free trial is currently redeemed at quote creation, conflicting with the spec's first-Digitizing-order rule; proofs have no write path; the only proof gate is `partner_order_sent_guard`.
 
+## Round 60 — Phase 1 implemented (2026-12-28)
+
+- Migration `0081_phase1_roles_senior_sales_support_queue.sql` applied to test project `jzmfoirxibdlziiqsibt` only (ledger absent; verified via catalog queries). Added `senior_sales` role + widened key check; `support_case_assignments` nullable job_id/quote_request_id with XOR CHECK and one-active-owner partial unique index; new `senior_sales_assignments` table (primary/cover, RLS, SECURITY DEFINER RPCs); `quote_request_interactions` account-level extension (`account_id` NOT NULL, nullable `quote_request_id`, outcome/follow-up/visibility); `staff_profiles_select_self` policy.
+- Source: `session.ts` (AppRole + filter), `assign-role.ts` (leader + senior_sales), `middleware.ts` (`/sales/` for senior_sales; leader→`/production/`, senior_sales→`/sales/`), new `/sales/` page and APIs (`/api/sales/accounts`, `/api/manager/sales-assignments`, `/api/support/queue|claim|assign|release`).
+- Fixed during implementation: queue RPC aggregate ORDER BY scope; Manager authorization joins in assign/release; `staff_profiles` self-read policy required by the assignment policy.
+- Tests: `tests/phase1-rls-authz.test.mjs` 28/28 (`npm run test:phase1:authz`). `astro check` 0 errors/0 warnings (194 files); build Complete.
+- No commit/push/deploy; production untouched; test DB only.
+
 ## Next
 
-1. Report Phase 0 completion and wait for explicit approval.
-2. Phase 1 roles/assignments (`0081+`, `assign-role.ts`, `session.ts`, `middleware.ts`, `support_case_assignments` XOR, Senior Sales assignment, `quote_request_interactions` account-level extension) against the live test DB first.
+1. Review Phase 1 diff and the 28/28 authorization suite; then Phase 2 (simplified signup/intake) per the reconciled plan.
+2. Before any future uniqueness change on `support_case_assignments`, re-inspect legacy duplicate active rows (0081 added the partial unique index only for Quote Requests; production job rows are unaffected).
 
 ## Where things live
 

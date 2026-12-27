@@ -346,7 +346,7 @@ async function main() {
   });
   const anonRes = await anon.from('senior_sales_assignments').select('account_id').limit(1);
   rec('anon cannot read senior_sales_assignments', (anonRes.data ?? []).length === 0,
-    anonRes.error?.message ?? 'unexpected success');
+    anonRes.error?.message ?? `rows=${(anonRes.data ?? []).length}`);
 
   console.log(`\n${results.filter((r) => r.pass).length}/${results.length} passed`);
   if (results.some((r) => !r.pass)) process.exitCode = 1;

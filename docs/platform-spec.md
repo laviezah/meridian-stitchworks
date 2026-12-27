@@ -562,6 +562,8 @@ After acceptance, the existing canonical Order and service-specific production w
 
 ### 57.7 Role model, provisioning and verified gaps (2026-12-28)
 
+**Status (Round 60, 2026-12-28): implemented.** The six staff roles exist in `system_roles`, `AppRole` includes `senior_sales`, `assign-role.ts` provisions Leader and Senior Sales, middleware protects `/sales/` and correct wrong-realm redirects, and the Senior Sales assignment relation plus Support claim/assign/release RPCs are live (migration 0081). Verified gaps listed below are now closed or recorded as residual data/scope items.
+
 The role model is one trusted operational role per staff identity, with capabilities and record scopes administered separately. The eight roles and their boundaries are:
 
 | Role | Nature | Core authority | Hard limits |

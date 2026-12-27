@@ -2216,3 +2216,18 @@ Documentation-only; no source, migrations, tests, database, environment, deploy,
 **Unresolved / Owner decisions:** who may create/revoke Support assignments (assigner role) remains undecided; legacy duplicate active job assignments need an inspection/de-duplication path before any uniqueness change; Q19 capacity and Q25 payments remain outside scope.
 
 **Verification boundary:** Docs-only Phase 1 reconciliation. No implementation, migration, database write, deploy, commit or push.
+
+---
+
+## Round 60 — Phase 1 implementation (roles, Senior Sales assignments, Support shared queue) — implemented; no commit/push/deploy
+
+- Added `senior_sales` to `system_roles` (and widened the seeded key check constraint) via migration `0081_phase1_roles_senior_sales_support_queue.sql`, applied to test project `jzmfoirxibdlziiqsibt` only. The migration ledger is absent, so the apply was verified by live catalog queries (`pg_class`, `pg_policy`, `pg_constraint`), not by ledger rows.
+- `src/lib/auth/session.ts`: `AppRole` and the role filter now include `senior_sales`.
+- `src/pages/api/admin/assign-role.ts`: provisioning allowlist now includes `leader` and `senior_sales` (Leader omission corrected; existing identities unchanged).
+- `src/middleware.ts`: `/sales/` protected for `senior_sales` only; wrong-realm redirects send `leader` to `/production/` and `senior_sales` to `/sales/`. Support keeps `/manager/release/`; no general Manager access for either role.
+- New: `senior_sales_assignments` table (primary/cover, active/ended, audit actor/reason, one active primary per account) with Manager-scoped RLS and SECURITY DEFINER assign/release RPCs; `support_case_assignments` extended to nullable `job_id` + nullable `quote_request_id` with an XOR CHECK and a one-active-owner-per-request partial unique index; `quote_request_interactions` extended to account-level rows (`account_id` NOT NULL, `quote_request_id` nullable) with visibility/outcome/follow-up fields; `staff_profiles_select_self` policy added so the assignment policy subquery is not RLS-filtered.
+- New APIs: `/api/sales/accounts` (GET/POST), `/api/manager/sales-assignments` (POST/DELETE), `/api/support/queue` (GET), `/api/support/claim` (POST), `/api/support/assign` (POST), `/api/support/release` (POST). `/sales/` workspace page added.
+- Three real defects found and fixed during implementation: the queue RPC's aggregate ORDER BY referenced an out-of-scope alias; the Manager authorization joins in assign/release compared `quote_requests.id` to `manager_client_assignments.account_id`; and the Senior Sales assignment SELECT policy returned no rows because the `staff_profiles` subquery was RLS-filtered (fixed with the self-read policy).
+- `tests/phase1-rls-authz.test.mjs` added and wired as `npm run test:phase1:authz`: 28/28 passing (assignment visibility/isolation, cover grant/revocation, quote/order/pricing/production-job denials, queue visibility, claim, duplicate claim, concurrent claim single-winner, own/foreign release, reclaim, Manager reassign/revoke, history retention, inactive/revoked denial, production-job regression, anon denial).
+- `npx astro check`: 0 errors / 0 warnings (194 files). `npm run build`: Complete.
+- No commit, push or deploy. Production never accessed. Test/working tree only.
