@@ -241,3 +241,25 @@ The nine `web.zip` screenshots show Today's/All quote, order and vector register
 - The Q25 PayPal/card reference remains unresolved and does not add payment notices, checkout reminders or payment-provider events to the MVP.
 
 The notification catalog's recipient scoping, idempotency, retries and durable-event rules remain unchanged.
+
+
+
+## Round 57 — Support quote desk and Senior Sales relationship notifications (2026-12-28)
+
+Add these events to the existing notification/outbox and delivery system; do not introduce a separate Sales notification service.
+
+| Event | Customer | Support | Senior Sales | Manager | Admin/Owner |
+|---|---|---|---|---|---|
+| Customer portal Order Request submitted | Confirmation | Assigned Support / Support queue | — | Only if escalation or assigned-account rule requires | Oversight digest/exception |
+| Support creates quote from email/forwarded artwork | Only when quote is sent | Creator/assigned case status | — | Only when escalation is required | Audit/oversight |
+| Formal quote sent | In-app/email with quote link | Creator/assigned Support | Read-only if assigned account | Escalation only | Audit/oversight |
+| Customer approves quote online | Confirmation | Assigned Support | If assigned relationship owner | If escalation/assigned oversight requires | Audit |
+| Support records external customer approval and converts | Customer confirmation | Actor/assigned Support | If assigned relationship owner | If escalation requires | Audit |
+| Senior Sales customer assignment/reassignment | — | — | Assigned employee | Assigning Manager confirmation | Audit/oversight |
+| Senior Sales follow-up due | — | — | Assigned employee | Optional overdue/oversight summary | Digest/oversight |
+| Senior Sales submits Request Quote to Support | Customer notice when a formal quote is sent, not merely on internal handoff | Assigned Support queue | Handoff receipt/status | Escalation only | Audit |
+| Free Trial quote sent/redeemed | Quote displays the Free Trial line | Assigned Support | If assigned to customer, read-only customer-facing history after publication | Escalation/oversight only | Redemption audit |
+| Direct Order confirmed | Confirmation with OR reference and normal portal link (no attachments/signed URLs, Q23) | Assigned/oversight queue as configured | Read-only if assigned account | Assigned-client oversight | Audit |
+| Unmatched/unverified intake (Q24) | **None** — never send confirmation, quote details or file links to an unmatched sender | Internal Support queue | — | — | Admin review if required |
+
+All notifications remain idempotent (`dedupe_key`) and tied to canonical records. A failed email must not lose a request, duplicate a quote/order, consume trial eligibility or change workflow state. Links re-check current role and assignment authorization when opened (Q23). Do not disclose internal Designer files, internal notes, partner identity/cost or another customer's information. Before planning any `accept_quote()` notification lookup change, inspect `0039_workflow_automation.sql` and the live test DB definition (do not rely on `0038`).

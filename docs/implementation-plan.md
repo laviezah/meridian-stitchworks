@@ -199,7 +199,7 @@ The nine screenshots supplied in web.zip are documented screen by screen in plat
 2. Customer completes the Digitizing, Vector or Patches form and uploads artwork.
 3. A persistent Quote Request is created, with no customer-set price and no premature Order. Support may create the same record from an external email only after the verified sender/account match; unmatched email remains pending verification and is not yet a Quote Request.
 4. Admin assigns the client to a Manager if none is assigned yet; Support may handle an explicitly assigned customer-service case, record customer contact and request missing information. The Manager retains client-level ownership and quote authority.
-5. The Manager with quote capability or Admin prepares, prices and sends the immutable quote version with terms and turnaround. Support may follow up on that issued version but cannot price or amend it.
+5. Assigned Support (within Owner-approved limits) or Admin/Owner prepares, prices and sends the immutable quote version with terms and turnaround. Exceptional quotes (over discount limit, below floor, unapproved terms/turnaround/risk) require recorded Manager approval before sending.
 6. Customer views and accepts the exact version.
 7. One official Order is created.
 8. Manager creates production jobs and assigns each job to a Leader; the Leader assigns or coordinates the named Designer with the appropriate production skill. The Leader checks completeness, and the Manager retains final quality review/approval. Support cannot assign production staff. The Manager separately runs outsourced patch procurement and fulfilment.
@@ -270,3 +270,44 @@ The planned behavior (one account per verified business; hold ambiguous/matching
 - **Tests:** `tests/production-journey.test.mjs` 77/0; workflow 35/35, signup 41/41, RLS 32/32, API 72/72, quote accept 38/38, signup hold 27/27, auth audit 20/20, quote immutability 24/24, no-RLS pass, identity-group 15/15, manager 22/22 + pure 14/14, both-level 11/11, welcome 19/19; check 0 errors/0 warnings; build Complete.
 - **Partial:** production workspace browser UI E2E not driven (API/RPC E2E); `workflow_events` privilege hardening residual; signup duplicate hold 202 (E2E covered).
 - **No commit/push/deploy; test/dev only.**
+
+
+
+## Round 57 — Documentation reconciliation and implementation delta (2026-12-28)
+
+This addendum supersedes the older Phase 3 assumption that Managers are the routine quote creators and the older rule that Support cannot price/send quotes. It is a planning delta only; no code, migration, RPC, RLS policy, test or environment is changed by this section.
+
+### Required implementation sequence after documentation approval
+
+1. **Role and assignment foundation:** add the trusted senior_sales staff role through the existing role/session/identity mechanism; add the narrow Manager-controlled Senior Sales-to-account assignment relation. Keep Admin-only manager_client_assignments unchanged. Extend the existing support_case_assignments mechanism to target Quote Requests as well as production jobs, rather than adding a second Support assignment engine.
+2. **Canonical intake adapter:** extend the existing Quote Request creation operation to accept a verified Support-created email intake and Senior Sales handoff. Add only the required intake-source and actor provenance while preserving the customer submitter/member identity. Reuse quote_requests, quote_request_items, stored_files, existing validation and reference generation. Do not add an Order Request table.
+3. **Support quote desk:** extend the existing save_quote_draft / immutable quote version / send flow and current API/workspace to authorize assigned Support and exceptional Owner/Admin. Support enters quote details and price. Manager is notified or involved only under confirmed escalation policy. Do not build a second quote engine.
+4. **Quote conversion:** add a controlled Support action for recording externally obtained customer approval, then call the same accept_quote operation used by online acceptance. Keep the one-order-per-quote invariant and all existing quote/order snapshot tests. No direct Order insert or alternate conversion RPC.
+5. **Free Trial correction:** change eligibility to first Digitizing Order across the verified business identity group. Previous Patch/Vector orders remain eligible; any prior Digitizing Order (including a priced one) disqualifies. Draft/sent/declined/expired quotes do not consume the offer. Only Support may select it, only for one Digitizing design line; atomically recheck at acceptance. Reuse trial_grants and accept_quote; do not create a parallel entitlement service.
+6. **Senior Sales workspace and CRM timeline:** add /sales/ with assigned-client views, follow-ups, trial follow-up, customer-facing history and Support quote handoff. Reuse quote_request_interactions for account-level relationship activities and extend it for outcome/next-action/follow-up fields instead of creating a second activity log. Senior Sales cannot create formal quotes or Orders.
+7. **Production and proof continuity:** retain existing Designer submission, Leader completeness check, Manager final approval, Support exact-version publication, customer proof/revision and patch partner/QC paths. Extend existing proof records only; proof-sample-flow-scope.md remains supporting scope.
+
+### Before any implementation
+
+Recheck the live local migration directory and test-project migration ledger; current repository work is at migration 0080, but do not assume the next migration number. Inspect all current local modifications and preserve them. Existing activity-log.md modifications and untracked proof-sample-flow-scope.md are pre-existing user work and must not be overwritten, reset or deleted. Implement forward-only changes on the test/dev project first, with focused RLS/API/storage denial tests and full quote/order/production regression coverage. Production migration/deployment requires separate explicit authorization.
+
+### Locked initial operating policies & phased sequence (reconciled 2026-12-28)
+
+1. **Support pricing:** Support prepares/sends routine quotes within Owner-configurable limits; Manager approval is recorded before sending exceptions (discounts over limit, below floor, unapproved terms/turnaround/risk, or pricing outside an approved arrangement). Do not hardcode numeric thresholds.
+2. **Support triage (narrowly scoped exception to Q21):** Unassigned verified Quote Requests enter a shared claimable Support queue (atomic claim; Manager/Admin can assign/reassign/override; every change recorded; no broad client/order/production access).
+3. **Free Trial:** Support-created Digitizing quotes only; no Owner/Admin override initially; 1 design at USD $0.00; consumed atomically only by the first accepted/placed Digitizing Order (Quote-based or Direct) across the verified business identity group.
+4. **Direct Order eligibility:** Active verified account (business verification, not just email), explicit Manager/Admin activation, valid approved pricing basis (account arrangement, approved price list/tiers, or reusable approved quote within validity), eligible items/variations, established terms (credit not mandatory for advance payment), and customer confirmation of exact items/price/terms. Otherwise route to Quote First.
+5. **Relationship notes:** Private internal notes strictly separated from customer-facing communications; Senior Sales does not automatically see internal Designer/QA notes.
+
+Ordered implementation phases (Phase 0 complete; pause for approval before Phase 1):
+- **Phase 0:** In-place doc reconciliation (done).
+- **Phase 1:** Roles & assignments (`assign-role.ts`, `session.ts`, `middleware.ts`, `support_case_assignments` XOR, `0039` trigger shift to shared Support queue, Senior Sales assignment, `quote_request_interactions` account-level extension).
+- **Phase 2:** Simplified signup (progressive company info, simplified password rules, separate email vs. business identity verification) + `QuoteForm.astro` multi-item/multi-file fix + Q24 manual Support intake with pending-verification quarantine.
+- **Phase 3:** Shared transaction-safe Order creation (`quote` vs. `direct` origins, nullable `orders.quote_id`/`quote_version_id`/`order_items.quote_version_item_id` with DB-level origin CHECK/triggers, explicit `repeat`/`variation`/`replacement` lineage per Q5).
+- **Phase 4:** Owner-configurable pricing limits, Support Quote Desk explicit route allowlist, external approval provenance (customer approver distinct from Support recorder), live DB check of `accept_quote()`.
+- **Phase 5:** Atomic Digitizing Free Trial correction across both Quote-accepted and Direct Orders.
+- **Phase 6:** Customer Place an Order (Direct Order + Quote First + Repeat/Variations).
+- **Phase 7:** Senior Sales workspace (`/sales/`).
+- **Phase 8:** Production/proof preservation (`docs/proof-sample-flow-scope.md` separate), notification alignment, and full security/regression suite.
+
+Still outside implementation approval: Q19 remaining availability/capacity/leave/Admin-badge details and Q25 online payment processing.

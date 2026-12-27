@@ -1,6 +1,6 @@
 # Meridian Stitchworks — Documentation Index
 
-This documentation describes **one integrated application**: the public B2B website plus authenticated Customer, Manager, Admin/Owner and Production workspaces. Manager, Leader and Designer are distinct roles; the production hierarchy adds no separate workspace. The active documents below form one specification set; they do not define separate applications or competing data stores. The nine legacy USA Digitizers screenshots supplied in `web.zip` are interpreted in [platform-spec.md §12](platform-spec.md); they are workflow references, not authority to copy branding, sample data or legacy permissions.
+This documentation describes **one integrated application**: the public B2B website plus authenticated Customer, Senior Sales, Support, Manager, Admin/Owner and Production workspaces. Manager, Leader and Designer are distinct roles; the production hierarchy adds no separate workspace. The active documents below form one specification set; they do not define separate applications or competing data stores. The nine legacy USA Digitizers screenshots supplied in `web.zip` are interpreted in [platform-spec.md §12](platform-spec.md); they are workflow references, not authority to copy branding, sample data or legacy permissions.
 
 ## Start here
 
@@ -22,11 +22,12 @@ This documentation describes **one integrated application**: the public B2B webs
 | Customer | `/portal/` | The user's own customer company and permitted customer-facing records. |
 | Production — Designer | `/production/` | In **For Digitizer’s/Vector Team**, the Designer performs only jobs assigned to them; no prices, customer contact details or partner data. |
 | Production — Leader | `/production/` | Supervises jobs delegated by the Manager, sees Today/All views only within that scope, and assigns/coordinates a Designer per the shared-pool rule in platform-spec.md M6. |
-| Support | `/manager/` | Separate least-privilege role; works assigned customer-service cases and publishes exact Manager-approved deliverable versions. Cannot price quotes, assign production staff or approve work. |
-| Manager | `/manager/` | Only customer accounts assigned by Admin; manages orders/workload, sets/sends quotes and assigns jobs to Leaders; retains final quality approval. |
-| Admin / Owner | `/admin/` | All business records, staff and settings; Admin-only partner costs and client assignment control. |
+| Senior Sales | `/sales/` | Restricted relationship role; sees only customer accounts explicitly assigned by a Manager (primary owner or temporary cover). Manages follow-ups, Free Trial feedback, history and handoffs to Support; cannot quote, price, order, approve production or publish proofs. |
+| Support | `/manager/` | Least-privilege role with explicit Quote Desk and release route allowlists; claims/works Quote Requests (shared unassigned queue exception to Q21), prepares/prices/sends routine quotes within Owner-configured limits, records verified external approval, and publishes exact Manager-approved deliverable versions. Cannot assign production staff or approve production quality. |
+| Manager | `/manager/` | Only customer accounts assigned by Admin; assigns Senior Sales within scope, approves quote exceptions/escalations, manages orders/workload, assigns jobs to Leaders and retains final quality approval. |
+| Admin / Owner | `/admin/` | All business records, staff and settings; Owner-configured Support pricing limits, exceptional quote authoring (no Free Trial override), Admin-only partner costs and Admin→Manager client assignment control. |
 
-**Role distinction:** The Manager owns assigned-client order/workload operations, creates jobs, assigns them to Leaders, and retains final quality approval. A Leader supervises delegated production, performs the first completeness check, and assigns/coordinates the named Designer. Support is a separate limited staff role in the same Manager workspace; it works assigned customer-service cases and publishes only Manager-approved deliverables after approval. Preserve screenshot labels: individual assignee **Designer**, separate field/filter **Leader**, and section heading **For Digitizer’s/Vector Team**. Designer and Digitizer refer to the same production function/person, not separate roles. Production skills are `digitizing`, `vector_art` and `patch_prep`; patch manufacturing is outsourced, with no in-house Patch Production role or partner login in the first release.
+**Role distinction:** The Manager owns assigned-client order/workload operations, assigns Senior Sales within scope, approves quote exceptions, creates jobs, assigns them to Leaders, and retains final quality approval. A Leader supervises delegated production, performs the first completeness check, and assigns/coordinates the named Designer. Support is a separate limited staff role in the existing Manager workspace; it handles routine quoting for assigned/claimed Quote Requests and publishes only Manager-approved deliverables after approval. Cold Sales is an external function with no Meridian account. Preserve screenshot labels: individual assignee **Designer**, separate field/filter **Leader**, and section heading **For Digitizer’s/Vector Team**. Designer and Digitizer refer to the same production function/person, not separate roles. Production skills are `digitizing`, `vector_art` and `patch_prep`; patch manufacturing is outsourced, with no in-house Patch Production role or partner login in the first release.
 
 ## One source of truth
 
@@ -59,3 +60,13 @@ The original `docs/ways-of-work/plan/meridian-29-page-platform/` feature plans d
 ## Usability standard
 
 Every workspace must be simple for people who are not comfortable with complex software: plain words, readable text, large touch targets, short guided forms, one obvious next action, clear status text, preserved entered data, and no reliance on hover or colour alone. Apply the accessibility and acceptance requirements in [architecture.md](architecture.md) and [implementation-plan.md](implementation-plan.md) to every role—not only customers.
+
+
+
+## Round 57 — Additional role workspace and workflow authority
+
+The product now includes a restricted Senior Sales relationship-management workspace at /sales/. Senior Sales can access only customer accounts explicitly assigned by a Manager within that Manager's own assigned-client scope. Cold Sales remains an external function with no Meridian login. Support remains in the existing Manager workspace but now owns routine formal quote preparation/sending and authorized quote conversion for assigned Quote Request cases; this does not grant production assignment or production approval.
+
+The new workflows extend the existing canonical quote_requests → quotes / immutable quote_versions → accept_quote → orders → production_jobs chain. Customer Place an Order creates a Quote Request, not an Order. Support-assisted email intake and Senior Sales handoffs must use that same request chain. The Senior Sales assignment relation is distinct from Admin-controlled Manager ownership and job-level Support assignments because it represents a different scope, not a duplicate customer or order system.
+
+See platform-spec.md §57 for business authority, architecture.md Round 57 for data/domain integration, security.md Round 57 for enforcement, notifications.md Round 57 for events, production-workflow.md Round 57 for production continuity, and implementation-plan.md Round 57 for sequencing.

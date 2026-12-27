@@ -373,3 +373,17 @@ Support publishing now works from the queue for assigned `manager_approved` jobs
 **Outstanding (Owner decision, unchanged):** who may create/revoke Support assignments is still undecided; support_case_assignments remains authenticated-read-only. 0080 is not deployed to production (test/dev only). No commit/push/deploy by the agent.
 
 **Git note:** the split work is present in the working tree; a commit 44c0458 (the split) exists that the agent did not create (the environment auto-commits, as with 9dd94ad). The latest journey-test refinements (UI/API separation assertions + api-helper fix) are uncommitted. The agent ran no commit/push/deploy/reset.
+
+
+
+## Round 57 — Designer local-software submission and Support publication boundary (2026-12-28)
+
+This clarification aligns production with the Support-led quote/order workflow in platform-spec.md §57. It does not introduce another production workflow.
+
+- A Designer performs Digitizing/Vector work in their own local specialist software. Meridian supplies the assigned job packet, source artwork, specifications and instructions; it is not a replacement for that software.
+- The Designer uploads completed machine/vector files, previews, sew-out images and applicable notes through the existing job-submission and immutable-version mechanism. Do not create a second Designer upload/submission system.
+- Leader performs the first completeness/production check and routes the submission to the Manager. Manager remains the final production-quality approver.
+- After Manager approval, Support reviews the exact approved version for release completeness and publishes that version to the customer. Support must not approve technical quality, substitute a different version, expose an unapproved upload or bypass Leader/Manager approval.
+- Customer proof decisions and revision requests continue through the existing proofs / proof_decisions model and linked revision/job flow when implemented. Keep digital artwork proof and any physical patch-sample photo as separate proof kinds/events; do not confuse a free Digitizing Trial with a physical Patch sample.
+- Digitizing, Vector and Patch preparation continue to use existing service categories, order items, production jobs and job skills. Patches remain partner-manufactured with Manager-controlled partner ordering, receiving and QC.
+- All previously agreed production decisions remain intact: Q19 (Active/Inactive Designer badge reflects valid authenticated session only—no `last_seen_at`, heartbeat or inactivity timer; Inactive does not block assignment; remaining availability/capacity rules stay unresolved), Q29 (Leader Today/All show delegated jobs within Manager scope only), Q31 (New/Edit/Revision/Free classifications), Q32 (zero or more named output variants with immutable file versions—no fixed A/B/C cap), Q33 (safe customer code only; no Customer Nick, raw IDs, contact details or financial data in Production), Q34 (read-only reporting in `America/Chicago` credited on Manager final approval; Free is non-additive), and Q35 (printable sheet event-derived Approved By, Assigned to Designer by, Digitized By and Customer Release Date).

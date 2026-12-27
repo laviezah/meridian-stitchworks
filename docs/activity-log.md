@@ -2084,3 +2084,115 @@ Outstanding (Owner decision, unchanged): who may create/revoke Support assignmen
 **Post-apply regression check (after the identity-membership hardening):**
 - `rls-denial-suite` 32/32; `support-authz` 41/41 (0 bypasses); `support-mutation-authz` 69/69; `rpc-auth-audit` 20/20 — all green on meridian-test. The hardening apply introduced no regressions.
 - Note: `tests/support-authz.test.mjs` does not import `tests/lib/env.mjs`; run it with the env loaded (e.g. a wrapper that imports the fail-closed env loader first) — standalone it fails with "supabaseUrl is required", not a product failure.
+
+
+---
+
+## Round 56 — Proof/sample flow scoped (docs/proof-sample-flow-scope.md; no code or DB changes)
+
+**Goal:** start the Q12/C5 proof-and-sample flow by scoping it against the real
+schema, RLS, app surfaces and existing guards before any implementation.
+
+**Verified current state:**
+- `proofs` / `proof_decisions` exist (0001) but no RPC or app code writes them;
+  RLS is SELECT-only (customer members, managed-account managers, admin).
+- `stored_files.purpose` includes `proof`, but `parent_type` does not
+  (0058 adds only `job_submission`) and `file_account_id` does not resolve
+  `proof`, so proof-parented files would be unreadable by managers/customers
+  except uploader/admin; the upload API leaves the parent null (and its JSON
+  branch forces `purpose='work'`).
+- The only proof gate is `partner_order_sent_guard` (approved proof + approved
+  patch_prep job + partner coverage). `manager_approve_job` and the Support
+  publish/deliver RPCs do **not** check a proof, so a `patch_prep` job can be
+  approved/published with no customer proof — contrary to C5/§7.2.
+- No sample-charge concept exists (Q12 charge acceptance unimplemented).
+- No proof UI: Manager production API returns jobs/submissions/files only; the
+  customer portal lists quotes/orders with no order-detail/proof view.
+- Marketing claim in `src/lib/site-data.ts:494-495` advertises a physical
+  sample photo approval the product does not yet support (AGENTS.md rule 7/9).
+
+**Deliverable:** `docs/proof-sample-flow-scope.md` — recommended forward-only
+model (`proofs.proof_kind`, `(order_item_id, proof_kind, version)`,
+`sample_charge_authorizations`, `order_items.sample_required`, stored_files
+`proof` parent + `file_account_id` extension), RPC/API surface, permission
+matrix, DB invariants, test plan (including the job-approval gate and its
+impact on existing journey fixtures), phasing, and 10 Owner decisions with
+recommended defaults (D1-D10).
+
+**Status:** scoped only; no migrations applied, no code changed, no
+commit/push/deploy. Next is Phase 0 decisions, then Phase 1 schema/RPCs/tests.
+
+
+
+---
+
+## Round 57 — Local workflow audit and documentation reconciliation (2026-12-28)
+
+**User objective:** incorporate the confirmed two-layer Sales model, Support-led quote creation, both order-intake routes, first-Digitizing-Order Free Trial rules, Senior Sales account isolation, and the existing Designer → Leader → Manager → Support publication workflow. No parallel implementations.
+
+### Local repository state assessed
+
+- Repository: C:\Users\moizjmj\Meridian Stitchworks; branch main.
+- HEAD at start: c313ea9; four commits ahead of origin/main.
+- Existing local work at start: modified docs/activity-log.md and untracked docs/proof-sample-flow-scope.md. Both were preserved; the activity log was appended only and the proof-sample scope file was not changed.
+- Current migration sequence at start: through 0080. Future migration number must be rechecked against the local directory and test-project ledger; do not assume 0081.
+- No application source, migrations, database, tests or deployed environment were changed in this round.
+
+### Existing canonical functionality confirmed
+
+- Customer intake already persists to quote_requests with quote_request_items; customer portal API validates account membership, creates the request, attaches artwork through attach_artwork and relies on existing workflow automation for notifications/assignment.
+- Formal quote records already use quotes, immutable quote_versions and quote_version_items. Existing save_quote_draft and quote-send API are Manager/Admin-authorized today.
+- accept_quote is the canonical atomic, idempotent order-creation path; orders are protected from direct authenticated inserts and have one-order-per-quote enforcement.
+- orders/order_items feed production_jobs and job_assignments. Existing Designer submission, Leader first check, Manager final approval and Support release queue remain the production backbone.
+- manager_client_assignments is Admin-controlled Manager-to-account ownership; it is not Senior Sales assignment.
+- support_case_assignments exists but currently targets production job_id. It is not yet a Quote Request assignment mechanism.
+- quote_request_interactions exists for call/email/meeting/note summaries but is request-linked; no separate Senior Sales CRM timeline was found in the runtime code.
+- proofs and proof_decisions exist, but the proof/sample lifecycle is still scoped rather than fully implemented in the application.
+
+### Critical mismatches identified
+
+1. Existing docs/code make Manager/Admin the quote preparers and explicitly deny Support price/quote authority. Round 57 changes routine quote preparation, pricing and sending to assigned Support; Owner/Admin may create quotes when necessary. Manager involvement becomes escalation-based.
+2. Existing quote_requests schema requires submitted_by_profile_id and lacks clear staff-intake origin/creator provenance. Support email intake needs an additive adapter/provenance extension while preserving the customer submitter identity; no second Order Request table.
+3. Existing support_case_assignments is job-only. Reuse/extend that same assignment mechanism to target Quote Requests as well as production jobs, with strict target validation; do not build a parallel Support assignment system.
+4. Existing Manager assignment table is Admin-controlled and cannot represent the new Senior Sales relationship owner. A narrow, separately audited Senior Sales-to-account assignment is justified because it represents a different access scope; do not repurpose Manager ownership or job-level Support assignments.
+5. quote_request_interactions is the existing interaction record but currently requires quote_request_id. Extend it for account-level relationship activity/follow-up rather than creating a parallel sales_activities store.
+6. Existing save_quote_draft/0024 trial logic can create/redeem the welcome trial grant during quote draft preparation and is keyed to the verified business identity/grant state, not the new rule that eligibility is based on the first Digitizing Order. Draft/sent/declined/expired quotes must not consume the offer; previous Patch/Vector orders do not disqualify; any prior Digitizing Order does. Only Support may select the Free Trial, one design line, and acceptance must recheck atomically. A priced first Digitizing Order also consumes the first-order opportunity through canonical order history.
+7. No Senior Sales role/workspace exists in the current role/session model. Add it through the existing trusted role mechanism; Cold Sales remains external and has no account.
+
+### Documentation updated
+
+- docs/platform-spec.md — Round 57 business authority for Cold Sales vs Senior Sales, two intake routes, Support-led quote desk, quote acceptance, corrected Free Trial and production continuity.
+- docs/architecture.md — canonical record reuse, intake provenance, Support quote/acceptance reuse, Senior Sales assignment, interaction timeline reuse and assignment mechanism extension.
+- docs/security.md — Senior Sales account isolation, Support assigned-request quote authority, Free Trial role/atomicity and required denial tests.
+- docs/notifications.md — Support quote, Senior Sales assignment/follow-up/handoff and Free Trial events.
+- docs/production-workflow.md — Designer local software and existing submission/version, Leader check, Manager approval and Support exact-version publication boundary.
+- docs/implementation-plan.md — staged implementation delta, migration recheck and unresolved policy decisions.
+- docs/README.md — Round 57 workspace and workflow authority reference.
+
+### No-parallel-implementation decisions
+
+- Keep quote_requests → quote_request_items → quotes/quote_versions/quote_version_items → accept_quote → orders/order_items → production_jobs/job_assignments.
+- Do not create an Order Request table, separate email-order path, second quote engine, second Order creation RPC, separate Sales activity log, second Support assignment engine or replacement proof system.
+- Keep manager_client_assignments for Admin-managed Manager ownership; create only the distinct Senior Sales relationship assignment needed for its separate access scope.
+- Keep proofs/proof_decisions and docs/proof-sample-flow-scope.md as the existing proof foundation/scope; do not conflate a Digitizing Free Trial with a physical Patch sample.
+
+### Outstanding business decisions
+
+- Manager escalation triggers/thresholds for Support-created quotes.
+- Who may create a provisional customer account when Support receives a new prospect without a verified account.
+- Whether Senior Sales customer coverage can be shared beyond the recommended one primary owner.
+- Exact evidence fields required when Support records approval obtained outside the portal.
+- How to distinguish customer-facing follow-up history from private internal notes in the Senior Sales UI.
+
+**Verification boundary:** Documentation-only round. No code/schema/migration/test changes, no database apply, no commit/push/deploy. Existing uncommitted user work remains preserved.
+
+---
+
+## Round 58 (Phase 0) — In-place documentation reconciliation & locked operating policies (2026-12-28)
+
+Reconciled the 8 authoritative docs in place without editing source code, migrations, tests, database, or `docs/proof-sample-flow-scope.md`:
+- Removed contradictory Manager-only / "Support cannot price" wording in `docs/README.md`, `docs/architecture.md`, `docs/security.md` (lines 208 and Q9), and `docs/implementation-plan.md`.
+- Recorded the 4 locked initial operating policies + private/customer-facing relationship notes rule in `docs/platform-spec.md` §57.6 and `docs/implementation-plan.md`, keeping Q19 remaining availability/capacity and Q25 online payments explicitly unresolved.
+- Documented live-verified technical constraints in `docs/architecture.md` and `docs/security.md`: two-entry-path shared Order architecture (`quote` vs. `direct`, nullable `orders.quote_id`/`quote_version_id`/`order_items.quote_version_item_id` with DB-level origin CHECKs), explicit `repeat`/`variation`/`replacement` lineage (Q5), `src/pages/api/admin/assign-role.ts` missing `leader` and `senior_sales`, `src/lib/customer-signup.ts` 4-class password + `companyName` constraints, `src/components/QuoteForm.astro` single-item/first-file gap, `0071` `job_id NOT NULL`, `0039` `quote_requests_automate_trg` auto-assigning Managers today (and `0039` already joining `system_roles` via `role_id`), and `0080` active-role `security definer` pattern.
+- Documented Q21 shared claimable Support queue exception, Q24 pending-verification intake quarantine (no customer notification on unmatched intake), Q23 portal-link-only delivery, and Q19/Q29/Q31–Q35 production/reporting/print invariants in `docs/notifications.md` and `docs/production-workflow.md`.
+- **Verification boundary:** Docs-only Phase 0 pass. No source code, migrations, database, deploy, commit, or push. Preserved untracked `PROJECT_STATE.md`, `docs/baseline-2026-12-28.md`, and `docs/proof-sample-flow-scope.md`. Ready for Owner approval before Phase 1.

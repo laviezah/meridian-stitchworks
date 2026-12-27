@@ -97,7 +97,7 @@ Customers see only their own account's records. Internal call notes, staff notes
 - Quote Inbox: filter by category, status, date, customer and assigned support person.
 - Quote Request Review: inspect submission, artwork and service details; ask for missing information.
 - Customer Contact Log: record call/email date, contact outcome, summary, next action and follow-up date. This is a CRM log, not a phone-system integration.
-- Quote Editor: add one or more line items, manually set USD amounts or choose the Free trial pricing mode (Digitizing lines only), optional discount/fees/shipping/tax where applicable, turnaround, terms and expiry. Save draft, send, version and resend. Sending notifies the client user for final approval.
+- Support Quote Desk: Support prepares, prices and sends formal immutable quote versions for assigned Quote Request cases; Owner/Admin may create quotes when necessary. The form captures service-specific line items, attachments, size/quantity, USD price, turnaround, terms, expiry and shipping. Free Trial is available only to Support for an eligible first Digitizing Order. Sending notifies the customer for approval.
 - Customer/Account Records: contacts, requests, quotes, orders and communication history, including the business-level one-time Digitizing welcome Free trial status and redemption history (read-only; no second-trial override).
 - Order Desk: confirmed orders, specifications and customer-visible status.
 - Production Planner: create/split jobs, define dependencies, priority and due dates.
@@ -105,7 +105,7 @@ Customers see only their own account's records. Internal call notes, staff notes
 - Quality Review: inspect submissions, approve or request revision.
 - Customer Communication: send customer-visible clarification and update messages; keep internal notes separate.
 
-Support does not set, edit or approve quote prices, create or amend quote versions or change commercial terms. The Manager (with quote capability) or Admin owns pricing and the immutable quote version. Support may handle customer follow-up on the issued version within its assigned case; it does not create a second quote workflow.
+Support owns routine quote preparation, pricing, sending and authorized conversion for its assigned Quote Request cases. Owner/Admin may create a quote when necessary. Manager involvement is limited to configured escalations; it is not the routine quote-authoring path. Support still cannot assign production staff or approve production quality.
 
 ### Admin Workspace — /admin/
 - Business Overview and reports.
@@ -223,8 +223,8 @@ Minimum quantities, manufacturing feasibility, production lead time, shipping an
 2. System saves the request and files; status is Submitted. It appears in the Support/Manager Quote Inbox.
 3. Support reviews the request, checks the artwork/specifications and records any call/email interaction.
 4. Support may ask the customer for missing information; request becomes Awaiting Customer Information. Customer replies/upload additional files in the portal.
-5. The Manager (with quote capability) or Admin prepares and authorizes the official quote manually: line descriptions, quantities, unit/flat prices, adjustments, currency, turnaround, terms and expiry.
-6. The Manager sends the specific immutable quote version. Support may follow up with the customer on that issued version but cannot edit its price, terms or contents; amendments go through the Manager quote workflow.
+5. Support prepares and authorizes the official quote for its assigned request (Owner/Admin may do so when necessary): line descriptions, quantities, unit/flat prices, adjustments, currency, turnaround, terms and expiry.
+6. Support sends the specific immutable quote version. Manager involvement is limited to configured escalations; amendments create a new quote version through the same quote workflow.
 7. Customer views and accepts, declines or requests clarification on that exact version.
 8. On acceptance, one transaction creates a confirmed Order and snapshots the accepted quote's scope/amounts into its order items. Unique constraints/idempotency prevent duplicate orders.
 9. Manager creates one or multiple production jobs for each order item, adding dependencies where needed.
@@ -240,7 +240,7 @@ Use UUID keys, foreign keys, constraints, timestamps, indexes for queue/search f
 | Entity | Purpose |
 |---|---|
 | profiles | Auth-linked user profile |
-| system_roles / user_role_assignments | One trusted primary staff role per staff identity: Admin, Manager, Leader, Designer or Support; role-specific capabilities are separate from role membership |
+| system_roles / user_role_assignments | One trusted primary staff role per staff identity: Admin, Manager, Leader, Designer, Support or Senior Sales; role-specific capabilities and assignment scopes are separate from role membership |
 | customer_accounts / customer_account_memberships | Customer company and its authorized users |
 | staff_profiles / staff_skills | Staff details, active state and capabilities |
 | quote_requests | Parent intake record; one selected category, customer, contact preference, deadline and project-level notes |
@@ -434,7 +434,7 @@ This section translates platform-spec.md §10.3 into canonical data and read-mod
 
 **Separate staff roles and capabilities (Q9)**
 - Each staff identity has exactly one primary role: Manager, Leader or Designer. Do not assign combined roles or provide a role/workspace switcher. Admin and Support are separate roles.
-- Admin manages role-specific capability profiles and may enable/withhold narrow named capabilities within the assigned role (for example, quote preparation/sending authority for a Manager). A capability does not confer another role or widen client/job scope. Baseline role duties remain separate: Manager owns Admin-assigned client communication, quote/order operations, Leader assignment and final quality approval; Leader sees delegated production, coordinates/assigns Designers and performs the first completeness check; Designer sees own active assigned jobs and submits versioned work. Support remains case-scoped and cannot price, assign production or approve; Admin controls staff and access. Every optional capability and record scope is checked server-side and audited.
+- Admin manages role-specific capability profiles and may enable/withhold narrow named capabilities within the assigned role. A capability does not confer another role or widen client/job scope. Baseline role duties remain separate: Manager owns Admin-assigned client oversight, Senior Sales assignment within scope, quote exception approval, Leader assignment and final quality approval; Leader sees delegated production, coordinates/assigns Designers and performs the first completeness check; Designer sees own active assigned jobs and submits versioned work; Support handles routine quoting for claimed/assigned Quote Requests within Owner-approved limits and publishes exact Manager-approved versions (cannot assign production or approve quality); Senior Sales manages assigned customer relationships only; Admin controls staff and access. Every optional capability and record scope is checked server-side and audited.
 - A person cannot approve their own submitted work; final quality approval belongs to a different authorized Manager.
 
 **Patch sample approval by high-resolution photo (Q12)**
@@ -471,3 +471,57 @@ The local source scan found no direct application (`src/`) reads of this table. 
 ## 18. Round 41 — production/revision data model and migration reconciliation (implemented; no commit/push/deploy)
 
 Round 41 added `0053_submit_deliverable_check_correlation.sql`, `0054_submit_checklist_array_agg.sql`, `0055_submit_job_parent_type.sql`, `0056_revision_notifications_profile_ids.sql`, `0057_deliver_order_completed_status.sql`, `0058_submit_job_submission_parent.sql` and `0059_active_staff_only.sql` (applied and recorded; forward-only). The submit path now correlates the submission version and files, accepts the checklist as an array, and parents deliverables to `job_submission` (the allow-list and publish/deliver visibility updates align); revision notifications target staff profile ids; deliver sets the order to `completed` (the schema allow-list) rather than `fulfilled`; submit/leader actions require active staff. `src/lib/storage.ts` `resolveParent` resolves `job_submission` parents to the job/order account so customers can sign published deliverables. The existing 0037–0052 sequence remains; 0041–0045 from Round 40 and 0053–0059 from Round 41 are recorded. No applied migration was edited; test/dev only; no production deploy. See `docs/activity-log.md` Round 41 for the test matrix and results.
+
+
+
+## Round 57 — Canonical intake, Support quote desk and Senior Sales (2026-12-28)
+
+This addendum supersedes older Manager-only quote preparation wording. It extends the current model; it does not introduce a second request, quote, order, job or proof system.
+
+### Intake and quote records
+
+Keep quote_requests as the single intake record for both customer-portal submissions and staff-assisted requests received from forwarded email/calls. Keep quote_request_items for per-design details and the existing quotes → immutable quote_versions → quote_version_items hierarchy for formal offers. Customer Place an Order remains a request-intake action; it does not insert an Order. Support email intake and Senior Sales handoffs must call the same validated domain operation used to create a Quote Request. Add only required origin/created-by provenance; do not create email_orders, sales_orders, order_requests or a second quote table. Preserve the customer submitter separately from the staff actor when staff enter a request on a customer's behalf.
+
+The current quote_requests schema has a required submitted_by_profile_id, account/category/status and assigned_manager_profile_id; quote_request_items.specifications is JSONB; quote_request_interactions already stores call/email/meeting/note summaries. Staff-assisted intake needs explicit origin/creator provenance and a verified customer/requester link. Do not overload the customer submitter field with a Support identity. For a customer with no verified account, use the existing Admin identity-verification process before creating a customer-linked Quote Request.
+
+### Reuse existing quote and acceptance operations
+
+Extend the existing save_quote_draft authorization and Support UI/API adapter so an explicitly assigned Support user can prepare, price and send the formal quote for that request; Owner/Admin remains the exceptional creator. Do not add a second quote editor/RPC or pricing calculator. Keep one immutable quote versioning and notification path. Managers receive escalations when configured policy requires their involvement, not routine ownership of every quote.
+
+Online customer acceptance and Support-recorded external customer approval must both reach the existing atomic, idempotent accept_quote order-creation operation. For external approval, add a controlled Support action that records customer/member, channel, timestamp and evidence/interaction, then calls the same operation. Do not add direct Order inserts or an alternate conversion RPC. Preserve the unique one-order-per-quote invariant, accepted version snapshot, quote reference and service category.
+
+### Senior Sales and activity model
+
+Add a distinct Senior Sales staff role and /sales/ role-scoped workspace. Cold Sales remains external and has no application role. Keep manager_client_assignments as the existing Admin-controlled Manager-to-account ownership mechanism. It does not grant Senior Sales access. The repository has no existing account-level Senior Sales assignment relation; add one narrow, audited Senior Sales-to-customer-account assignment relation rather than repurposing Manager ownership or job-level Support assignments. Manager assignment actions must require that the assigning Manager currently owns the account. Assignment end/reassignment immediately removes the former Senior Sales user's access.
+
+Reuse quote_request_interactions as the CRM activity timeline instead of creating a parallel sales_activities store. Extend it only as needed to support account-level interactions (including an optional related Quote Request), outcomes, customer feedback, next action and follow-up time; backfill existing request-linked interactions and preserve history. Keep activity_events for immutable system/audit events, not as a substitute for user-entered relationship notes.
+
+The existing support_case_assignments table currently targets production job_id only. Extend that existing case-assignment mechanism to support Quote Request cases as well as production-job cases with a strict exactly-one-target constraint and corresponding authorization helpers. Do not create a second Support assignment engine. A Support assignment grants the minimum request/customer context and quote actions required for that case; it does not grant unrestricted Manager client scope.
+
+### Free Trial and service-specific forms
+
+Keep trial_grants, customer_identity_groups, quote line pricing_mode and existing accepted Order records. Eligibility is based on the absence of any prior Digitizing Order across the verified business identity group, not the absence of a prior all-category order or merely the absence of a grant. Previous Patch/Vector orders do not disqualify. A prior paid Digitizing Order does disqualify. save_quote_draft may validate and snapshot eligibility but must not consume/redeem the entitlement. The existing accept_quote transaction must recheck the first-Digitizing-order condition and atomically record a Free Trial redemption when selected; acceptance of a priced first Digitizing Order also makes future eligibility false by virtue of order history. Enforce Support-only Free Trial selection, Digitizing-only, one free design line and $0.00 amount. Do not let Owner-created quotes or customer/Senior Sales submissions select the offer under the current rule.
+
+Continue to use the existing three category branches and shared service/form contract. Use quote_request_items.specifications for validated category-specific fields; do not create separate Digitizing/Patch/Vector request tables. Existing orders, order_items, production_jobs, job_assignments, stored_files, proofs and proof_decisions remain canonical. Any proof work extends the existing proof records and the proof-sample-flow-scope.md scope.
+
+### Two entry paths and shared Order architecture
+
+There are two legitimate entry paths feeding one canonical Order and production chain:
+- **QUOTE-FIRST:** `quote_requests` (+ `quote_request_items`) → `quotes` / immutable `quote_versions` / `quote_version_items` → `accept_quote` → shared transaction-safe Order creation → `orders` / `order_items`.
+- **DIRECT:** verified customer account + approved valid pricing + confirmed items → shared transaction-safe Order creation → `orders` / `order_items`.
+
+Direct Orders must **not** create fake Quotes, Quote Versions or Quote Requests to satisfy existing constraints. Because the current schema requires `orders.quote_id`, `orders.quote_version_id` and `order_items.quote_version_item_id`, Phase 3 must add an explicit order origin (`quote` vs. `direct`) and make those three references nullable while enforcing strict origin-specific integrity at the database level via CHECK constraints, foreign keys and/or triggers (not application validation alone). Quote-originated records retain valid Quote/Version/Item links; Direct-originated items store complete specifications, artwork references and approved pricing snapshots directly.
+
+Distinguish order lineage types explicitly instead of reusing migration `0030` replacement semantics for repeat business: `repeat` (same work again), `variation` (modified version), and `replacement` (last-resort Q5 replacement under a new OR linked to the original—not automatically a new sale or charge). Small post-delivery edits remain on the original Order/OR via the linked Edit/revision workflow.
+
+### Verified live repo constraints (2026-12-28)
+
+- `supabase/migrations/0039_workflow_automation.sql`: `quote_requests_automate_trg` currently auto-assigns new `quote_requests` rows to the least-loaded Manager; Phase 1 must update it to route new verified requests into the shared claimable Support queue (atomic claim, recorded ownership changes). Note that `0039` already joins `system_roles` via `role_id` for admin notifications—verify the live test DB definition of `accept_quote()` before assuming the older `0038` lookup is active.
+- `supabase/migrations/0071_support_case_assignments.sql`: `job_id` is `NOT NULL` referencing `production_jobs(id)`; Phase 1 extends it with nullable `quote_request_id` and XOR `CHECK ((job_id IS NOT NULL) <> (quote_request_id IS NOT NULL))`.
+- `supabase/migrations/0080_support_authorized_jobs_split.sql`: reference `security definer` pattern enforcing active role + active `staff_profiles` inside the function (`42501` on failure) and separating active queue from history.
+- `src/components/QuoteForm.astro`: currently uploads only `fileInput.files[0]`, sends 1 item and extracts 11 hardcoded spec IDs, while `src/pages/api/quotes/request.ts` already accepts 1–20 items and `fileIds[]`.
+- `src/lib/customer-signup.ts`: currently requires `companyName` and all 4 password character classes; Phase 2 must extend the signup RPC/flow carefully for progressive company collection (keeping email verification separate from business identity verification, no invented company names, no auto-join).
+
+### Implementation implications (planning only)
+
+Forward-only phases after documentation approval: Phase 1 roles/assignments (`assign-role.ts`, `session.ts`, `middleware.ts`, `support_case_assignments` XOR, Senior Sales assignment, `quote_request_interactions` account-level extension); Phase 2 simplified signup + multi-item/multi-file intake + Q24 pending-verification manual Support intake; Phase 3 shared Order creation + nullable origin-checked FKs + `repeat`/`variation`/`replacement` lineage; Phase 4 Owner-configurable pricing limits + Support Quote Desk allowlist + external approval provenance (customer approver distinct from Support recorder); Phase 5 atomic Digitizing Free Trial across Quote-accepted and Direct Orders; Phase 6 Portal Place an Order (Direct + Quote First); Phase 7 `/sales/` workspace; Phase 8 production/notification/security verification. Recheck the live local migration directory and test-project DB objects before creating any migration (do not assume `0081`). No schema or code changes are authorized by this documentation reconciliation.
