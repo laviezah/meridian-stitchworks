@@ -560,4 +560,29 @@ After acceptance, the existing canonical Order and service-specific production w
 5. **Relationship notes:** Private internal relationship notes are strictly separated from customer-facing communications and never visible to customers. Senior Sales does not automatically see internal Designer or production-quality notes. One primary Senior Sales owner per account with optional Manager-authorized temporary cover, both audited.
 6. **External intake & signup safeguards (Q16, Q24, Q28):** Unmatched/unverified prospects remain in restricted pending-verification intake with quarantined attachments—no canonical Quote Request until identity and membership are verified. Simplified signup allows initial registration with name, email and password (removing the 4-character-class composition rule while preserving auth protections) and collects company details progressively; email verification and business identity verification remain separate. Staff login remains verified email + password (Q28).
 
+### 57.7 Role model, provisioning and verified gaps (2026-12-28)
+
+The role model is one trusted operational role per staff identity, with capabilities and record scopes administered separately. The eight roles and their boundaries are:
+
+| Role | Nature | Core authority | Hard limits |
+|---|---|---|---|
+| Customer | Customer realm | Own company's permitted records, quote acceptance, proof decisions, delivery | No internal staff, pricing-setting or production authority |
+| Cold Sales | External, no Meridian identity | Outbound sales activity outside the application | No account, login, role, API permission or customer-record access |
+| Senior Sales | Authenticated, restricted relationship role | Assigned-account follow-ups, relationship interactions, feedback/quality concerns, repeat-business prompts, Support handoffs | Cannot create formal Quotes, set/approve prices, authorize Orders, approve production, publish proofs, or see unassigned accounts and internal Designer/production QA notes |
+| Support | Authenticated, least-privilege operations | Claim/work assigned or claimable Quote Requests; prepare/price/send routine quotes within Owner limits; record verified external approval; publish the exact Manager-approved version | Cannot assign production staff, approve production quality, or inherit Manager client-wide scope |
+| Designer / production staff | Existing production role | Submit versioned work for assigned jobs | No prices, customer contact details, partner data, or other staff's jobs |
+| Leader | Existing production supervision | Delegate/assign Designers within the Manager's client scope; first completeness check | No final quality approval, no commercial data beyond the Job Packet |
+| Manager | Assigned-client operations | Orders/workload, quote exceptions/escalations, job creation and Leader assignment, final quality approval | Only Admin-assigned clients; cannot self-grant roles or widen scope |
+| Admin / Owner | Combined administrative authority (no duplicate Owner identity) | Staff/role provisioning, client assignment, partner costs, settings, global oversight | Must remain one identity; capabilities cannot confer another role |
+
+**Preserved principles.** Leader and production remain distinct; Cold Sales and Senior Sales are not interchangeable; one primary operational role per staff identity with no role switcher or multiple primary production roles; Admin/Owner stays a single combined identity; Customer-company membership never grants internal system privileges.
+
+**Verified gaps (live 2026-12-28).**
+- `src/lib/auth/session.ts` `AppRole` has no `senior_sales`.
+- `src/pages/api/admin/assign-role.ts` allows only `admin`, `manager`, `support`, `production` — both `leader` and `senior_sales` are omitted.
+- `src/middleware.ts` has no `/sales/` protection, and its wrong-realm redirect handles only admin/support/manager/production (falls through to `/portal/` for `leader` and `senior_sales`).
+- Live `system_roles`: five rows — admin, leader, manager, production, support. `senior_sales` does not exist.
+
+**Required alignment.** Database roles, session typing/resolution, provisioning allowlists, middleware, redirects and server-side authorization must all gain `senior_sales`; the `leader` provisioning omission must be corrected without changing Leader's established identity. Provisioning is Admin-only, rejects invalid roles, cannot self-grant, and revocation takes effect immediately. Frontend/middleware visibility is never sufficient; every page/API/RPC re-checks trusted role, capability and record scope. No unrestricted role switching or multiple primary production roles.
+
 Still intentionally unresolved outside implementation scope: Q19 remaining availability/capacity/leave/Admin-badge details and Q25 online payment processing. Keep `docs/proof-sample-flow-scope.md` separate and intact.

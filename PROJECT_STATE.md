@@ -6,13 +6,23 @@ _Last updated: 2026-12-28. This is the current working snapshot; `docs/activity-
 
 - GitHub: `laviezah/meridian-stitchworks` (origin `https://github.com/laviezah/meridian-stitchworks`; distinct from Crystal Web Solution / `ethancrystal/crystalwebsolution.com`)
 - Local: `C:\Users\moizjmj\Meridian Stitchworks`
-- Branch: `main`; HEAD `c313ea9` "test: add partner-order invariants and quote/order re-verification docs"; ahead 4 of `origin/main`
-- Working tree: 8 docs modified — `docs/README.md`, `activity-log.md`, `architecture.md`, `implementation-plan.md`, `notifications.md`, `platform-spec.md`, `production-workflow.md`, `security.md` (the business-workflow specification integration; 235 insertions, 8 deletions); untracked `docs/proof-sample-flow-scope.md`
+- Branch: `main`; HEAD `1ce010d` "docs: update README and activity log for Senior Sales workspace and Support quote authority" (5 ahead of `origin/main`); prior `c313ea9`
+- Working tree: docs/README.md (+1/+1), docs/platform-spec.md (+25), docs/architecture.md (+3/−1 earlier, +1 Phase 1 paragraph), docs/implementation-plan.md (Phase 1 replaced with scoped A–D + 13 acceptance tests), docs/security.md (+15 Phase 1 authorization model), docs/notifications.md (+5 Phase 1 events), docs/production-workflow.md (+5 Manager automation note), docs/activity-log.md (+20 Round 59), PROJECT_STATE.md (this snapshot) — documentation/state only. `docs/proof-sample-flow-scope.md` and `docs/baseline-2026-12-28.md` untouched.
 - No commit, push or deploy by the agent without explicit authorization; test/dev Supabase only. The production project reference `vluuyfwxyeswwrvdwoiw` must never be used.
 
 ## Current phase
 
-Business-workflow specification integration (uncommitted doc edits) plus proof/sample scoping. Round 56 scope exists in `docs/proof-sample-flow-scope.md`; no schema, RPC or UI changes for the proof/sample flow yet.
+Phase 0 (in-place documentation reconciliation) is complete, and the Round 59 Phase 1 documentation reconciliation is complete: the role model, Senior Sales assignment/access, Support queue extension, acceptance tests and out-of-scope list are documented. Phase 1 implementation has not started; no code, migrations or database changes exist. `docs/proof-sample-flow-scope.md` remains its own separate scope.
+
+## Fresh verification, 2026-12-28 (read-only, no writes)
+
+- **Round 59 Phase 1 doc reconciliation:** all nine documents updated in place (README, platform-spec §57.7, architecture, security, implementation-plan Phase 1 scoped A–D + 13 acceptance tests, notifications, production-workflow, activity-log, PROJECT_STATE). No code/migrations/tests/DB/environment changes. Phase 1 explicitly excludes signup, intake hardening, pricing, approval/acceptance, Direct Orders, repeat orders, Free Trial and proof/sample work. Unresolved: who may create/revoke Support assignments (assigner role); legacy duplicate active job assignments need inspection before any uniqueness change.
+
+- **Roles:** `src/lib/auth/session.ts` AppRole = admin | manager | leader | support | production | customer (no `senior_sales`); `assign-role.ts` ROLES = admin | manager | support | production (no leader, no senior_sales); `middleware.ts` PROTECTED_ROUTES has `/manager/release/`: support, `/manager/`: manager, `/production/`: production+leader, `/admin/`: admin, `/portal/`: customer — no `/sales/`, and the wrong-realm fallback only handles admin/support/manager/production/customer. Live `system_roles`: 5 rows — admin, leader, manager, production, support; no `senior_sales`. Active assignments: admin 120, leader 156, manager 297, production 160, support 119.
+- **Test DB (`jzmfoirxibdlziiqsibt`):** `supabase_migrations.schema_migrations` is ABSENT (`to_regclass` null) — reconcile by object existence, do not assume 0081. `support_case_assignments`: `job_id uuid NOT NULL` → `production_jobs(id)`, no `quote_request_id`, no XOR CHECK; 316 active rows; 1 SELECT policy (`support_own_active_staff_profile_ids()`, active/unassigned); grants postgres + service_role only (authenticated has no write grants); indexes (job_id, staff_profile_id), (status), pkey — no unique active-per-staff constraint. Helpers: 9 `support_*` functions, all security definer, incl. `support_can_view_job`, `support_publish_job`, `support_deliver_job`, `support_own_active_staff_profile_ids`, `support_profile_ids`, `support_assigned_to_job`.
+- **`accept_quote`:** invoker (`prosecdef=false`), executable by postgres/service_role only; locks the request, requires `submitted_by_profile_id = p_actor`, idempotent by `quote_id`, expiry gate, inserts order with `quote_id`/`quote_version_id` NOT NULL and copies `quote_version_items`. Current live `private.quote_requests_automate()` (0042/0043/0044; trigger from 0039) assigns the account's primary Manager, then least-loaded active Manager, and notifies.
+- **Orders:** `quote_id`/`quote_version_id` NOT NULL; `order_items.quote_version_item_id` NOT NULL; constraints `order_one_per_quote_version` UNIQUE(quote_version_id) and composite FK (quote_version_id, quote_id) → quote_versions(id, quote_id); RLS select `account_visible(account_id)`, update `account_manageable(account_id)`.
+- **Docs corrected during verification:** architecture.md and security.md now say the automation trigger is 0039 but the effective definition is `private.quote_requests_automate()` from 0042–0044 (primary Manager first, then least-loaded), and record the 0071 grants/policy facts.
 
 ## Last verified (before the doc-only edits)
 
@@ -28,7 +38,7 @@ Business-workflow specification integration (uncommitted doc edits) plus proof/s
 - `npm run check` 0 errors / 0 warnings (71 hints)
 - build Complete
 
-The 8 doc edits and the scope document are documentation-only and came after this baseline.
+The Round 57/58 doc edits are documentation-only and came after this baseline; no code, test or database baseline has changed since.
 
 ## Key constraints and open points
 
@@ -41,9 +51,8 @@ The 8 doc edits and the scope document are documentation-only and came after thi
 
 ## Next
 
-1. Finish the spec-integration cross-check and `docs/activity-log.md` update.
-2. Resolve the five decisions above.
-3. Phase 1 schema/RPCs/tests (0081+) once the decisions are made.
+1. Report Phase 0 completion and wait for explicit approval.
+2. Phase 1 roles/assignments (`0081+`, `assign-role.ts`, `session.ts`, `middleware.ts`, `support_case_assignments` XOR, Senior Sales assignment, `quote_request_interactions` account-level extension) against the live test DB first.
 
 ## Where things live
 

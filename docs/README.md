@@ -20,6 +20,7 @@ This documentation describes **one integrated application**: the public B2B webs
 | Workspace | Route | Scope |
 |---|---|---|
 | Customer | `/portal/` | The user's own customer company and permitted customer-facing records. |
+| Cold Sales | *external* | Sales representative working outside Meridian; no Meridian account, login, role, API permission or customer-record access. |
 | Production — Designer | `/production/` | In **For Digitizer’s/Vector Team**, the Designer performs only jobs assigned to them; no prices, customer contact details or partner data. |
 | Production — Leader | `/production/` | Supervises jobs delegated by the Manager, sees Today/All views only within that scope, and assigns/coordinates a Designer per the shared-pool rule in platform-spec.md M6. |
 | Senior Sales | `/sales/` | Restricted relationship role; sees only customer accounts explicitly assigned by a Manager (primary owner or temporary cover). Manages follow-ups, Free Trial feedback, history and handoffs to Support; cannot quote, price, order, approve production or publish proofs. |
@@ -28,6 +29,8 @@ This documentation describes **one integrated application**: the public B2B webs
 | Admin / Owner | `/admin/` | All business records, staff and settings; Owner-configured Support pricing limits, exceptional quote authoring (no Free Trial override), Admin-only partner costs and Admin→Manager client assignment control. |
 
 **Role distinction:** The Manager owns assigned-client order/workload operations, assigns Senior Sales within scope, approves quote exceptions, creates jobs, assigns them to Leaders, and retains final quality approval. A Leader supervises delegated production, performs the first completeness check, and assigns/coordinates the named Designer. Support is a separate limited staff role in the existing Manager workspace; it handles routine quoting for assigned/claimed Quote Requests and publishes only Manager-approved deliverables after approval. Cold Sales is an external function with no Meridian account. Preserve screenshot labels: individual assignee **Designer**, separate field/filter **Leader**, and section heading **For Digitizer’s/Vector Team**. Designer and Digitizer refer to the same production function/person, not separate roles. Production skills are `digitizing`, `vector_art` and `patch_prep`; patch manufacturing is outsourced, with no in-house Patch Production role or partner login in the first release.
+
+**Provisioning status (verified 2026-12-28).** Live `system_roles` has five keys — `admin`, `leader`, `manager`, `production`, `support`; `senior_sales` does not exist yet. `src/lib/auth/session.ts` types AppRole without `senior_sales`, and `src/pages/api/admin/assign-role.ts` allows only `admin`, `manager`, `support`, `production`, so both `leader` and `senior_sales` provisioning are missing today (the `leader` omission must be corrected without changing Leader's established identity). `src/middleware.ts` protects no `/sales/` route and its wrong-realm redirect does not recognise `leader` or `senior_sales`. The eventual implementation must align database roles, session resolution, provisioning allowlists, middleware, redirects and server-side authorization, one primary role per staff identity, with no unrestricted role switching. See platform-spec.md §57.7 and security.md §Phase 1.
 
 ## One source of truth
 

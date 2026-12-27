@@ -2196,3 +2196,23 @@ Reconciled the 8 authoritative docs in place without editing source code, migrat
 - Documented live-verified technical constraints in `docs/architecture.md` and `docs/security.md`: two-entry-path shared Order architecture (`quote` vs. `direct`, nullable `orders.quote_id`/`quote_version_id`/`order_items.quote_version_item_id` with DB-level origin CHECKs), explicit `repeat`/`variation`/`replacement` lineage (Q5), `src/pages/api/admin/assign-role.ts` missing `leader` and `senior_sales`, `src/lib/customer-signup.ts` 4-class password + `companyName` constraints, `src/components/QuoteForm.astro` single-item/first-file gap, `0071` `job_id NOT NULL`, `0039` `quote_requests_automate_trg` auto-assigning Managers today (and `0039` already joining `system_roles` via `role_id`), and `0080` active-role `security definer` pattern.
 - Documented Q21 shared claimable Support queue exception, Q24 pending-verification intake quarantine (no customer notification on unmatched intake), Q23 portal-link-only delivery, and Q19/Q29/Q31–Q35 production/reporting/print invariants in `docs/notifications.md` and `docs/production-workflow.md`.
 - **Verification boundary:** Docs-only Phase 0 pass. No source code, migrations, database, deploy, commit, or push. Preserved untracked `PROJECT_STATE.md`, `docs/baseline-2026-12-28.md`, and `docs/proof-sample-flow-scope.md`. Ready for Owner approval before Phase 1.
+
+
+## Round 59 — Phase 1 documentation reconciliation: roles, Senior Sales and Support assignments (2026-12-28)
+
+Documentation-only; no source, migrations, tests, database, environment, deploy, commit or push. Re-checked git status before/after and verified every fact against the live test DB (`jzmfoirxibdlziiqsibt`, ledger absent) rather than prior reports.
+
+**Added in place**
+- `docs/platform-spec.md` — new §57.7 role model (all eight roles, boundaries, preserved principles), the four verified provisioning gaps (`AppRole`, `assign-role.ts` missing leader/senior_sales, middleware `/sales/` + wrong-realm redirects, live `system_roles` five rows), and the required alignment rule.
+- `docs/architecture.md` — Senior Sales assignment relation and `quote_request_interactions` account-level extension; explicit `support_case_assignments` extension (nullable `job_id`, nullable `quote_request_id`, XOR CHECK, one-active-owner partial unique index, legacy-data inspection, 0080-pattern claim/assign/reassign/release with atomicity, queue visibility, no broad grants); recorded the `quote_requests` INSERT no-account-scope gap as a later-phase intake issue.
+- `docs/security.md` — Phase 1 authorization model: Admin-only provisioning with leader/senior_sales allowlist, no self-grant, immediate revocation; Senior Sales realm/RLS/denials; Support queue visibility and atomic claim; preserved facts (`accept_quote` invoker/service_role-only, orders NOT NULL/unique/composite FK, `account_visible`/`account_manageable`, quote_requests INSERT gap, email vs. business verification, Q24); migration safety (ledger absent, no 0081 assumption, test-only).
+- `docs/implementation-plan.md` — Phase 1 replaced with the scoped A–D plan, 13 acceptance tests, explicit out-of-scope list (signup, intake hardening, pricing, approval/acceptance, Direct Orders, repeat orders, Free Trial, proof/sample) and a matching exit gate.
+- `docs/README.md` — Cold Sales row added; provisioning-status paragraph with the verified gaps and cross-references.
+- `docs/notifications.md` — Phase 1 provisioning/assignment/claim/reassign/release events, dedupe keys, and the rule that no customer email is sent for claim/reassign/release or unmatched intake.
+- `docs/production-workflow.md` — recorded that Manager automation is 0039 trigger → `private.quote_requests_automate()` (0042–0044), primary Manager first then least-loaded, and is not Support assignment.
+
+**Verified facts carried forward:** `support_case_assignments` has `job_id NOT NULL`, no `quote_request_id`/XOR, one SELECT policy, postgres/service_role grants only, no unique active-assignment constraint (316 active rows); `accept_quote` is invoker and service_role-only; `orders` has NOT NULL quote refs, `UNIQUE(quote_version_id)` and a composite FK; `quote_requests` INSERT is unscoped; live `system_roles` has five keys and no `senior_sales`.
+
+**Unresolved / Owner decisions:** who may create/revoke Support assignments (assigner role) remains undecided; legacy duplicate active job assignments need an inspection/de-duplication path before any uniqueness change; Q19 capacity and Q25 payments remain outside scope.
+
+**Verification boundary:** Docs-only Phase 1 reconciliation. No implementation, migration, database write, deploy, commit or push.

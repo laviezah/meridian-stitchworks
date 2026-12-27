@@ -378,6 +378,8 @@ Support publishing now works from the queue for assigned `manager_approved` jobs
 
 ## Round 57 — Designer local-software submission and Support publication boundary (2026-12-28)
 
+**Manager automation stays Manager-owned (verified 2026-12-28).** `quote_requests_automate_trg` originates in `0039` and calls `private.quote_requests_automate()`, whose active definition reflects `0042`–`0044`: it assigns the account's primary Manager first, falling back to the least-loaded active Manager only when no primary exists, then writes workflow events and a Manager notification. This is not least-loaded-only, and it is not a Support assignment. Support triage and Manager ownership are separate responsibilities and coexist: the automation remains in place until Phase 1 routes new verified requests into the shared claimable Support queue, and existing production-job Support assignments and the Designer → Leader → Manager → Support publication chain are unchanged.
+
 This clarification aligns production with the Support-led quote/order workflow in platform-spec.md §57. It does not introduce another production workflow.
 
 - A Designer performs Digitizing/Vector work in their own local specialist software. Meridian supplies the assigned job packet, source artwork, specifications and instructions; it is not a replacement for that software.

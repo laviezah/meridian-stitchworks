@@ -46,20 +46,49 @@ The nine screenshots supplied in web.zip are documented screen by screen in plat
 
 **Exit gate:** Existing code map, agreed scope and unresolved commercial decisions listed explicitly; every business concept has one named source of truth; duplicate/legacy paths have an explicit consolidation plan without blocking safe foundation work.
 
-## Phase 1 — Shared foundation and security
+## Phase 1 — Roles, Senior Sales and Support assignments (Round 59 scope)
 
-- Integrate Supabase SSR/auth into the existing Astro Node app; keep public website rendering/SEO intact.
-- Create local/staging configuration, environment validation and migration process.
-- Implement profiles, trusted system roles, customer accounts/memberships, staff profiles and skills. Each staff identity has one primary operational role (Manager, Leader or Designer; Admin and Support remain separate); Admin manages named capabilities within that role without multi-role grants.
-- Implement signup, email confirmation, login/logout, password reset and server-side route protection.
-- Implement one customer account per verified business identity. Before creating an account, check verified business registration details where available, otherwise multiple independent verified business/contact signals including a verified contact channel. Hold ambiguous/matching signup attempts for Admin verification without exposing the existing account or granting membership automatically. Admin verifies the requester as a member of the existing account or confirms a genuinely separate business and records the reason/audit; do not automatically merge accounts or use hidden fingerprinting. Additional employees/contacts join through authorized membership. Enforce exactly one welcome Free trial for one Digitizing design per business; no second/discretionary trial, and no Vector Artwork or Patch trial.
-- Establish RLS baseline, private Storage policy design and controlled initial Admin provisioning.
-- Any SECURITY DEFINER helper must meet security.md §5: placed in a non-exposed schema, safe `search_path`, `auth.uid()` validated, default PUBLIC execution revoked, narrow grants and tests.
-- Build shared authenticated app layout, navigation and authorization helpers.
-- Add `identity_kind` (`customer` or `staff`) and realm routing so each surface (`/portal/`, `/production/`, `/manager/`, `/admin/`) accepts only its own role and identity kind.
-- Implement `manager_client_assignments` (primary/cover, status, audit fields), the Admin client-assignment screen and the Admin Unassigned clients queue. Manager RLS checks an active assignment on every customer-owned table.
+Phase 1 is limited to:
 
-**Exit gate:** Auth works; public signup cannot create internal roles; customer/company isolation and staff access tests pass; cross-realm denials pass; a Manager cannot see any client not assigned to them, and ending an assignment removes access immediately.
+**A. Role model and secure role provisioning**
+- Add `senior_sales` through the existing role system only: `system_roles`, `AppRole`/session resolution, the provisioning allowlist, middleware and server-side checks. Correct the existing `leader` omission without changing Leader's established identity.
+- Provisioning is Admin-only, rejects invalid role keys, denies self-grant, revokes immediately, and keeps one primary operational role per staff identity with no role switching or multiple primary production roles. Admin/Owner remains one combined identity; Cold Sales has no Meridian role.
+- Middleware gains `/sales/` → `['senior_sales']` and correct wrong-realm redirects for `leader` and `senior_sales`; Support still gets no broad `/manager/` access.
+
+**B. Senior Sales account assignment and restricted `/sales/` access**
+- Add one narrow, Manager-controlled Senior Sales-to-account assignment relation (one primary owner per account, optional Manager-authorized temporary cover), audited, with immediate access removal on end/reassignment. Do not repurpose `manager_client_assignments` (Manager-to-account ownership) or job-level Support assignments.
+- Define RLS/access: Senior Sales sees only assigned accounts and customer-safe information, order history, customer-facing communications and relationship activity. Deny unassigned accounts, Manager functions, pricing authority, order authorization, production approval, proof publication, internal Designer submissions and internal QA/notes, partner costs, and unrelated customers.
+- Extend `quote_request_interactions` in place for account-level activity (nullable `quote_request_id` with explicit `account_id`), follow-ups/outcomes, private internal notes (internal staff only) and customer-facing references. No `sales_activities` table.
+
+**C. Support assignment extension and shared claimable Quote Request queue**
+- Extend the existing `support_case_assignments` table: nullable `job_id`, nullable `quote_request_id → quote_requests(id)`, and a CHECK ensuring exactly one target. Preserve history and production-job Support assignments.
+- Add a partial unique index for one active owner per claimable Quote Request; inspect legacy job-assignment data before changing uniqueness, with a documented de-duplication/approval path if duplicates exist.
+- Implement SECURITY DEFINER `claim`/`assign`/`reassign`/`release` operations using the 0080 pattern (pinned `search_path`, active profile + active role check, `42501` on denial), with atomic claim under concurrency. Manager/Admin assign/reassign/override are separately authorized and audited.
+- Queue visibility: unassigned claimable requests and the user's own assignments only. No broad table grants and no widened customer-account visibility.
+
+**D. Auditing and authorization tests**
+- RLS, RPC and API tests verify server/database authorization, not UI visibility, for provisioning, Senior Sales scope/temporary cover, Support claim concurrency, overrides and history.
+
+**Acceptance tests (Phase 1):**
+1. Admin can provision valid roles, including Leader and Senior Sales.
+2. Invalid role grants are rejected.
+3. Senior Sales can access assigned accounts only.
+4. Senior Sales cannot access unassigned accounts, Manager functions, pricing authority or internal production QA notes.
+5. Temporary cover obeys Manager authorization and scope.
+6. Support can see eligible unassigned queue items and claim them.
+7. Concurrent claims result in only one successful owner.
+8. Unauthorized or inactive Support users cannot claim or view restricted items.
+9. Manager/Admin assignment and reassignment are authorized and audited.
+10. Assignment history remains intact.
+11. Existing production-job Support assignment and production workflows continue to work.
+12. Existing Manager auto-assignment behavior remains primary-Manager-first.
+13. RLS, RPC and API tests verify server/database authorization, not only UI visibility.
+
+**Explicitly out of scope for Phase 1:** signup changes, intake hardening, quote pricing, quote approval/acceptance changes, Direct Orders, repeat orders, Free Trial and proof/sample implementation. Those remain in their later phases.
+
+**Prerequisite foundation (earlier rounds, not Part A–D of this Phase 1):** Supabase SSR/auth integration and route protection, RLS/Storage baseline, shared authenticated layout and `identity_kind`/realm routing, and the Admin `manager_client_assignments`/Unassigned clients screen remain prerequisites tracked in the foundation work; they are not repeated here as Phase 1 scope.
+
+**Exit gate:** Admin can provision and revoke Leader/Senior Sales; invalid/self-grant attempts fail; Senior Sales sees assigned accounts only and is denied the rest; temporary cover respects Manager scope; Support claims are atomic and audited; production-job assignments and Manager primary-first auto-assignment still work; all acceptance tests pass server-side.
 
 ## Phase 2 — Category-specific Quote Request journey
 
@@ -283,7 +312,7 @@ This addendum supersedes the older Phase 3 assumption that Managers are the rout
 2. **Canonical intake adapter:** extend the existing Quote Request creation operation to accept a verified Support-created email intake and Senior Sales handoff. Add only the required intake-source and actor provenance while preserving the customer submitter/member identity. Reuse quote_requests, quote_request_items, stored_files, existing validation and reference generation. Do not add an Order Request table.
 3. **Support quote desk:** extend the existing save_quote_draft / immutable quote version / send flow and current API/workspace to authorize assigned Support and exceptional Owner/Admin. Support enters quote details and price. Manager is notified or involved only under confirmed escalation policy. Do not build a second quote engine.
 4. **Quote conversion:** add a controlled Support action for recording externally obtained customer approval, then call the same accept_quote operation used by online acceptance. Keep the one-order-per-quote invariant and all existing quote/order snapshot tests. No direct Order insert or alternate conversion RPC.
-5. **Free Trial correction:** change eligibility to first Digitizing Order across the verified business identity group. Previous Patch/Vector orders remain eligible; any prior Digitizing Order (including a priced one) disqualifies. Draft/sent/declined/expired quotes do not consume the offer. Only Support may select it, only for one Digitizing design line; atomically recheck at acceptance. Reuse trial_grants and accept_quote; do not create a parallel entitlement service.
+5. **Free Trial correction:** change eligibility to first Digitizing Order across the verified business identity group. Previous Patch/Vector orders remain eligible; any prior Digitizing Order (including a priced one) disqualifies. Draft/sent/declined/expired quotes do not consume the offer. Only Support may select it, only for one Digitizing design line; atomically recheck at acceptance. Reuse trial_grants and accept_quote; do not create a parallel entitlement service. Note `0024_one_welcome_trial.sql` today authorizes `save_quote_draft()` only for admin or an assigned manager, checks the existing welcome against `tg.account_id` rather than `identity_group_id`, and calls `redeem_automatic_welcome()` at DRAFT creation — Phase 5 must remove that redemption and fix the key, with eligibility enforced atomically in the shared Order creation path.
 6. **Senior Sales workspace and CRM timeline:** add /sales/ with assigned-client views, follow-ups, trial follow-up, customer-facing history and Support quote handoff. Reuse quote_request_interactions for account-level relationship activities and extend it for outcome/next-action/follow-up fields instead of creating a second activity log. Senior Sales cannot create formal quotes or Orders.
 7. **Production and proof continuity:** retain existing Designer submission, Leader completeness check, Manager final approval, Support exact-version publication, customer proof/revision and patch partner/QC paths. Extend existing proof records only; proof-sample-flow-scope.md remains supporting scope.
 
