@@ -1,11 +1,10 @@
-// Direct support_authorized_jobs() RPC authorization tests (0079).
-// Proves the SECURITY DEFINER helper authorizes the CALLER inside the function:
-//  - active assigned Support retrieves its assigned + acted-on job rows;
-//  - active Support sees permitted action history (job acted on but NOT assigned);
-//  - entity_type filter excludes non-production_job action events;
-//  - revoked Support cannot retrieve old job records (42501);
-//  - non-Support authenticated users cannot retrieve job rows (42501);
-//  - anonymous users cannot execute it (42501, no grant).
+// Direct support_authorized_jobs() (ACTIVE queue) + support_authorized_job_history()
+// (HISTORICAL) RPC authorization tests (0080). Proves the SECURITY DEFINER helpers
+// authorize the CALLER inside the function and SEPARATE active vs historical:
+//  - active queue = actively assigned jobs only (excludes acted-on-not-assigned);
+//  - history = jobs acted on (publish/deliver) that are NOT actively assigned;
+//  - entity_type filter excludes non-production_job events in both;
+//  - revoked Support / non-Support / anonymous get 42501 on BOTH functions.
 // Direct RPC (not HTTP). Fixture tracked by exact id; any failure exits nonzero.
 // TEST project jzmfoirxibdlziiqsibt only.
 import { createClient } from '@supabase/supabase-js';
@@ -29,18 +28,21 @@ function rec(name, expected, got) {
   results.push({ name, expected, got, pass });
   console.log(`${pass ? 'PASS' : 'FAIL'}  ${name}  (expected=${JSON.stringify(expected)} got=${JSON.stringify(got)})`);
 }
-async function expectDenied42501(label, client) {
-  const { data, error } = await client.rpc('support_authorized_jobs');
+async function expectDenied42501(label, client, fn = 'support_authorized_jobs') {
+  const { data, error } = await client.rpc(fn);
   const isAuthz = error && error.code === '42501';
   rec(label, true, !!isAuthz);
   if (!error) console.log('      -> ALLOWED (unexpected): ' + JSON.stringify(data));
   else if (!isAuthz) console.log('      -> ERROR not 42501: ' + error.code + ' / ' + error.message);
   return { data, error };
 }
-async function helperIds(client) {
-  const { data, error } = await client.rpc('support_authorized_jobs');
+async function helperIds(client, fn = 'support_authorized_jobs') {
+  const { data, error } = await client.rpc(fn);
   if (error) return { error };
   return { ids: ((data ?? [])).map((j) => j.id).sort() };
+}
+async function helperHistoryIds(client) {
+  return helperIds(client, 'support_authorized_job_history');
 }
 async function mkUser(email) {
   const { data, error } = await supaAdmin.auth.admin.createUser({ email, password: PW, email_confirm: true });
@@ -187,22 +189,39 @@ try {
   const cSupRev = await asClient(created.users.supRev);
   const cNonSup = await asClient(created.users.nonSup);
 
-  // 1. Active assigned Support retrieves authorized rows: jobA (assignment) + jobB (action history).
-  const h = await helperIds(cSupH);
-  rec('active Support retrieves assigned jobA', true, !h.error && h.ids.includes(created.jobIds.jobA));
-  rec('active Support retrieves acted-on jobB (action branch, not assigned)', true, !h.error && h.ids.includes(created.jobIds.jobB));
-  rec('active Support does NOT retrieve jobQuoteOnly (entity_type filter)', false, !h.error && h.ids.includes(created.jobIds.jobQuoteOnly));
-  rec('active Support does NOT retrieve jobControl (no authorization)', false, !h.error && h.ids.includes(created.jobIds.jobControl));
-  rec('active Support sees exactly {jobA, jobB}', [created.jobIds.jobA, created.jobIds.jobB].sort().join(','), h.error ? null : h.ids.join(','));
+  // 1. ACTIVE QUEUE (support_authorized_jobs) = assigned-only: jobA, NOT jobB.
+  const q = await helperIds(cSupH);
+  rec('active queue: assigned jobA present', true, !q.error && q.ids.includes(created.jobIds.jobA));
+  rec('active queue: EXCLUDES historical jobB (acted-on, not assigned)', false, !q.error && q.ids.includes(created.jobIds.jobB));
+  rec('active queue: EXCLUDES jobQuoteOnly (entity_type filter)', false, !q.error && q.ids.includes(created.jobIds.jobQuoteOnly));
+  rec('active queue: EXCLUDES jobControl (no authorization)', false, !q.error && q.ids.includes(created.jobIds.jobControl));
+  rec('active queue sees exactly {jobA}', created.jobIds.jobA, q.error ? null : q.ids.join(','));
 
-  // 2. Revoked Support cannot retrieve old job records (42501) despite active assignment/profile.
-  await expectDenied42501('revoked Support cannot retrieve via helper (42501)', cSupRev);
+  // 2. HISTORY (support_authorized_job_history) = acted-on-not-assigned: jobB, NOT jobA.
+  const hist = await helperHistoryIds(cSupH);
+  rec('history: acted-on jobB present', true, !hist.error && hist.ids.includes(created.jobIds.jobB));
+  rec('history: EXCLUDES assigned jobA (belongs to active queue)', false, !hist.error && hist.ids.includes(created.jobIds.jobA));
+  rec('history: EXCLUDES jobQuoteOnly (entity_type filter)', false, !hist.error && hist.ids.includes(created.jobIds.jobQuoteOnly));
+  rec('history: EXCLUDES jobControl (no authorization)', false, !hist.error && hist.ids.includes(created.jobIds.jobControl));
+  rec('history sees exactly {jobB}', created.jobIds.jobB, hist.error ? null : hist.ids.join(','));
 
-  // 3. Non-Support authenticated user cannot retrieve job rows (42501).
-  await expectDenied42501('non-Support authenticated user cannot retrieve (42501)', cNonSup);
+  // 3. Partition: active ∪ history == {jobA, jobB}, no overlap.
+  const union = [...(q.ids ?? []), ...(hist.ids ?? [])].sort();
+  const inter = (q.ids ?? []).filter((id) => (hist.ids ?? []).includes(id));
+  rec('active ∪ history == {jobA, jobB} (partition)', [created.jobIds.jobA, created.jobIds.jobB].sort().join(','), union.join(','));
+  rec('active ∩ history == {} (no overlap)', '', inter.join(','));
 
-  // 4. Anonymous cannot execute the helper (42501, no grant).
-  await expectDenied42501('anonymous cannot execute helper (42501)', anonClient);
+  // 4. Revoked Support cannot call EITHER function (42501) despite active assignment/profile.
+  await expectDenied42501('revoked Support cannot use active queue (42501)', cSupRev, 'support_authorized_jobs');
+  await expectDenied42501('revoked Support cannot use history (42501)', cSupRev, 'support_authorized_job_history');
+
+  // 5. Non-Support authenticated user cannot use either (42501).
+  await expectDenied42501('non-Support cannot use active queue (42501)', cNonSup, 'support_authorized_jobs');
+  await expectDenied42501('non-Support cannot use history (42501)', cNonSup, 'support_authorized_job_history');
+
+  // 6. Anonymous cannot execute either (42501, no grant).
+  await expectDenied42501('anonymous cannot execute active queue (42501)', anonClient, 'support_authorized_jobs');
+  await expectDenied42501('anonymous cannot execute history (42501)', anonClient, 'support_authorized_job_history');
 } catch (e) {
   console.error('SEED/ASSERTION ERROR:', e.message);
   process.exitCode = 1;

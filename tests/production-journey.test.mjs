@@ -368,7 +368,7 @@ try {
     await review(jobJ.id, cLeader, 'approve');
     await approve(jobJ.id, cmgA, 'approve');
 
-    const { data: jobJrow } = await admin.from('production_jobs').select('id,approved_submission_id,current_submission_id,status').eq('id', jobJ.id).single();
+    const { data: jobJrow } = await admin.from('production_jobs').select('id,job_reference,approved_submission_id,current_submission_id,status').eq('id', jobJ.id).single();
     ok('UI job is manager_approved', jobJrow?.status === 'manager_approved', jobJrow?.status);
     ok('UI job has an approved submission', !!jobJrow?.approved_submission_id);
 
@@ -388,6 +388,21 @@ try {
     ok('Support detail API has no draft file leak', !(jDetail.body?.submission?.files ?? []).some((f) => f.file_name === 'UI-DRAFT-LEAK-MARKER.pdf'));
     ok('Support detail API includes order and account', !!jDetail.body?.order?.id && !!jDetail.body?.account?.id);
 
+    // 0080: a HISTORICAL job for Support -- acted on (Support publish workflow_event)
+    // but NOT actively assigned to Support -> must render in #history, NOT #queue.
+    const reqH = await submitQuote(ccA, accA.data, 'digitizing', 'PJ historical job');
+    const doneH = await draftSendAccept(reqH.id, cmgA, ccA, 'digitizing', 'PJ historical job');
+    const jobHs = await jobsForOrder(doneH.orderId);
+    const jobH = jobHs[jobHs.length - 1];
+    await admin.from('production_jobs').update({ status: 'published' }).eq('id', jobH.id);
+    await admin.from('workflow_events').insert({
+      entity_type: 'production_job', entity_id: jobH.id, event_type: 'job.published',
+      action: 'publish', actor_profile_id: support.staffProfileId, actor_type: 'profile',
+      idempotency_key: `rj54-h-${crypto.randomUUID()}`, payload: {}, created_at: new Date().toISOString(),
+    });
+    const { data: jobHrow } = await admin.from('production_jobs').select('id,job_reference').eq('id', jobH.id).single();
+    const jobHRef = jobHrow?.job_reference ?? '';
+
     // (b) Rendered page as Support: approved id/files/customer/order; NOT draft.
         // Fetch the page as TEXT (the api() helper parses JSON and would null out HTML).
         const pageRes = await fetch(`${BASE}/manager/release/`, { headers: { cookie: cSupport } });
@@ -401,6 +416,16 @@ try {
     // DOM-level proof: parse the ACTUAL returned HTML (not string inclusion).
     const doc = parseHTML(html);
     const articles = doc.querySelectorAll('article[data-job-id]');
+
+    // 0080 UI separation: historical job in #history (not #queue); jobJ active in #queue (not #history).
+    const queueSec = doc.querySelector('#queue');
+    const histSec = doc.querySelector('#history');
+    const queueTxt = queueSec?.textContent ?? '';
+    const histTxt = histSec?.textContent ?? '';
+    ok('UI: historical job present in #history', !!histSec && histTxt.includes(jobHRef));
+    ok('UI: historical job NOT in active #queue', !queueTxt.includes(jobHRef));
+    ok('UI: jobJ (active) present in #queue', queueTxt.includes(jobJrow?.job_reference ?? ''));
+    ok('UI: jobJ NOT in #history', !histTxt.includes(jobJrow?.job_reference ?? ''));
     ok('DOM: real article[data-job-id] cards exist', articles.length > 0, 'count=' + articles.length);
     const jCard = articles.find((a) => a.getAttribute('data-job-id') === jobJ.id);
     ok('DOM: jobJ renders as a real article card', !!jCard);

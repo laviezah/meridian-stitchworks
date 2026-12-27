@@ -16,6 +16,8 @@ export const GET: APIRoute = async ({ cookies, request }) => {
     .is('revoked_at', null);
   const roles = new Set(((rolesRows ?? []) as Array<{ system_roles: { key: string } }>).map((r) => r.system_roles.key));
 
+  const scope = new URL(request.url).searchParams.get('scope');
+
   // Role-scoped production queue. Managers/Admins use /api/manager/production
   // (their assigned accounts); Support sees the production queue for oversight;
   // production staff see only jobs with an active assignment to them.
@@ -24,20 +26,19 @@ export const GET: APIRoute = async ({ cookies, request }) => {
   }
 
   if (roles.has('support')) {
-    // Support sees only its authorized cases: jobs actively assigned to its
-    // own staff profile OR jobs it has acted on (published/delivered via the
-    // support RPCs, recorded in workflow_events). It cannot list or read
-    // unrelated production jobs.
-    // Resolve authorized job ids via a SECURITY DEFINER helper (0078) so the
-    // list is consistent with the RLS policy and reliably includes assigned
-    // manager_approved jobs (client-side RLS on the base tables could drop them).
-    const { data: authorizedJobs, error: authzErr } = await supabase.rpc('support_authorized_jobs');
+    // Support sees only its authorized cases. Default (active queue) = actively
+    // assigned jobs only; ?scope=history = jobs it acted on that are NOT actively
+    // assigned. It cannot list/read unrelated production jobs. The SECURITY
+    // DEFINER helpers (0080) enforce the caller's active Support role + active
+    // staff profile inside the function, so direct RPCs are secure independently.
+    const fn = scope === 'history' ? 'support_authorized_job_history' : 'support_authorized_jobs';
+    const { data: authorizedJobs, error: authzErr } = await supabase.rpc(fn);
     if (authzErr) {
       // 42501 = not an active Support user (revoked/inactive profile): empty queue, not 500.
-      if (authzErr.code === '42501') return json(200, { jobs: [] });
+      if (authzErr.code === '42501') return json(200, { jobs: [], scope: scope === 'history' ? 'history' : 'active' });
       return json(500, { error: `Authorization lookup failed: ${authzErr.message}` });
     }
-    return json(200, { jobs: authorizedJobs ?? [] });
+    return json(200, { jobs: authorizedJobs ?? [], scope: scope === 'history' ? 'history' : 'active' });
   }
 
   const { data: staffRow } = await supabase

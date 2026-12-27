@@ -25,25 +25,33 @@ const errMsg = (e: unknown) => (e instanceof Error ? e.message : String(e));
 // SSR queue: call the same SECURITY DEFINER RPCs the API uses, directly with the
 // server client. No HTTP self-request, no Host header, no cookie forwarding —
 // the page reads the authorized data server-side and renders real components.
-let cards: Array<{ job: any; detail: any }> = [];
+let cards: Array<{ job: any; detail: any }> = [];       // ACTIVE queue (assigned, with details/actions)
+let history: any[] = [];                                  // HISTORICAL (acted-on, not assigned; read-only)
 let queueError = '';
 try {
-  const { data: jobsRaw, error: listErr } = await supabase.rpc('support_authorized_jobs');
-  if (listErr) {
+  const [listRes, histRes] = await Promise.all([
+    supabase.rpc('support_authorized_jobs'),
+    supabase.rpc('support_authorized_job_history'),
+  ]);
+  if (listRes.error) {
     // 42501 = not an active Support user (revoked/inactive profile): empty queue.
-    if (listErr.code !== '42501') queueError = listErr.message;
+    if (listRes.error.code !== '42501') queueError = listRes.error.message;
   } else {
-    const jobs: any[] = Array.isArray(jobsRaw) ? jobsRaw : [];
+    const jobs: any[] = Array.isArray(listRes.data) ? listRes.data : [];
     cards = [];
     for (const job of jobs) {
       const { data: det, error: detErr } = await supabase.rpc('job_detail', { p_job_id: job.id });
       cards.push({ job, detail: detErr ? { error: detErr.message } : det });
     }
   }
+  // History: read-only rows (no job_detail/files for unassigned historical jobs).
+  if (histRes.error && histRes.error.code !== '42501') queueError = queueError || histRes.error.message;
+  else history = Array.isArray(histRes.data) ? histRes.data : [];
 } catch (e) {
   queueError = errMsg(e);
 }
 const hasJobs = cards.length > 0;
+const hasHistory = history.length > 0;
 ---
 
 <AuthenticatedLayout title="Support release workspace" workspace="Support Release" user={ctx.user?.user_metadata} roles={roles}>
@@ -66,6 +74,19 @@ const hasJobs = cards.length > 0;
       {queueError ? <p class="rounded-lg border border-red-500/40 bg-red-500/10 p-4 text-sm text-red-300">{esc(queueError)}</p> : null}
       {cards.map(({ job, detail }) => <SupportCaseCard job={job} detail={detail} />)}
     </div>
+    {hasHistory && (
+      <section id="history" class="mt-8">
+        <h2 class="mb-2 text-sm font-semibold uppercase tracking-wide text-ivory-400">History — acted on, not currently assigned</h2>
+        <ul class="divide-y divide-charcoal-700 rounded-lg border border-charcoal-600 bg-charcoal-800/40">
+          {history.map((j) => (
+            <li class="flex flex-wrap items-center justify-between gap-2 px-4 py-3">
+              <span class="text-sm text-ivory-200">{j.job_reference ?? '—'} <span class="text-xs text-ivory-500">· {j.job_type ?? ''} · {j.status ?? ''}</span></span>
+              <span class="text-xs text-ivory-500">Historical — no action available</span>
+            </li>
+          ))}
+        </ul>
+      </section>
+    )}
     {!queueError && !hasJobs && (
       <div id="empty" class="rounded-lg border border-charcoal-600 bg-charcoal-800/40 p-6 text-center text-sm text-ivory-400">
         No currently assigned cases. Your queue refreshes when cases are assigned.
