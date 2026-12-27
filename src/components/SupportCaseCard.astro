@@ -1,0 +1,91 @@
+---
+// Reusable Support case card. Renders REAL HTML (Astro components/elements,
+// not an interpolated string) for one authorized job. For Support, job_detail
+// returns the APPROVED submission (never a draft), so what renders is exactly
+// the Manager-approved deliverable. Publish/Deliver forms carry data-action and
+// data-job-id for the existing client-side wiring (POST + reload); all
+// authorization stays in the API/RPCs.
+interface Props {
+  job: any;      // row from support_authorized_jobs (list fallback)
+  detail: any;   // job_detail result, or { error }
+}
+const { job, detail } = Astro.props;
+
+const statusLabel: Record<string, string> = {
+  queued: 'Queued', assigned: 'Assigned', in_progress: 'In progress',
+  submitted_for_review: 'Submitted for Leader review', leader_checked: 'Leader checked',
+  manager_approved: 'Manager approved', published: 'Published', delivered: 'Delivered',
+  completed: 'Completed', revision_requested: 'Revision requested',
+};
+
+const j = detail?.job ?? job;
+const status: string = j?.status ?? job?.status ?? 'unknown';
+const isApproved = status === 'manager_approved';
+const isPublished = status === 'published';
+const isDelivered = status === 'delivered';
+const approvedSub = detail?.submission ?? null;
+const files = approvedSub?.files ?? [];
+const order = detail?.order ?? {};
+const account = detail?.account ?? {};
+const canPublish = isApproved; // only manager_approved can be published by Support
+const canDeliver = isPublished;
+const jobId = j?.id ?? job?.id;
+const err = detail?.error ? String(detail.error) : '';
+---
+
+<article class="rounded-lg border border-charcoal-600 bg-charcoal-800 p-5" data-job-id={jobId}>
+  <div class="flex flex-wrap items-start justify-between gap-3">
+    <div>
+      <p class="font-semibold text-ivory-100">{j?.job_reference ?? job?.job_reference ?? '—'}</p>
+      <p class="text-sm text-ivory-400">{j?.title ?? job?.title ?? ''} · {j?.job_type ?? job?.job_type ?? ''}</p>
+      <p class="text-xs text-ivory-500">Customer: {account?.name ?? '—'} · Order: {order?.reference ?? '—'}</p>
+    </div>
+    <span class:list={[
+      'rounded-full border px-3 py-1 text-xs',
+      isDelivered ? 'border-emerald-500/40 text-emerald-300'
+        : isPublished ? 'border-gold-500/40 text-gold-300'
+          : isApproved ? 'border-sky-500/40 text-sky-300'
+            : 'border-charcoal-500 text-ivory-400',
+    ]}>
+      {statusLabel[status] ?? status}
+    </span>
+  </div>
+
+  {err ? <p class="mt-2 text-sm text-red-300">{err}</p> : null}
+
+  {approvedSub ? (
+    <div class="mt-4 rounded-md border border-charcoal-600 bg-charcoal-900/40 p-3">
+      <p class="text-xs font-semibold uppercase tracking-wide text-gold-200/80">Manager-approved submission</p>
+      <p class="mt-1 text-sm text-ivory-300">
+        Submission: {approvedSub.id} · Status: {approvedSub.status ?? '—'}
+      </p>
+      {files.length > 0 ? (
+        <ul class="mt-2 space-y-1 text-sm text-ivory-400">
+          {files.map((f: any) => (
+            <li>• {f.file_name ?? 'file'}{f.size_bytes ? ` (${f.size_bytes} bytes)` : ''}</li>
+          ))}
+        </ul>
+      ) : (
+        <p class="mt-1 text-sm text-ivory-500">No files attached to the approved submission.</p>
+      )}
+    </div>
+  ) : (
+    <p class="mt-4 text-sm text-ivory-500">No Manager-approved submission is available for this case yet.</p>
+  )}
+
+  <div class="mt-4 flex flex-wrap gap-3">
+    {canPublish ? (
+      <form data-action="publish" data-job-id={jobId} class="flex gap-2">
+        <input name="note" placeholder="Optional note" class="min-w-40 rounded-md border border-charcoal-600 bg-charcoal-900 px-3 py-2 text-sm text-ivory-100" />
+        <button type="submit" class="rounded-md bg-gold-500 px-4 py-2 text-sm font-medium text-charcoal-900 hover:bg-gold-400">Publish approved version</button>
+      </form>
+    ) : null}
+    {canDeliver ? (
+      <form data-action="deliver" data-job-id={jobId} class="flex gap-2">
+        <input name="note" placeholder="Optional note" class="min-w-40 rounded-md border border-charcoal-600 bg-charcoal-900 px-3 py-2 text-sm text-ivory-100" />
+        <button type="submit" class="rounded-md border border-emerald-500/40 px-4 py-2 text-sm text-emerald-300 hover:bg-emerald-500/10">Mark delivered</button>
+      </form>
+    ) : null}
+    {!canPublish && !canDeliver ? <p class="text-sm text-ivory-500">No Support action available for this status.</p> : null}
+  </div>
+</article>

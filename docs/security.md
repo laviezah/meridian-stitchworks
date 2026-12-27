@@ -345,3 +345,32 @@ Extended `tests/rpc-auth-audit.test.mjs` 15 -> 20 assertions by adding the trust
 ## 22. Round 41 — Journey E/F/G authorization and access-control verification (implemented; no commit/push/deploy)
 
 Journey G added 77 explicit assertions across the full role matrix (anonymous, Customer A, another customer in A's business, Customer B in a different business, owner/admin, Manager assigned/unassigned, Support on an assigned case attempting approval/publishing, Leader with delegated work attempting unrelated jobs, Digitizer with assigned/unassigned work, revoked staff, revoked customer membership). It covers direct API access, database/RLS, file access (including `job_submission`-parented deliverables and pre/post-publish signing), public signup cannot create staff/internal roles, customer memberships cannot grant internal roles, privileged RPCs/profile-ID substitution, and workflow event tampering. Support cannot approve pricing/production quality; Leaders cannot bypass Manager approval; digitizers cannot access unrelated records; revoked memberships/staff lose access. Fixes: active staff only for submit/leader actions (0059), `job_submission` parent in the file allow-list and submission-based submit (0058), and `resolveParent` in `src/lib/storage.ts` so customers can sign `job_submission`-parented deliverables. Verified: `workflow_events` is already hardened (RLS enabled; anon no grants; authenticated SELECT only via the scoped policy; no write grants; SECURITY DEFINER trigger functions). The denial assertions pass; no further migration is needed. The only residual is the pg/admin cleanup reconciliation for the 28 `acc-admin-*` users (the admin API reports them MISSING; a direct pg auth.users re-check still shows 28). No commit/push/deploy; test/dev only.
+
+---
+
+## 23. Round 53 — Support queue authorized-job helper (0078); assigned manager_approved jobs now listable (implemented; no commit/push/deploy)
+
+The Support queue previously dropped assigned `manager_approved` jobs because base-table RLS on `support_case_assignments`/`production_jobs` behaved differently for the browser client (5 cases) than the API's server client (4). Added `0078_support_authorized_jobs.sql`: SECURITY DEFINER `public.support_authorized_jobs()` returns the caller's authorized job rows (own active unrevoked assignments ∪ acted-on publish/deliver), and the `/api/production/jobs` support branch uses it instead of a client-side `production_jobs` select. `current_submission_id` is not exposed in list rows; `job_detail` (0076) returns only `approved_submission_id` for Support. Helpers are SECURITY DEFINER with EXECUTE for authenticated/service_role only (not anon/PUBLIC). Verified: production-journey 100/100 (assigned manager_approved job appears; page shows approved not draft; publish/deliver work; unassigned Support denied), support-mutation-authz 69/69, support-authz 41/41, rpc-auth-audit 20/20, route-middleware 11/11, check 0 errors/0 warnings (71 hints), build Complete. Test/dev only; 0078 not deployed to production. No commit/push/deploy.
+
+
+---
+
+## 24. Round 53 final closure — 0079 helper hardening + real UI rendering + Host regression + full suite (implemented; no commit/push/deploy)
+
+**Review blockers/hardening, all addressed (meridian-test only):**
+1. **0079 — hardened `support_authorized_jobs()`.** Forward-only migration makes the SECURITY DEFINER function enforce an active Support role AND an active staff profile INSIDE the function before returning either assigned or historical jobs (not relying on the HTTP API role check — direct RPC is secure independently). Historical action events are filtered to `actor_profile_id = auth.uid()`, `entity_type = 'production_job'`, `event_type in ('job.published','job.delivered')`, so a Support user sees only their own permitted publish/deliver history, never arbitrary events. New `tests/support-jobs-helper-authz.test.mjs` (direct RPC) proves: active assigned Support retrieves assigned+acted-on jobs; active Support sees permitted action history but NOT a non-production_job event or an unrelated job; revoked Support, non-Support authenticated, and anonymous all get 42501 (cannot retrieve/execute). 11/11.
+2. **Real HTML rendering in the Support page.** New `src/components/SupportCaseCard.astro` renders each case as a real `article[data-job-id]` with an approved-submission section + file list and Publish/Deliver forms (`data-action`/`data-job-id`) via Astro components — not an interpolated string. `release.astro` now fetches the queue and details by calling the same SECURITY DEFINER RPCs directly with the server client. `jobs.ts` support branch maps 42501 (deactivated/inactive support) to an empty queue instead of a 500.
+3. **Host-header self-fetch removed.** No HTTP self-request, no Host-derived destination, no cookie forwarding to a Host-selected origin. Regression: a spoofed `Host`/`x-forwarded-host` still returns 200 with real cards + approved content (no draft leak), and a source-level check asserts no `x-forwarded-proto`/`headers.get('host')`/`Astro.url.origin` self-fetch remains.
+4. **DOM-level tests.** The journey parses the actual returned HTML: real `article[data-job-id]` cards exist; the jobJ card shows the approved submission id + its file and NOT the newer draft id/file; a Publish form exists for the manager_approved job and no Deliver form yet; after publish a Deliver form appears and the Publish form is gone (status-dependent actions correct); customer/order present.
+
+**Test results (meridian-test only):**
+- production-journey: 114/114 (100 prior + 14 new DOM/Host assertions)
+- support-jobs-helper-authz (0079 direct RPC): 11/11
+- support-mutation-authz: 69/69
+- rpc-auth-audit: 20/20
+- route-middleware: 11/11
+- `npm run check`: 0 errors / 0 warnings (71 hints); build Complete.
+
+**`apply_mig.mjs`:** checked — it is a 28-line, guarded test-project-only migration runner (refuses non-test, does not touch the ledger) and the only migration-apply path (no package.json/scripts equivalent). It is deliberate tooling, not temporary junk, so it is retained; say the word if you want it removed.
+
+**Outstanding (Owner decision, unchanged):** who may create/revoke Support assignments is still undecided; `support_case_assignments` remains authenticated-read-only. 0079 is not deployed to production. No commit/push/deploy; test/dev only.

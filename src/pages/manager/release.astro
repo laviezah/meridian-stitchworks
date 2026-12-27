@@ -2,38 +2,105 @@
 import AuthenticatedLayout from '../../layouts/AuthenticatedLayout.astro';
 import { createSupabaseServerClient } from '../../lib/supabase/server';
 import { getSession, hasRole } from '../../lib/auth/session';
+import SupportCaseCard from '../../components/SupportCaseCard.astro';
 
 export const prerender = false;
 
 const supabase = createSupabaseServerClient(Astro.cookies, Astro.request.headers.get('cookie'));
 const ctx = await getSession(supabase);
 
-// Support is allowed here (release workspace), not just manager.
+// Support-only workspace. Direct URL access is gated here AND by middleware
+// (/manager/release/ -> support only). The API/database remain the real
+// authorization boundary; this page is the UX for authorized Support cases.
 if (!ctx.user || !hasRole(ctx, 'support')) {
   return Astro.redirect('/login/?next=/manager/release/');
 }
+
+const roles = Array.from(ctx.roles ?? []);
+
+const esc = (v: unknown) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c] as string));
+
+const errMsg = (e: unknown) => (e instanceof Error ? e.message : String(e));
+
+// SSR queue: call the same SECURITY DEFINER RPCs the API uses, directly with the
+// server client. No HTTP self-request, no Host header, no cookie forwarding —
+// the page reads the authorized data server-side and renders real components.
+let cards: Array<{ job: any; detail: any }> = [];
+let queueError = '';
+try {
+  const { data: jobsRaw, error: listErr } = await supabase.rpc('support_authorized_jobs');
+  if (listErr) {
+    // 42501 = not an active Support user (revoked/inactive profile): empty queue.
+    if (listErr.code !== '42501') queueError = listErr.message;
+  } else {
+    const jobs: any[] = Array.isArray(jobsRaw) ? jobsRaw : [];
+    cards = [];
+    for (const job of jobs) {
+      const { data: det, error: detErr } = await supabase.rpc('job_detail', { p_job_id: job.id });
+      cards.push({ job, detail: detErr ? { error: detErr.message } : det });
+    }
+  }
+} catch (e) {
+  queueError = errMsg(e);
+}
+const hasJobs = cards.length > 0;
 ---
 
-<AuthenticatedLayout title="Support release workspace" workspace="Support Release" user={ctx.user?.user_metadata} roles={ctx.roles}>
-  <h1 class="text-2xl font-bold text-ivory-100">Support release workspace</h1>
-  <p class="mt-2 text-ivory-300">
-    Publish Manager-approved work to the customer and mark delivery for your assigned cases.
-  </p>
-  <div class="mt-6 grid gap-4 sm:grid-cols-3">
-    <div class="rounded-lg border border-charcoal-600 bg-charcoal-800 p-5">
-      <p class="font-semibold text-ivory-100">My assigned cases</p>
-      <p class="text-sm text-ivory-400">Jobs with an active Support case assignment for you.</p>
-      <a href="/api/production/jobs" class="mt-2 inline-block text-sm text-gold-300 hover:underline">Open assignment API →</a>
+<AuthenticatedLayout title="Support release workspace" workspace="Support Release" user={ctx.user?.user_metadata} roles={roles}>
+  <div id="release-app" data-roles={JSON.stringify(roles)} class="mx-auto max-w-6xl">
+    <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
+      <div>
+        <h1 class="text-2xl font-bold text-ivory-100">Support release workspace</h1>
+        <p class="mt-1 text-sm text-ivory-400">
+          Your currently assigned cases. You may publish Manager-approved work and mark delivery — nothing else.
+        </p>
+      </div>
+      <button id="refresh" type="button" class="rounded-md border border-gold-500/40 px-3 py-2 text-sm text-gold-200 hover:bg-gold-500/10">
+        Refresh queue
+      </button>
     </div>
-    <div class="rounded-lg border border-charcoal-600 bg-charcoal-800 p-5">
-      <p class="font-semibold text-ivory-100">Publish approved work</p>
-      <p class="text-sm text-ivory-400">Only Manager-approved submissions can be published.</p>
-      <p class="mt-2 text-xs text-ivory-500">Assignment mutations require an authorized assigner (Owner decision pending).</p>
+    <p id="status" class="mb-4 min-h-5 text-sm text-ivory-400" role="status" aria-live="polite">
+      {queueError ? `Could not load your queue: ${esc(queueError)}` : hasJobs ? `${cards.length} assigned case(s) loaded.` : 'No currently assigned cases.'}
+    </p>
+    <div id="queue" class="grid gap-4">
+      {queueError ? <p class="rounded-lg border border-red-500/40 bg-red-500/10 p-4 text-sm text-red-300">{esc(queueError)}</p> : null}
+      {cards.map(({ job, detail }) => <SupportCaseCard job={job} detail={detail} />)}
     </div>
-    <div class="rounded-lg border border-charcoal-600 bg-charcoal-800 p-5">
-      <p class="font-semibold text-ivory-100">Mark delivery</p>
-      <p class="text-sm text-ivory-400">Only published jobs can be marked delivered.</p>
-      <p class="mt-2 text-xs text-ivory-500">Read-only assignment table until assigner is settled.</p>
-    </div>
+    {!queueError && !hasJobs && (
+      <div id="empty" class="rounded-lg border border-charcoal-600 bg-charcoal-800/40 p-6 text-center text-sm text-ivory-400">
+        No currently assigned cases. Your queue refreshes when cases are assigned.
+      </div>
+    )}
   </div>
+
+  <script>
+    // @ts-nocheck — client-side action wiring only. All authorization is enforced
+    // by the API/RPCs; this page is server-rendered (SSR) with the approved data.
+    // On Publish/Deliver we POST then reload so the SSR queue reflects the new state.
+    document.addEventListener('submit', async (e) => {
+      const form = e.target.closest('form[data-action]');
+      if (!form) return;
+      e.preventDefault();
+      const jobId = form.dataset.jobId;
+      const action = form.dataset.action;
+      const note = form.querySelector('input[name="note"]')?.value ?? '';
+      const statusEl = document.getElementById('status');
+      try {
+        const res = await fetch(`/api/production/jobs/${jobId}/${action}`, {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ note }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+        if (statusEl) statusEl.textContent = `${action === 'publish' ? 'Published' : 'Delivered'} job ${jobId}. Refreshing…`;
+        window.location.reload();
+      } catch (err) {
+        if (statusEl) statusEl.textContent = `Action failed: ${err.message}`;
+      }
+    });
+
+    document.getElementById('refresh')?.addEventListener('click', () => window.location.reload());
+  </script>
 </AuthenticatedLayout>

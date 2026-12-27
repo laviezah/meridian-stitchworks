@@ -2,11 +2,19 @@ import { defineMiddleware } from 'astro:middleware';
 import { createSupabaseServerClient } from './lib/supabase/server';
 import { getSession, hasRole, type AppRole } from './lib/auth/session';
 
+// Narrow role routing (Round 52 final closure):
+//   /manager/release/ -> support only (dedicated workspace)
+//   /manager/         -> manager only (other Manager routes)
+//   /production/      -> production + leader only
+//   /admin/           -> admin only
+//   /portal/          -> customer only
+// /manager/release/ must be matched BEFORE /manager/ (prefix ordering).
 const PROTECTED_ROUTES: Record<string, AppRole[]> = {
-  '/portal/': ['customer'],
-  '/manager/': ['manager', 'support'],
-  '/production/': ['production', 'leader', 'support'],
+  '/manager/release/': ['support'],
+  '/manager/': ['manager'],
+  '/production/': ['production', 'leader'],
   '/admin/': ['admin'],
+  '/portal/': ['customer'],
 };
 
 const isProtected = (pathname: string) =>
@@ -35,13 +43,16 @@ export const onRequest = defineMiddleware(async (context, next) => {
   const ok = allowed.some((r) => hasRole(ctx, r));
   if (!ok) {
     // A signed-in user on the wrong realm: send them to their own surface.
+    // Support goes to its dedicated release workspace, not the Manager home.
     const own = ctx.roles.includes('admin')
       ? '/admin/'
-      : ctx.roles.includes('manager') || ctx.roles.includes('support')
-        ? '/manager/'
-        : ctx.roles.includes('production')
-          ? '/production/'
-          : '/portal/';
+      : ctx.roles.includes('support')
+        ? '/manager/release/'
+        : ctx.roles.includes('manager')
+          ? '/manager/'
+          : ctx.roles.includes('production')
+            ? '/production/'
+            : '/portal/';
     return context.redirect(own);
   }
 

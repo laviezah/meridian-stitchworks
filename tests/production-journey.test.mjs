@@ -4,6 +4,8 @@ import './lib/env.mjs';
 import { spawn } from 'node:child_process';
 import { setTimeout as sleep } from 'node:timers/promises';
 import pg from 'pg';
+import path from 'node:path';
+import { parseHTML } from './helpers/dom-inspector.mjs';
 
 const { createClient } = await import('@supabase/supabase-js');
 const URL = process.env.SUPABASE_URL;
@@ -344,6 +346,122 @@ try {
   ok('revised deliverable reaches customer', (await q(`select status from public.production_jobs where id=$1`, [revJobId]))[0]?.status === 'delivered');
   ok('original deliverables remain traceable', (await q(`select count(*)::int n from job_submission_versions where job_id=$1`, [aJobs.patches.id]))[0].n >= 1);
   ok('revision notifications/events recorded', (await q(`select count(*)::int n from workflow_events where entity_id=$1 and event_type='job.delivered'`, [revJobId]))[0].n === 1);
+
+  // ── 0076 + full Support UI journey on a fresh job (Round 53) ──
+  // Fresh job for customer A -> manager_approved, support assigned. Then prove:
+  //  (a) Support detail API returns the APPROVED submission, never a newer draft;
+  //      hides current_submission_id; no draft file; order/account present.
+  //  (b) The rendered /manager/release/ HTML shows the approved submission id,
+  //      files, customer and order -- and NOT the draft id/filename.
+  //  (c) Publish publishes the approved version (not the draft); page refreshes;
+  //      Deliver works; final delivered. Unassigned Support2 cannot read/act.
+  {
+    const reqJ = await submitQuote(ccA, accA.data, 'digitizing', 'PJ UI journey job');
+    const doneJ = await draftSendAccept(reqJ.id, cmgA, ccA, 'digitizing', 'PJ UI journey job');
+    const jobJs = await jobsForOrder(doneJ.orderId);
+    const jobJ = jobJs[jobJs.length - 1];
+    await admin.from('support_case_assignments').insert({ job_id: jobJ.id, staff_profile_id: support.staffProfileId, assigned_by: adminUser.id, assigned_at: new Date().toISOString(), unassigned_at: null, status: 'active' });
+    await prepJob(mgrAClient, jobJ.id);
+    await assign(jobJ.id, leader.staffProfileId, 'leader', cmgA);
+    await assign(jobJ.id, designer.staffProfileId, 'designer', cLeader);
+    await submit(jobJ.id, cDesigner, { note: 'UI pass', uploaderId: designer.id });
+    await review(jobJ.id, cLeader, 'approve');
+    await approve(jobJ.id, cmgA, 'approve');
+
+    const { data: jobJrow } = await admin.from('production_jobs').select('id,approved_submission_id,current_submission_id,status').eq('id', jobJ.id).single();
+    ok('UI job is manager_approved', jobJrow?.status === 'manager_approved', jobJrow?.status);
+    ok('UI job has an approved submission', !!jobJrow?.approved_submission_id);
+
+    // 0076 leak: newer unapproved draft while an approved submission exists.
+    const draftJ = crypto.randomUUID();
+    await admin.from('job_submission_versions').insert({ id: draftJ, job_id: jobJ.id, submitted_by: designer.id, status: 'submitted', created_at: new Date().toISOString() });
+    const draftFileJ = crypto.randomUUID();
+    await admin.from('stored_files').insert({ id: draftFileJ, parent_type: 'job_submission', parent_id: draftJ, file_name: 'UI-DRAFT-LEAK-MARKER.pdf', mime_type: 'application/pdf', size_bytes: 10, visibility: 'staff', bucket: 'job-submissions', object_path: `job_submissions/${draftJ}/UI-DRAFT-LEAK-MARKER.pdf`, purpose: 'work', created_at: new Date().toISOString() });
+    await admin.from('production_jobs').update({ current_submission_id: draftJ }).eq('id', jobJ.id);
+
+    // (a) API contract as Support.
+    const jDetail = await api(`/api/production/jobs/${jobJ.id}/detail`, { cookie: cSupport });
+    ok('UI job detail API 200 as Support', jDetail.status === 200, 'status=' + jDetail.status);
+    ok('Support detail API returns approved submission (not newer draft)', jDetail.body?.submission?.id === jobJrow?.approved_submission_id, 'got=' + jDetail.body?.submission?.id);
+    ok('Support detail API does not return draft submission', jDetail.body?.submission?.id !== draftJ);
+    ok('Support detail API hides current_submission_id (draft id)', jDetail.body?.job?.current_submission_id === null);
+    ok('Support detail API has no draft file leak', !(jDetail.body?.submission?.files ?? []).some((f) => f.file_name === 'UI-DRAFT-LEAK-MARKER.pdf'));
+    ok('Support detail API includes order and account', !!jDetail.body?.order?.id && !!jDetail.body?.account?.id);
+
+    // (b) Rendered page as Support: approved id/files/customer/order; NOT draft.
+        // Fetch the page as TEXT (the api() helper parses JSON and would null out HTML).
+        const pageRes = await fetch(`${BASE}/manager/release/`, { headers: { cookie: cSupport } });
+                const html = await pageRes.text();
+                ok('release page 200 as Support', pageRes.status === 200, 'status=' + pageRes.status);
+    ok('rendered page contains approved submission id', html.includes(String(jobJrow?.approved_submission_id)));
+    ok('rendered page does NOT contain draft submission id', !html.includes(draftJ));
+    ok('rendered page does NOT leak draft file name', !html.includes('UI-DRAFT-LEAK-MARKER.pdf'));
+    ok('rendered page shows customer and order reference', /Customer:/.test(html) && /Order:/.test(html));
+
+    // DOM-level proof: parse the ACTUAL returned HTML (not string inclusion).
+    const doc = parseHTML(html);
+    const articles = doc.querySelectorAll('article[data-job-id]');
+    ok('DOM: real article[data-job-id] cards exist', articles.length > 0, 'count=' + articles.length);
+    const jCard = articles.find((a) => a.getAttribute('data-job-id') === jobJ.id);
+    ok('DOM: jobJ renders as a real article card', !!jCard);
+    if (jCard) {
+      const txt = jCard.textContent || '';
+      ok('DOM: jobJ card shows approved submission id', txt.includes(String(jobJrow?.approved_submission_id)));
+      ok('DOM: jobJ card does NOT show draft submission id', !txt.includes(draftJ));
+      ok('DOM: jobJ card does NOT leak draft file name', !txt.includes('UI-DRAFT-LEAK-MARKER.pdf'));
+      const { data: apprFiles } = await admin.from('stored_files').select('file_name').eq('parent_type', 'job_submission').eq('parent_id', jobJrow?.approved_submission_id);
+      const apprNames = (apprFiles ?? []).map((f) => f.file_name).filter(Boolean);
+      ok('DOM: jobJ approved submission has a file element', apprNames.length > 0 && apprNames.every((n) => txt.includes(n)), apprNames.join(','));
+      const forms = doc.querySelectorAll('form');
+      const publishForJ = forms.filter((f) => f.getAttribute('data-action') === 'publish' && f.getAttribute('data-job-id') === jobJ.id);
+      const deliverForJ = forms.filter((f) => f.getAttribute('data-action') === 'deliver' && f.getAttribute('data-job-id') === jobJ.id);
+      ok('DOM: jobJ has Publish form (manager_approved)', publishForJ.length === 1);
+      ok('DOM: jobJ has no Deliver form yet (not published)', deliverForJ.length === 0);
+      ok('DOM: jobJ card shows customer/order', /Customer:/.test(txt) && /Order:/.test(txt));
+    }
+    // Host-header regression: a spoofed Host must not change rendering (no Host
+    // dependency, no cookie-forwarded self-fetch to a Host-selected origin).
+    const spoofRes = await fetch(`${BASE}/manager/release/`, { headers: { cookie: cSupport, host: 'evil.example.com', 'x-forwarded-host': 'evil.example.com' } });
+    const spoofHtml = await spoofRes.text();
+    ok('DOM/Host: spoofed Host still 200 with real cards', spoofRes.status === 200 && parseHTML(spoofHtml).querySelectorAll('article[data-job-id]').length > 0);
+    ok('DOM/Host: spoofed Host still shows approved content, no draft leak', spoofRes.status === 200 && parseHTML(spoofHtml).querySelectorAll('article[data-job-id]').length > 0 && !spoofHtml.includes('UI-DRAFT-LEAK-MARKER.pdf') && spoofHtml.includes(String(jobJrow?.approved_submission_id)));
+    // Source-level regression: the page no longer derives its destination from Host or forwards the cookie to a Host-selected origin.
+    const fs = await import('node:fs/promises');
+    const src = await fs.readFile(path.resolve(process.cwd(), 'src/pages/manager/release.astro'), 'utf8');
+    ok('DOM/Host: page source has no Host-derived self-fetch / cookie forwarding', !/x-forwarded-proto/.test(src) && !/headers\.get\('host'\)/.test(src) && !/Astro\.url\.origin/.test(src));
+
+    // (c) Publish the APPROVED version (not the draft); page refreshes; Deliver; final.
+    const jPub = await publish(jobJ.id, cSupport);
+    ok('Support publishes UI job (approved version, not draft)', jPub.status === 200 && jPub.body?.result?.status === 'published', JSON.stringify(jPub.body?.result?.status));
+    const pubCheck = await api(`/api/production/jobs/${jobJ.id}/detail`, { cookie: cSupport });
+    ok('published_submission_id == approved (no draft substitution)', pubCheck.body?.job?.published_submission_id === jobJrow?.approved_submission_id, 'published=' + pubCheck.body?.job?.published_submission_id);
+    const pageAfterPubRes = await fetch(`${BASE}/manager/release/`, { headers: { cookie: cSupport } });
+        const pageAfterPub = await pageAfterPubRes.text();
+        ok('page refresh after publish: still 200, no draft marker', pageAfterPubRes.status === 200 && !pageAfterPub.includes('UI-DRAFT-LEAK-MARKER.pdf'));
+
+    // DOM: after publish, jobJ is published -> Deliver form present, Publish form gone.
+    const docPub = parseHTML(pageAfterPub);
+    const formsPub = docPub.querySelectorAll('form');
+    ok('DOM: after publish, jobJ has Deliver form', formsPub.filter((f) => f.getAttribute('data-action') === 'deliver' && f.getAttribute('data-job-id') === jobJ.id).length === 1);
+    ok('DOM: after publish, jobJ has no Publish form', formsPub.filter((f) => f.getAttribute('data-action') === 'publish' && f.getAttribute('data-job-id') === jobJ.id).length === 0);
+
+    const jDel = await deliver(jobJ.id, cSupport);
+    ok('Support delivers UI job', jDel.status === 200 && jDel.body?.result?.status === 'delivered', JSON.stringify(jDel.body?.result?.status));
+    const finalDetail = await api(`/api/production/jobs/${jobJ.id}/detail`, { cookie: cSupport });
+    ok('final detail status == delivered', finalDetail.body?.job?.status === 'delivered', finalDetail.body?.job?.status);
+    const pageFinalRes = await fetch(`${BASE}/manager/release/`, { headers: { cookie: cSupport } });
+        ok('final page 200 after delivery', pageFinalRes.status === 200);
+
+    // Unassigned Support2 cannot read/act on jobJ.
+    const support2 = await mkStaff('support2', ['support']);
+    const cSupport2 = await login(support2.email);
+    const s2Detail = await api(`/api/production/jobs/${jobJ.id}/detail`, { cookie: cSupport2 });
+    ok('unassigned Support cannot read jobJ detail', s2Detail.status === 403 || s2Detail.status === 404, 'status=' + s2Detail.status);
+    const s2Pub = await publish(jobJ.id, cSupport2);
+    ok('unassigned Support cannot publish jobJ', s2Pub.status === 403 || s2Pub.status === 409, 'status=' + s2Pub.status);
+    const s2Del = await deliver(jobJ.id, cSupport2);
+    ok('unassigned Support cannot deliver jobJ', s2Del.status === 403 || s2Del.status === 409, 'status=' + s2Del.status);
+  }
 
   // ── G: identity and authorization matrix ──
   const anon = await api('/api/production/jobs');

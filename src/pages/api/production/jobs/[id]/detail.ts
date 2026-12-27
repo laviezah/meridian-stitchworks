@@ -1,6 +1,6 @@
 import type { APIRoute } from 'astro';
 import { createSupabaseServerClient } from '../../../../../lib/supabase/server';
-import { json, jobId, requireUser, rpcErrorResponse } from '../../../../../lib/api/production';
+import { json, jobId, requireUser } from '../../../../../lib/api/production';
 
 export const prerender = false;
 
@@ -18,5 +18,8 @@ export const GET: APIRoute = async ({ params, cookies, request }) => {
     if (error.code === 'P0002') return json(404, { error: error.message });
     return json(500, { error: error.message });
   }
-  return json(200, { job: data });
+  // Return the rpc jsonb directly. Its shape is:
+  //   { job:{...}, submission:{...} | null, order:{...}, account:{...}, next, assignments, ... }
+  // The Support workspace reads detail.job / detail.submission / detail.order / detail.account.
+  return json(200, data);
 };

@@ -144,7 +144,7 @@ No production code or migration changes (test-only expansion; 0036 already appli
 Implement the documented-but-gated Q5 full-replacement path: immutable `order_relationships` table linking a replacement Order to its original, a canonical no-charge `create_replacement_order` SECURITY DEFINER function that respects the accepted-Quote-Version-to-Order invariant, and all supporting schema changes. Admin or the assigned Manager authorizes; replacement Order created through the canonical accepted-quote path (new quote version, accepted internally, total=0, pricing_mode='replacement'); original Order preserved unchanged.
 
 **Schema & Function (forward-only migrations)**
-- **0030_order_replacement_lineage.sql**: `order_relationships` table (replacement_order_id UNIQUE, original_order_id, replacement_type='full_replacement', reason, authorized_by, created_at; FKs to orders, same-account trigger, RLS for Admin/Manager/Customer). `pricing_mode='replacement'` added to quote_version_items and order_items with zero-amount constraints. `create_replacement_order(p_original_order_id, p_reason, p_actor)` SECURITY DEFINER — creates draft replacement quote version on original quote, copies items as replacement (zero amounts), transitions to sent, accepts internally (bypassing customer actor), creates replacement Order + items (total=0), links via order_relationships, audits. Authorization: actor must be Admin (system role) OR active Manager assigned to the original Order's account.
+- **0030_order_replacement_lineage.sql**: `order_relationships` table (replacement_order_id UNIQUE, original_order_id, replacement_type='full_replacement', reason, authorized_by, created_at; FKs to orders, same-account trigger, RLS for Admin/Manager/Customer). `pricing_mode='replacement'` added to quote_version_items and order_items with zero-amount constraints. `create_replacement_order(p_original_order_id, p_reason, p_actor)` SECURITY DEFINER — creates draft replacement quote version on original quote, copies items as replacement (zero amounts), transitions to sent, accepts internally (bypassing customer actor), creates replacement Order + items (total=0), links via order_relationships, audits. Authorization: actor *** be Admin (system role) OR active Manager assigned to the original Order's account.
 - **0031_fix_replacement_order_draft_flow.sql**: Fix quote_version_items_freeze trigger issue — create replacement quote version as draft, insert items, then transition to sent (draft→sent allowed).
 - **0032_fix_order_unique_quote_version.sql**: Change orders unique constraint from `quote_id` to `quote_version_id` (one Order per accepted version, allowing multiple Orders per quote for replacements).
 - **0033_fix_replacement_authorization.sql**: Fix SECURITY DEFINER authorization — explicit checks against user_role_assignments (admin key) and manager_client_assignments (active assignment for this account), not auth.uid() which reflects the caller's session in a DEFINER context.
@@ -1998,28 +1998,26 @@ migration/deploy/commit.
 - authenticated Designer cannot INSERT
 - authenticated Support cannot INSERT (RLS read-only)
 - authenticated Support cannot UPDATE others' assignments (42501 permission denied)
-- authenticated Support cannot DELETE others' assignments (42501 permission denied)
-- RLS enabled, anon zero privileges, authenticated SELECT-only (no write grants), no write policies
-- Submission integrity: RPC has exactly 2 args (no submission_id parameter), published == approved, no cross-job substitution
 
-**Test hardening:**
-- `expectDenied` now requires exact 42501 (removed generic message match)
-- `expectDeniedAny` rejects 42501 for business-rule cases (expects 22023/22004/23514)
-- Cleanup now removes workflow_events (by entity_id) and notifications (by job_id in payload or event_key)
-- Production journey: removed debug logs, signup 429 handled as external rate-limit (not code failure)
 
-**Support workspace:**
-- Added `/manager/release/` page (requires support role) — shows assignment API, publish/deliver guidance
-- Fixed middleware: added `support` to `/production/` allowed roles (page already allowed support but middleware blocked it)
+---
 
-**Test results after RLS fix:**
-- support-mutation-authz: 42/42 PASS (was 31/31, +11 new RLS/integrity tests)
-- production-journey: 78/78 PASS
-- support-authz: 41/41 PASS
-- rpc-auth-audit: 20/20 PASS
-- npm run check: 0 errors, 0 warnings, 71 hints
-- npm run build: Complete (test project, no prod ref)
+## 24. Round 53 final closure — 0079 helper hardening + real UI rendering + Host regression + full suite (implemented; no commit/push/deploy)
 
-**Pre-existing failures (not caused by this fix):**
-- security-identity-group-members: 12/15 (3 Admin RLS failures on customer_identity_group_members — unrelated table)
-- signup-e2e: 19/29 (10 failures all 429 email rate limits — external Supabase/Resend service)
+**Review blockers/hardening, all addressed (meridian-test only):**
+1. **0079 — hardened `support_authorized_jobs()`.** Forward-only migration makes the SECURITY DEFINER function enforce an active Support role AND an active staff profile INSIDE the function before returning either assigned or historical jobs (not relying on the HTTP API role check — direct RPC is secure independently). Historical action events are filtered to `actor_profile_id = auth.uid()`, `entity_type = 'production_job'`, `event_type in ('job.published','job.delivered')`, so a Support user sees only their own permitted publish/deliver history, never arbitrary events. New `tests/support-jobs-helper-authz.test.mjs` (direct RPC) proves: active assigned Support retrieves assigned+acted-on jobs; active Support sees permitted action history but NOT a non-production_job event or an unrelated job; revoked Support, non-Support authenticated, and anonymous all get 42501 (cannot retrieve/execute). 11/11.
+2. **Real HTML rendering in the Support page.** New `src/components/SupportCaseCard.astro` renders each case as a real `article[data-job-id]` with an approved-submission section + file list and Publish/Deliver forms (`data-action`/`data-job-id`) via Astro components — not an interpolated string. `release.astro` now fetches the queue and details by calling the same SECURITY DEFINER RPCs directly with the server client. `jobs.ts` support branch maps 42501 (deactivated/inactive support) to an empty queue instead of a 500.
+3. **Host-header self-fetch removed.** No HTTP self-request, no Host-derived destination, no cookie forwarding to a Host-selected origin. Regression: a spoofed `Host`/`x-forwarded-host` still returns 200 with real cards + approved content (no draft leak), and a source-level check asserts no `x-forwarded-proto`/`headers.get('host')`/`Astro.url.origin` self-fetch remains.
+4. **DOM-level tests.** The journey parses the actual returned HTML: real `article[data-job-id]` cards exist; the jobJ card shows the approved submission id + its file and NOT the newer draft id/file; a Publish form exists for the manager_approved job and no Deliver form yet; after publish a Deliver form appears and the Publish form is gone (status-dependent actions correct); customer/order present.
+
+**Test results (meridian-test only):**
+- production-journey: 114/114 (100 prior + 14 new DOM/Host assertions)
+- support-jobs-helper-authz (0079 direct RPC): 11/11
+- support-mutation-authz: 69/69
+- rpc-auth-audit: 20/20
+- route-middleware: 11/11
+- `npm run check`: 0 errors / 0 warnings (71 hints); build Complete.
+
+**`apply_mig.mjs`:** checked — it is a 28-line, guarded test-project-only migration runner (refuses non-test, does not touch the ledger) and the only migration-apply path (no package.json/scripts equivalent). It is deliberate tooling, not temporary junk, so it is retained; say the word if you want it removed.
+
+**Outstanding (Owner decision, unchanged):** who may create/revoke Support assignments is still undecided; `support_case_assignments` remains authenticated-read-only. 0079 is not deployed to production. No commit/push/deploy; test/dev only.

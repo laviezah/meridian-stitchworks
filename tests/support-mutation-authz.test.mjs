@@ -34,24 +34,19 @@ async function expectDenied(label, client, fn, args) {
   else if (!isAuthzDenial) console.log('      -> ERROR but not 42501 authz denial: ' + error.code + ' / ' + error.message);
 }
 
-// Denial that accepts any error code (for business-logic rejections that
-// return 22023 rather than 42501 authz errors). Accepts 22023 specifically
-// for the before-Leader-review and before-publication cases.
-async function expectDeniedAny(label, client, fn, args) {
+// Denial that accepts an explicitly expected business-rule SQLSTATE code.
+// The test passes the expected code(s) as a third argument; if omitted, defaults
+// to the business-rule set {22023, 22004, 23514}. Does NOT accept 42501 (authz
+// denial) and does NOT accept arbitrary errors.
+async function expectDeniedAny(label, client, fn, args, expectedCodes) {
   const { data, error } = await client.rpc(fn, args);
-  // Accept 22023 (invalid_parameter_value / business rule) OR any other error
-  // that is not an authorization bypass (42501 would be unexpected here).
-  // The key assertion: it was NOT allowed (some error occurred) and it was
-  // NOT a 42501 (which would mean an authz path, not a business rule).
-  const isBusinessRuleDenial = error && (error.code === '22023' || error.code === '22004' || error.code === '23514');
-  rec(label, true, !!error && !isAuthzDenialCheck(error));
+  const codes = expectedCodes || ['22023', '22004', '23514'];
+  const isBusinessRuleDenial = error && codes.includes(error.code);
+  const isAuthzDenial = error && error.code === '42501';
+  rec(label, true, !!error && isBusinessRuleDenial && !isAuthzDenial);
   if (!error) console.log('      -> ALLOWED (unexpected): ' + JSON.stringify(data));
-  else if (error.code === '42501') console.log('      -> 42501 authz denial (unexpected for business-rule case): ' + error.message);
-}
-
-// Helper: true if the error is a 42501 authz denial
-function isAuthzDenialCheck(error) {
-  return error && error.code === '42501';
+  else if (isAuthzDenial) console.log('      -> 42501 authz denial (unexpected for business-rule case): ' + error.message);
+  else if (!isBusinessRuleDenial) console.log('      -> ERROR code ' + error.code + ' not in expected [' + codes.join(',') + ']: ' + error.message);
 }
 async function expectAllowed(label, client, fn, args, wantStatus) {
   const { data, error } = await client.rpc(fn, args);
@@ -198,8 +193,10 @@ async function seed() {
     { job_id: jobIds.pubB, staff_profile_id: staff.supWrong, assigned_by: pid.custB, assigned_at: now(), unassigned_at: null, status: 'active' },
     { job_id: jobIds.notlead, staff_profile_id: staff.supOther, assigned_by: pid.custA, assigned_at: now(), unassigned_at: null, status: 'active' },
     { job_id: jobIds.pub, staff_profile_id: staff.supRev, assigned_by: pid.custA, assigned_at: now(), unassigned_at: null, status: 'active' },
-    { job_id: jobIds.pub, staff_profile_id: staff.supInact, assigned_by: pid.custA, assigned_at: now(), unassigned_at: null, status: 'inactive' },
-  ]);
+        // supInact: ACTIVE assignment but INACTIVE staff profile — isolates the profile check
+        // from the assignment-status check (inactive assignment is tested separately via supA).
+        { job_id: jobIds.pub, staff_profile_id: staff.supInact, assigned_by: pid.custA, assigned_at: now(), unassigned_at: null, status: 'active' },
+      ]);
   created.supportCaseIds = scaResult.map(r => r.id);
 
   // job_assignments: supDes->pub (Designer only — no support_case_assignment, must be denied)
@@ -239,37 +236,40 @@ async function cleanup(c) {
   if (jobIds.length) await del('job_submission_versions', 'job_id', jobIds, true);
   if (jobIds.length) await del('job_assignments', 'job_id', jobIds, true);
   if (supportCaseIds.length) await del('support_case_assignments', 'id', supportCaseIds, true);
-  // Workflow events created during the test (keyed by entity_id = job_id) must be removed.
-  if (jobIds.length) {
-    const evCheck = await supaAdmin.from('workflow_events').select('id').in('entity_id', jobIds);
-    if (evCheck.data?.length) await del('workflow_events', 'id', evCheck.data.map(e => e.id), true);
-  }
-  // Notifications created during the test: clean by job_id in payload when possible,
-  // and by event_key for the r52 job events. If notifications has a job_id column, use it.
-  if (jobIds.length) {
-    // Try direct job_id column first
-    try {
-      const nCheck = await supaAdmin.from('notifications').select('id').eq('job_id', jobIds[0]).limit(1);
-      if (nCheck.data?.length) {
-        const nids = await supaAdmin.from('notifications').select('id').in('job_id', jobIds);
-        if (nids.data?.length) await del('notifications', 'id', nids.data.map(n => n.id), true);
-      }
-    } catch (_) { /* no job_id column; fall through */ }
-    // Fallback: clean notifications whose payload contains any fixture job_id
-    try {
-      const nCheck2 = await supaAdmin.from('notifications').select('id').not('payload', 'cs', {});
-      // payload jsonb; use a broad query then filter client-side
-      const { data: allN } = await supaAdmin.from('notifications').select('id, payload');
-      if (allN) {
-        const jobIdSet = new Set(jobIds);
-        const toDelete = allN.filter(n => {
-          const p = n.payload;
-          return p && (p.job_id && jobIdSet.has(p.job_id) || p.order_id && ch.orderIds && jobIdSet.has(p.job_id));
-        }).map(n => n.id);
-        if (toDelete.length) await del('notifications', 'id', toDelete, true);
-      }
-    } catch (_) { /* skip notification cleanup if payload approach fails */ }
-  }
+  // Workflow events and notifications created during the test must be removed AND
+    // verified to zero. No swallowed errors: any delete/verify failure throws.
+    if (jobIds.length) {
+      // workflow_events keyed by entity_id = job_id
+      const evDel = await supaAdmin.from('workflow_events').delete().in('entity_id', jobIds).select('id');
+      if (evDel.error) throw new Error(`cleanup workflow_events delete: ${evDel.error.message}`);
+      const evLeft = await supaAdmin.from('workflow_events').select('id').in('entity_id', jobIds);
+      if (evLeft.error) throw new Error(`cleanup workflow_events verify: ${evLeft.error.message}`);
+      if ((evLeft.data || []).length !== 0) throw new Error(`CLEANUP INCOMPLETE: workflow_events still present: ${(evLeft.data || []).length}`);
+      // notifications tied to the fixture jobs (no job_id column; match by payload jsonb).
+            // Delete strictly, then verify zero remaining. No swallowed errors.
+            const allN = await supaAdmin.from('notifications').select('id, payload');
+            if (allN.error) throw new Error(`cleanup notifications select: ${allN.error.message}`);
+            const jobIdSet = new Set(jobIds);
+            const orderIdSet = new Set(orderIds);
+            const toDelete = (allN.data || []).filter(n => {
+              const p = n.payload;
+              if (!p || typeof p !== 'object') return false;
+              return (p.job_id && jobIdSet.has(p.job_id)) || (p.order_id && orderIdSet.has(p.order_id));
+            }).map(n => n.id);
+            if (toDelete.length) {
+              const d = await supaAdmin.from('notifications').delete().in('id', toDelete).select('id');
+              if (d.error) throw new Error(`cleanup notifications delete: ${d.error.message}`);
+            }
+            // Verify zero notifications referencing fixture jobs/orders remain.
+            const rem = await supaAdmin.from('notifications').select('id, payload');
+            if (rem.error) throw new Error(`cleanup notifications verify: ${rem.error.message}`);
+            const remaining = (rem.data || []).filter(n => {
+              const p = n.payload;
+              if (!p || typeof p !== 'object') return false;
+              return (p.job_id && jobIdSet.has(p.job_id)) || (p.order_id && orderIdSet.has(p.order_id));
+            });
+            if (remaining.length !== 0) throw new Error(`CLEANUP INCOMPLETE: notifications still referencing fixture jobs/orders: ${remaining.length}`);
+    }
   if (jobIds.length) await del('production_jobs', 'id', jobIds, true);
   if (oiIds.length) await del('order_items', 'id', oiIds, true);
   if (qviIds.length) await del('quote_version_items', 'id', qviIds, true);
@@ -486,7 +486,8 @@ async function main() {
         job_id: jobIds.pub, staff_profile_id: pids.supA, assigned_by: pids.custA,
         assigned_at: now(), unassigned_at: null, status: 'active',
       }).select();
-      rec('anon cannot INSERT into support_case_assignments', true, !!anonInsertRes.error);
+      rec('anon cannot INSERT into support_case_assignments (42501 permission denied)',
+          true, anonInsertRes.error?.code === '42501');
 
       // Direct DB test: an authenticated non-Support user cannot insert
       const desClient = c.des1;
@@ -494,14 +495,16 @@ async function main() {
         job_id: jobIds.pub, staff_profile_id: pids.supA, assigned_by: pids.custA,
         assigned_at: now(), unassigned_at: null, status: 'active',
       }).select();
-      rec('authenticated Designer cannot INSERT into support_case_assignments', true, !!desInsertRes.error);
+      rec('authenticated Designer cannot INSERT into support_case_assignments (42501 permission denied)',
+          true, desInsertRes.error?.code === '42501');
 
       // Direct DB test: an authenticated Support user cannot insert (read-only RLS)
       const supInsertRes = await c.supA.from('support_case_assignments').insert({
         job_id: jobIds.pub, staff_profile_id: pids.supA, assigned_by: pids.custA,
         assigned_at: now(), unassigned_at: null, status: 'active',
       }).select();
-      rec('authenticated Support cannot INSERT into support_case_assignments (RLS read-only)', true, !!supInsertRes.error);
+      rec('authenticated Support cannot INSERT into support_case_assignments (42501 permission denied)',
+          true, supInsertRes.error?.code === '42501');
 
       // Direct DB test: authenticated user cannot update another user's assignment
       // (expect 42501 permission denied — no UPDATE grant; RLS would also block)
@@ -513,14 +516,162 @@ async function main() {
           true, supUpdateRes.error?.code === '42501');
 
       // Direct DB test: authenticated user cannot delete another user's assignment
-      // (expect 42501 permission denied — no DELETE grant)
-      const supDeleteRes = await c.supA.from('support_case_assignments')
-        .delete()
-        .eq('staff_profile_id', pids.supWrong)
-        .select();
-      rec('authenticated Support cannot DELETE others\' assignments (42501 permission denied)',
-          true, supDeleteRes.error?.code === '42501');
-  await db.end();
+            // (expect 42501 permission denied — no DELETE grant)
+            const supDeleteRes = await c.supA.from('support_case_assignments')
+              .delete()
+              .eq('staff_profile_id', pids.supWrong)
+              .select();
+            rec('authenticated Support cannot DELETE others\' assignments (42501 permission denied)',
+                true, supDeleteRes.error?.code === '42501');
+
+            // ── RLS SELECT isolation (migration 0074): active Support role + active/unassigned only ──
+            // Fetch supA's assignment on pub (id, staff_profile_id) via admin for precise targeting.
+            const { data: supAOnPub, error: sAerr } = await supaAdmin.from('support_case_assignments')
+              .select('id, staff_profile_id, status, unassigned_at')
+              .eq('job_id', jobIds.pub)
+              .eq('staff_profile_id', created.staff.supA)
+              .eq('status', 'active')
+                            .is('unassigned_at', null)
+                            .maybeSingle();
+            rec('seed: supA has active unassigned assignment on pub', true, !!supAOnPub);
+            if (sAerr) throw new Error(`lookup supA SCA: ${sAerr.message}`);
+
+            // supA (assigned active Support) CAN read their own assignment.
+                        const supARead = await c.supA.from('support_case_assignments')
+                          .select('id, staff_profile_id').eq('id', supAOnPub.id).maybeSingle();
+                        rec('Support with active assignment CAN read own assignment', true, !!supARead.data);
+
+                        // Another Support user (supOther, assigned to a different job) CANNOT read supA's row.
+                        const supOtherRead = await c.supOther.from('support_case_assignments')
+                          .select('id').eq('id', supAOnPub.id).maybeSingle();
+                        rec('Support user CANNOT read another Support user\'s assignment', false, !!supOtherRead.data);
+
+                        // Non-Support staff (des1, Designer/prod) CANNOT read any support_case_assignments row.
+                        const desRead = await c.des1.from('support_case_assignments')
+                          .select('id').eq('id', supAOnPub.id).maybeSingle();
+                        rec('Non-Support staff CANNOT read support_case_assignments', false, !!desRead.data);
+
+                        // Revoked Support role (supRev) CANNOT read their OWN assignment.
+                        // supRev has an ACTIVE unassigned SCA on pub; only the revoked Support role blocks it.
+                        const supRevOwn = await supaAdmin.from('support_case_assignments')
+                          .select('id').eq('job_id', jobIds.pub).eq('staff_profile_id', created.staff.supRev)
+                          .eq('status', 'active').is('unassigned_at', null).maybeSingle();
+                        rec('seed: supRev has own active assignment on pub', true, !!supRevOwn?.data);
+                        const supRevRead = await c.supRev.from('support_case_assignments')
+                          .select('id').eq('id', supRevOwn.data.id).maybeSingle();
+                        rec('Revoked Support role CANNOT read own assignment (policy requires active Support role)', false, !!supRevRead.data);
+
+                        // Inactive staff profile (supInact) CANNOT read their OWN assignment.
+                        // supInact has an ACTIVE unassigned SCA on pub; only the inactive profile blocks it.
+                        const supInactOwn = await supaAdmin.from('support_case_assignments')
+                          .select('id').eq('job_id', jobIds.pub).eq('staff_profile_id', created.staff.supInact)
+                          .eq('status', 'active').is('unassigned_at', null).maybeSingle();
+                        rec('seed: supInact has own active assignment on pub', true, !!supInactOwn?.data);
+                        const supInactRead = await c.supInact.from('support_case_assignments')
+                          .select('id').eq('id', supInactOwn.data.id).maybeSingle();
+                        rec('Inactive staff profile CANNOT read own assignment (policy requires active profile)', false, !!supInactRead.data);
+
+            // Unassigned assignment (admin inserts SCA for supA on appr with unassigned_at NOT NULL, status active)
+            // CANNOT be read by supA (policy requires unassigned_at IS NULL).
+            const { data: unassignedSca, error: uScaErr } = await supaAdmin.from('support_case_assignments')
+              .insert({
+                job_id: jobIds.appr, staff_profile_id: created.staff.supA, assigned_by: pids.custA,
+                assigned_at: now(), unassigned_at: now(), unassigned_reason: 'test-unassigned', status: 'active',
+              }).select('id, status, unassigned_at').maybeSingle();
+            if (uScaErr) throw new Error(`insert unassigned SCA: ${uScaErr.message}`);
+            const supAReadUnassigned = await c.supA.from('support_case_assignments')
+              .select('id').eq('id', unassignedSca.id).maybeSingle();
+            rec('Unassigned assignment CANNOT be read (policy requires unassigned_at IS NULL)', false, !!supAReadUnassigned.data);
+            // Track for cleanup
+            created.supportCaseIds.push(unassignedSca.id);
+
+            // Inactive assignment (status='inactive') CANNOT be read even by the assignee
+            // (supInact is also inactive staff; to test inactive-status with an ACTIVE user,
+            // insert an inactive SCA for supA on appr and have supA read it).
+            const { data: inactiveSca, error: iScaErr } = await supaAdmin.from('support_case_assignments')
+              .insert({
+                job_id: jobIds.appr, staff_profile_id: created.staff.supA, assigned_by: pids.custA,
+                assigned_at: now(), unassigned_at: null, status: 'inactive',
+              }).select('id, status').maybeSingle();
+            if (iScaErr) throw new Error(`insert inactive SCA: ${iScaErr.message}`);
+            const supAReadInactive = await c.supA.from('support_case_assignments')
+              .select('id').eq('id', inactiveSca.id).maybeSingle();
+            rec('Inactive assignment CANNOT be read (policy requires status=active)', false, !!supAReadInactive.data);
+            created.supportCaseIds.push(inactiveSca.id);
+
+            // ── job_detail authorization for Support (migration 0074) ──
+            // supA (assigned active Support on pub) CAN retrieve job_detail(pub).
+            const detailSupA = await c.supA.rpc('job_detail', { p_job_id: jobIds.pub });
+            rec('Assigned Support CAN retrieve job_detail(pub)', true, !detailSupA.error && !!detailSupA.data?.job?.id);
+            if (detailSupA.error) console.log('      -> detail error: ' + detailSupA.error.code + ' / ' + detailSupA.error.message);
+            // Verify Support sees the exact approved submission (not null when current_submission_id set)
+            rec('Support detail shows approved submission id (and hides current draft id)', true, detailSupA.data?.submission?.id === created.chain.svIds.pub && detailSupA.data?.job?.current_submission_id === null);
+            rec('Support detail does NOT expose null approved submission (pub has approved)', true, detailSupA.data?.job?.approved_submission_id === created.chain.svIds.pub);
+
+            // supUn (unassigned Support) CANNOT retrieve job_detail(pub).
+            const detailSupUn = await c.supUn.rpc('job_detail', { p_job_id: jobIds.pub });
+            rec('Unassigned Support CANNOT retrieve job_detail(pub)', true, detailSupUn.error?.code === '42501');
+
+            // supRev (revoked Support role) CANNOT retrieve job_detail(pub).
+            const detailSupRev = await c.supRev.rpc('job_detail', { p_job_id: jobIds.pub });
+            rec('Revoked Support CANNOT retrieve job_detail(pub)', true, detailSupRev.error?.code === '42501');
+
+            // supOther (assigned to a different job) CANNOT retrieve pub detail.
+            const detailSupOther = await c.supOther.rpc('job_detail', { p_job_id: jobIds.pub });
+            rec('Support on different case CANNOT retrieve pub job_detail', true, detailSupOther.error?.code === '42501');
+
+            // des1 (Designer, non-Support) CANNOT retrieve pub via a Support assignment.
+            // Insert an SCA for des1 on appr (where des1 is not otherwise authorized), then test job_detail(appr).
+            const { data: des1Sca, error: dScaErr } = await supaAdmin.from('support_case_assignments')
+              .insert({
+                job_id: jobIds.appr, staff_profile_id: created.staff.des1, assigned_by: pids.custA,
+                                assigned_at: now(), unassigned_at: null, status: 'active',
+              }).select('id').maybeSingle();
+            if (dScaErr) throw new Error(`insert des1 SCA: ${dScaErr.message}`);
+            created.supportCaseIds.push(des1Sca.id);
+            const detailDes1 = await c.des1.rpc('job_detail', { p_job_id: jobIds.appr });
+            rec('Non-Support with Support assignment CANNOT retrieve job_detail (no Support role)', true, detailDes1.error?.code === '42501');
+            // des1 is the submitter of appr but job_detail does not grant by submitter; ensure no access.
+                        rec('Non-Support submitter without assignment/job_assignment CANNOT retrieve job_detail(appr)', true, detailDes1.error?.code === '42501');
+
+                        // ── Adversarial: Support must see the APPROVED submission, never a newer unapproved draft (0076) ──
+                        // pub is manager_approved with approved_submission_id = svIds.pub.
+                        // Create a NEWER unapproved submission (svDraft) on pub with a distinct file,
+                        // and set current_submission_id = svDraft (newer draft) while approved stays svIds.pub.
+                        const svDraft = rid();
+                        await ins('job_submission_versions', [{ id: svDraft, job_id: jobIds.pub, submitted_by: pids.des1, status: 'submitted', created_at: now() }]);
+                        // Add a file to the draft so it's distinguishable.
+                        const draftFile = rid();
+                        await ins('stored_files', [{ id: draftFile, parent_type: 'job_submission', parent_id: svDraft, file_name: 'DRAFT-does-not-leak.pdf', mime_type: 'application/pdf', size_bytes: 10, visibility: 'staff', bucket: 'job-submissions', object_path: `job_submissions/${svDraft}/DRAFT-does-not-leak.pdf`, purpose: 'work', created_at: now() }]);
+                        // Point current_submission_id at the draft; keep approved at svIds.pub.
+                        await supaAdmin.from('production_jobs').update({ current_submission_id: svDraft, approved_submission_id: created.chain.svIds.pub }).eq('id', jobIds.pub);
+
+                        const supADetail = await c.supA.rpc('job_detail', { p_job_id: jobIds.pub });
+                        rec('Assigned Support CAN retrieve job_detail(pub) with draft present', true, !supADetail.error && !!supADetail.data?.job?.id);
+                        rec('Support receives the APPROVED submission (not the newer draft)', true, supADetail.data?.submission?.id === created.chain.svIds.pub);
+                                                rec('Support submission is NOT the unapproved draft', false, supADetail.data?.submission?.id === svDraft);
+                                                rec('Support does NOT see draft file (no draft file names leak)', false, (supADetail.data?.submission?.files ?? []).some((f) => f.file_name === 'DRAFT-does-not-leak.pdf'));
+                                                rec('Support job object hides current_submission_id (draft identifier)', true, supADetail.data?.job?.current_submission_id === null);
+                                                rec('Support job object still shows approved_submission_id', true, supADetail.data?.job?.approved_submission_id === created.chain.svIds.pub);
+
+                        // Job with NO approved submission: Support must see no submission and no draft files.
+                                                // Use appr (leader_checked). Force approved_submission_id = null (no approved) with a
+                                                // current draft, so Support must NOT return the draft and must return no submission.
+                                                const apprDraft = rid();
+                                                await ins('job_submission_versions', [{ id: apprDraft, job_id: jobIds.appr, submitted_by: pids.des1, status: 'submitted', created_at: now() }]);
+                                                await supaAdmin.from('production_jobs').update({ current_submission_id: apprDraft, approved_submission_id: null }).eq('id', jobIds.appr);
+                                                // Assign supA to appr via admin SCA.
+                        const { data: supAOnAppr, error: aApprErr } = await supaAdmin.from('support_case_assignments')
+                          .insert({ job_id: jobIds.appr, staff_profile_id: created.staff.supA, assigned_by: pids.custA, assigned_at: now(), unassigned_at: null, status: 'active' })
+                          .select('id').maybeSingle();
+                        if (aApprErr) throw new Error(`insert supA SCA on appr: ${aApprErr.message}`);
+                        created.supportCaseIds.push(supAOnAppr.id);
+                        const supADetailNoAppr = await c.supA.rpc('job_detail', { p_job_id: jobIds.appr });
+                        rec('Assigned Support CAN retrieve job_detail(appr) with no approved submission', true, !supADetailNoAppr.error && !!supADetailNoAppr.data?.job?.id);
+                        rec('Support sees NO submission when approved_submission_id is null', true, supADetailNoAppr.data?.submission === null || supADetailNoAppr.data?.submission == null);
+                        rec('Support job object hides current_submission_id when no approved', true, supADetailNoAppr.data?.job?.current_submission_id === null);
+
+                        await db.end();
 
   console.log(`\nSUMMARY: ${results.filter((r) => r.pass).length}/${results.length} passed.`);
 }
