@@ -109,6 +109,13 @@ create policy senior_sales_assignments_select_manager on public.senior_sales_ass
     )
   );
 
+-- A staff member may read their own staff profile row. Without this, the
+-- senior_sales_assignments SELECT policy (which joins staff_profiles) evaluates
+-- its subquery under RLS and returns no rows for support/senior_sales users.
+create policy staff_profiles_select_self on public.staff_profiles
+  for select to authenticated
+  using (profile_id = auth.uid());
+
 create policy senior_sales_assignments_select_admin on public.senior_sales_assignments
   for select to authenticated
   using (public.is_admin());
@@ -540,11 +547,10 @@ begin
         on ura.profile_id = mca.manager_profile_id and ura.revoked_at is null
       join public.system_roles sr
         on sr.id = ura.role_id and sr.key = 'manager'
-      join public.quote_requests qr on qr.id = mca.account_id
       where mca.status = 'active'
         and mca.ended_at is null
         and ura.profile_id = auth.uid()
-        and qr.id = p_request_id
+        and mca.account_id = (select qr.account_id from public.quote_requests qr where qr.id = p_request_id)
     ) then
       raise exception 'Not authorized to assign this Quote Request.' using errcode = '42501';
     end if;
@@ -725,7 +731,7 @@ begin
     raise exception 'Active Support staff role required.' using errcode = '42501';
   end if;
 
-  select coalesce(jsonb_agg(row order by qr.created_at desc), '[]'::jsonb)
+  select coalesce(jsonb_agg(t.row order by (t.row->>'created_at')::timestamptz desc), '[]'::jsonb)
   into v_rows
   from (
     select jsonb_build_object(

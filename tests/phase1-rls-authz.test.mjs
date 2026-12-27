@@ -1,6 +1,6 @@
 // Phase 1 authorization integration suite (test project only).
-// Verifies real DB/RPC/RLS behavior for role provisioning inputs, Senior Sales
-// assignment isolation and the shared Support claim queue. No page visibility.
+// Verifies real DB/RPC/RLS behavior for Senior Sales assignment isolation,
+// the shared Support queue, and existing production-job scope. No page visibility.
 import './lib/env.mjs';
 import { createClient } from '@supabase/supabase-js';
 
@@ -14,18 +14,10 @@ const rid = () => crypto.randomUUID();
 const now = () => new Date().toISOString();
 
 const results = [];
-function rec(name, expected, got) {
-  results.push({ name, expected, got, pass: expected === got });
-  console.log(`${expected === got ? 'PASS' : 'FAIL'}  ${name}  (expected=${JSON.stringify(expected)} got=${JSON.stringify(got)})`);
+function rec(name, pass, detail) {
+  results.push({ name, pass: pass === true, detail });
+  console.log(`${pass === true ? 'PASS' : 'FAIL'}  ${name}  (${detail ?? ''})`);
 }
-const ok = async (name, fn) => {
-  try {
-    const got = await fn();
-    rec(name, true, got ?? true);
-  } catch (e) {
-    rec(name, true, `THREW: ${e.message}`);
-  }
-};
 
 async function ins(table, rows) {
   const { data, error } = await supaAdmin.from(table).insert(rows).select();
@@ -36,18 +28,19 @@ async function ins(table, rows) {
 async function mkUser(email) {
   const { error } = await supaAdmin.auth.admin.createUser({ email, password: 'TestPass123!', email_confirm: true });
   if (error && !/already/i.test(error.message)) throw new Error(`createUser ${email}: ${error.message}`);
-  const { data } = await supaAdmin.auth.admin.listUsers({ page: 1, perPage: 100 });
-  const u = (data?.users || []).find((x) => x.email === email);
-  if (!u) throw new Error(`user not found: ${email}`);
-  return u;
+  for (let i = 0; i < 25; i++) {
+    const { data } = await supaAdmin.auth.admin.listUsers({ page: 1, perPage: 100 });
+    const u = (data?.users || []).find((x) => x.email === email);
+    if (u) return u;
+    await new Promise((r) => setTimeout(r, 200));
+  }
+  throw new Error(`user not found: ${email}`);
 }
 
 async function ensureProfile(email) {
   const { data } = await supaAdmin.from('profiles').select('id').eq('email', email).maybeSingle();
   if (data?.id) return data.id;
-  const { data: list } = await supaAdmin.auth.admin.listUsers({ page: 1, perPage: 100 });
-  const u = (list?.users || []).find((x) => x.email === email);
-  if (!u) throw new Error(`no auth user: ${email}`);
+  const u = await mkUser(email);
   const { data: p, error } = await supaAdmin.from('profiles').insert({ id: u.id, email }).select('id').maybeSingle();
   if (error) throw new Error(`ensureProfile ${email}: ${error.message}`);
   if (!p?.id) throw new Error(`ensureProfile ${email}: no id`);
@@ -72,7 +65,13 @@ async function roleId(key) {
   return data[0].id;
 }
 
-const c = {}; // created ids
+async function adminRows(table, column, value) {
+  const { data, error } = await supaAdmin.from(table).select('*').eq(column, value);
+  if (error) throw new Error(`select ${table}: ${error.message}`);
+  return data ?? [];
+}
+
+const c = {};
 
 async function seed() {
   const users = {
@@ -93,7 +92,6 @@ async function seed() {
 
   c.acct = rid();
   c.qrid = rid();
-  c.mgrProfile = c.pids.mgr;
   await ins('customer_accounts', [{ id: c.acct, name: `Phase1 ${T}`, status: 'active', created_at: now(), updated_at: now() }]);
   await ins('manager_client_assignments', [{
     account_id: c.acct, manager_profile_id: c.pids.mgr, status: 'active',
@@ -105,16 +103,14 @@ async function seed() {
   }]);
 
   const staff = {};
-  for (const k of ['ss1', 'ss2', 'sup1', 'sup2', 'mgr', 'admin', 'prod', 'cust', 'inact', 'revoked']) {
-    staff[k] = rid();
-  }
+  for (const k of ['ss1', 'ss2', 'sup1', 'sup2', 'mgr', 'admin', 'prod', 'cust', 'inact', 'revoked']) staff[k] = rid();
   c.staff = staff;
   await ins('staff_profiles', Object.entries(staff).map(([k, id]) => ({
-    id, profile_id: c.pids[k], display_name: k.toUpperCase(), status: k === 'inact' ? 'inactive' : 'active',
-    created_at: now(), updated_at: now(),
+    id, profile_id: c.pids[k], display_name: k.toUpperCase(),
+    status: k === 'inact' ? 'inactive' : 'active', created_at: now(), updated_at: now(),
   })));
 
-  const assigns = [
+  await ins('user_role_assignments', [
     { profile_id: c.pids.ss1, role_id: ssRole, granted_at: now(), revoked_at: null },
     { profile_id: c.pids.ss2, role_id: ssRole, granted_at: now(), revoked_at: null },
     { profile_id: c.pids.sup1, role_id: supportRole, granted_at: now(), revoked_at: null },
@@ -123,10 +119,9 @@ async function seed() {
     { profile_id: c.pids.admin, role_id: adminRole, granted_at: now(), revoked_at: null },
     { profile_id: c.pids.inact, role_id: supportRole, granted_at: now(), revoked_at: null },
     { profile_id: c.pids.revoked, role_id: supportRole, granted_at: now(), revoked_at: now() },
-  ];
-  await ins('user_role_assignments', assigns);
+  ]);
 
-  // Regression: a full quote -> order -> job chain assigned to support1.
+  // Regression chain: quote -> order -> job assigned to support1.
   c.quoteId = rid();
   c.quoteVersionId = rid();
   c.orderId = rid();
@@ -166,20 +161,23 @@ async function seed() {
 }
 
 async function cleanup() {
-  const del = async (table, col, ids) => {
-    const { error } = await supaAdmin.from(table).delete().in(col, ids);
+  const del = async (table, column, ids) => {
+    const { error } = await supaAdmin.from(table).delete().in(column, ids);
     if (error) console.error(`cleanup ${table}: ${error.message}`);
   };
-  if (c.assignmentIds?.length) await del('senior_sales_assignments', 'account_id', [c.acct]);
-  if (c.supportAssignmentIds?.length) await del('support_case_assignments', 'quote_request_id', [c.qrid]);
-  if (c.jobId) await del('production_jobs', 'id', [c.jobId]);
-  if (c.qrid) await del('quote_requests', 'id', [c.qrid]);
-  if (c.acct) await del('customer_accounts', 'id', [c.acct]);
-  if (c.userIds?.length) {
-    for (const id of c.userIds) {
-      await supaAdmin.auth.admin.deleteUser(id).catch(() => {});
-    }
+  if (c.orderId) await del('orders', 'id', [c.orderId]);
+  if (c.jobId) {
+    await del('job_assignments', 'job_id', [c.jobId]);
+    await del('production_jobs', 'id', [c.jobId]);
   }
+  if (c.qviId) await del('quote_version_items', 'id', [c.qviId]);
+  if (c.quoteVersionId) await del('quote_versions', 'id', [c.quoteVersionId]);
+  if (c.quoteId) await del('quotes', 'id', [c.quoteId]);
+  if (c.qrid) await del('quote_requests', 'id', [c.qrid]);
+  if (c.supportRequestId) await del('support_case_assignments', 'quote_request_id', [c.supportRequestId]);
+  if (c.salesAssignmentIds?.length) await del('senior_sales_assignments', 'account_id', [c.acct]);
+  if (c.acct) await del('customer_accounts', 'id', [c.acct]);
+  if (c.userIds?.length) for (const id of c.userIds) await supaAdmin.auth.admin.deleteUser(id).catch(() => {});
 }
 
 async function main() {
@@ -189,28 +187,27 @@ async function main() {
   const sup1 = await asClient(U('sup1'));
   const sup2 = await asClient(U('sup2'));
   const mgr = await asClient(U('mgr'));
-  const admin = await asClient(U('admin'));
   const inact = await asClient(U('inact'));
   const revoked = await asClient(U('revoked'));
 
-  // ── Senior Sales: manager assigns primary; SS sees it, other SS does not ──
+  // ── Senior Sales assignment: primary, visibility, isolation ──
   const assign = await mgr.rpc('senior_sales_assign_account', {
-    p_account_id: c.acct,
-    p_staff_profile_id: c.staff.ss1,
-    p_assignment_type: 'primary',
-    p_reason: 'phase1 test',
+    p_account_id: c.acct, p_staff_profile_id: c.staff.ss1,
+    p_assignment_type: 'primary', p_reason: 'phase1 test',
   });
-  rec('manager assigns primary SS owner', assign.error === null && assign.data?.ok === true, assign.error?.message ?? assign.data);
+  rec('manager assigns primary SS owner', assign.error === null && assign.data?.ok === true,
+    assign.error?.message ?? String(assign.data?.ok));
 
-  const visible = await ss1.from('senior_sales_assignments').select('account_id').eq('status', 'active');
-  rec('assigned SS sees own account', visible.error === null && (visible.data ?? []).some((r) => r.account_id === c.acct), visible.error?.message);
+  const vis = await ss1.from('senior_sales_assignments').select('account_id').eq('status', 'active');
+  rec('assigned SS sees own account', vis.error === null && (vis.data ?? []).some((r) => r.account_id === c.acct),
+    vis.error?.message ?? String((vis.data ?? []).length));
+
   const other = await ss2.from('senior_sales_assignments').select('account_id').eq('status', 'active');
-  rec('unassigned SS sees no account', other.error === null && (other.data ?? []).length === 0, other.error?.message);
+  rec('unassigned SS sees no account', other.error === null && (other.data ?? []).length === 0,
+    other.error?.message ?? String((other.data ?? []).length));
 
   // ── Senior Sales denials ──
-  const quoteInsert = await ss1.from('quotes').insert({
-    quote_request_id: c.qrid, created_by: c.pids.ss1, reference: `Q-${T}`,
-  }).select('id');
+  const quoteInsert = await ss1.from('quotes').insert({ quote_request_id: c.qrid, created_by: c.pids.ss1 }).select('id');
   rec('SS cannot create quotes', (quoteInsert.data ?? []).length === 0, quoteInsert.error?.message ?? 'unexpected success');
 
   const orderInsert = await ss1.from('orders').insert({
@@ -218,80 +215,115 @@ async function main() {
   }).select('id');
   rec('SS cannot create orders', (orderInsert.data ?? []).length === 0, orderInsert.error?.message ?? 'unexpected success');
 
-  const priceUpdate = await ss1.from('quote_versions').update({ subtotal: 1 }).eq('quote_id', rid()).select('id');
+  const priceUpdate = await ss1.from('quote_versions').update({ subtotal: 1 }).eq('quote_id', c.quoteId).select('id');
   rec('SS cannot edit pricing', (priceUpdate.data ?? []).length === 0, priceUpdate.error?.message ?? 'unexpected success');
 
   const jobRead = await ss1.from('production_jobs').select('id').eq('id', c.jobId);
-  rec('SS cannot read unrelated production jobs', (jobRead.data ?? []).length === 0, jobRead.error?.message ?? 'unexpected success');
+  rec('SS cannot read unrelated production jobs', (jobRead.data ?? []).length === 0,
+    jobRead.error?.message ?? String((jobRead.data ?? []).length));
 
   // ── Temporary cover: manager-authorized, visible; revoked → lost ──
   const cover = await mgr.rpc('senior_sales_assign_account', {
-    p_account_id: c.acct,
-    p_staff_profile_id: c.staff.ss2,
-    p_assignment_type: 'cover',
-    p_reason: 'phase1 cover test',
+    p_account_id: c.acct, p_staff_profile_id: c.staff.ss2,
+    p_assignment_type: 'cover', p_reason: 'phase1 cover test',
   });
-  rec('manager authorizes temporary cover', cover.error === null && cover.data?.ok === true, cover.error?.message ?? cover.data);
+  rec('manager authorizes temporary cover', cover.error === null && cover.data?.ok === true,
+    cover.error?.message ?? String(cover.data?.ok));
 
   const coverVisible = await ss2.from('senior_sales_assignments').select('account_id').eq('status', 'active');
-  rec('temporary cover SS sees account', (coverVisible.data ?? []).some((r) => r.account_id === c.acct), coverVisible.error?.message);
+  rec('temporary cover SS sees account', (coverVisible.data ?? []).some((r) => r.account_id === c.acct),
+    coverVisible.error?.message ?? String((coverVisible.data ?? []).length));
 
-  const coverId = (coverVisible.data ?? []).find((r) => r.account_id === c.acct)?.id;
+  const coverRow = (coverVisible.data ?? []).find((r) => r.account_id === c.acct);
   const release = await mgr.rpc('senior_sales_release_assignment', {
-    p_assignment_id: coverId,
-    p_reason: 'phase1 cover end',
+    p_assignment_id: coverRow.id, p_reason: 'phase1 cover end',
   });
-  rec('manager revokes cover', release.error === null && release.data?.ok === true, release.error?.message ?? release.data);
+  rec('manager revokes cover', release.error === null && release.data?.ok === true,
+    release.error?.message ?? String(release.data?.ok));
 
   const afterRevoke = await ss2.from('senior_sales_assignments').select('account_id').eq('status', 'active');
-  rec('revoked cover loses access', (afterRevoke.data ?? []).length === 0, afterRevoke.error?.message);
+  rec('revoked cover loses access', (afterRevoke.data ?? []).length === 0,
+    afterRevoke.error?.message ?? String((afterRevoke.data ?? []).length));
 
   // ── Support queue: visibility, claim, concurrency ──
   const queueBefore = await sup1.rpc('support_authorized_quote_requests');
   rec('active Support sees eligible unassigned requests',
-    queueBefore.error === null && (queueBefore.data ?? []).some((r) => r.id === c.qrid),
-    queueBefore.error?.message ?? JSON.stringify(queueBefore.data)?.slice(0, 120));
+    queueBefore.error === null && (queueBefore.data ?? []).some((r) => r.quote_request_id === c.qrid),
+    queueBefore.error?.message ?? String((queueBefore.data ?? []).length));
 
-  const claim = await sup1.rpc('support_claim_quote_request', {
-    p_request_id: c.qrid, p_reason: 'phase1 claim',
-  });
-  rec('Support claims unassigned request', claim.error === null && claim.data?.ok === true, claim.error?.message ?? claim.data);
+  const claim = await sup1.rpc('support_claim_quote_request', { p_request_id: c.qrid, p_reason: 'phase1 claim' });
+  rec('Support claims unassigned request', claim.error === null && claim.data?.ok === true,
+    claim.error?.message ?? String(claim.data?.ok));
 
-  const claimAgain = await sup2.rpc('support_claim_quote_request', {
-    p_request_id: c.qrid, p_reason: 'phase1 duplicate claim',
-  });
-  rec('second Support cannot claim assigned request', claimAgain.error !== null, claimAgain.error?.message ?? 'unexpected success');
+  const claimAgain = await sup2.rpc('support_claim_quote_request', { p_request_id: c.qrid, p_reason: 'phase1 duplicate' });
+  rec('second Support cannot claim assigned request', claimAgain.error !== null,
+    claimAgain.error?.message ?? 'unexpected success');
 
-  // Concurrent claims on a fresh request: exactly one winner.
-  const c2 = rid();
+  // concurrent claims on a fresh request: exactly one winner
+  c.supportRequestId = rid();
   await ins('quote_requests', [{
-    id: c2, account_id: c.acct, submitted_by_profile_id: c.pids.cust,
+    id: c.supportRequestId, account_id: c.acct, submitted_by_profile_id: c.pids.cust,
     category: 'digitizing', status: 'submitted', created_at: now(), updated_at: now(),
   }]);
   const [r1, r2] = await Promise.all([
-    sup1.rpc('support_claim_quote_request', { p_request_id: c2, p_reason: 'race a' }),
-    sup2.rpc('support_claim_quote_request', { p_request_id: c2, p_reason: 'race b' }),
+    sup1.rpc('support_claim_quote_request', { p_request_id: c.supportRequestId, p_reason: 'race a' }),
+    sup2.rpc('support_claim_quote_request', { p_request_id: c.supportRequestId, p_reason: 'race b' }),
   ]);
   const wins = [r1, r2].filter((r) => r.error === null && r.data?.ok === true).length;
-  rec('concurrent claims yield exactly one owner', wins === 1, `wins=${wins} a=${r1.error?.message ?? 'ok'} b=${r2.error?.message ?? 'ok'}`);
+  rec('concurrent claims yield exactly one owner', wins === 1, `wins=${wins}`);
 
-  const activeOwners = await supaAdmin.from('support_case_assignments')
-    .select('id').eq('quote_request_id', c2).is('unassigned_at', null);
-  rec('exactly one active owner row after race', (activeOwners.data ?? []).length === 1, (activeOwners.data ?? []).length);
+  const activeOwners = (await adminRows('support_case_assignments', 'quote_request_id', c.supportRequestId))
+    .filter((r) => r.unassigned_at === null && r.status === 'active');
+  rec('exactly one active owner row after race', activeOwners.length === 1, String(activeOwners.length));
 
   // ── Support release boundaries ──
-  const myAssignment = (await supabaseAdminSelect('support_case_assignments', c2)).find((r) => r.staff_profile_id === c.staff.sup1);
-  const ownRelease = await sup1.rpc('support_release_quote_request', {
+  const winnerClient = r1.error === null ? sup1 : sup2;
+  const winnerStaff = r1.error === null ? c.staff.sup1 : c.staff.sup2;
+  const myAssignment = activeOwners.find((r) => r.staff_profile_id === winnerStaff);
+  if (!myAssignment) throw new Error('race winner has no active assignment');
+
+  const ownRelease = await winnerClient.rpc('support_release_quote_request', {
     p_assignment_id: myAssignment.id, p_reason: 'phase1 own release',
   });
-  rec('Support releases own claim', ownRelease.error === null && ownRelease.data?.ok === true, ownRelease.error?.message ?? ownRelease.data);
+  rec('Support releases own claim', ownRelease.error === null && ownRelease.data?.ok === true,
+    ownRelease.error?.message ?? String(ownRelease.data?.ok));
 
-  const otherRelease = await sup2.rpc('support_release_quote_request', {
+  const loserClient = r1.error === null ? sup2 : sup1;
+  const otherRelease = await loserClient.rpc('support_release_quote_request', {
     p_assignment_id: myAssignment.id, p_reason: 'phase1 foreign release',
   });
-  rec('Support cannot release another assignment', otherRelease.error !== null, otherRelease.error?.message ?? 'unexpected success');
+  rec('Support cannot release another assignment', otherRelease.error !== null,
+    otherRelease.error?.message ?? 'unexpected success');
 
-  // ── Inactive / revoked staff cannot claim or read the queue ──
+  const recl = await winnerClient.rpc('support_claim_quote_request', {
+    p_request_id: c.supportRequestId, p_reason: 'phase1 reclaim',
+  });
+  rec('winner can reclaim after release', recl.error === null && recl.data?.ok === true,
+    recl.error?.message ?? String(recl.data?.ok));
+
+  // ── Manager reassign + revoke; history retained ──
+  const reassignReq = await mgr.rpc('support_assign_quote_request', {
+    p_request_id: c.supportRequestId, p_staff_profile_id: c.staff.sup2, p_reason: 'phase1 reassign',
+  });
+  rec('Manager assigns/reassigns request', reassignReq.error === null && reassignReq.data?.ok === true,
+    reassignReq.error?.message ?? String(reassignReq.data?.ok));
+
+  const hist = await adminRows('support_case_assignments', 'quote_request_id', c.supportRequestId);
+  rec('assignment history retained (2+ rows)', hist.length >= 2, String(hist.length));
+
+  const activeHist = hist.filter((r) => r.unassigned_at === null);
+  const revoke = await mgr.rpc('support_release_quote_request', {
+    p_assignment_id: activeHist.find((r) => r.staff_profile_id === c.staff.sup2)?.id,
+    p_reason: 'phase1 manager revoke',
+  });
+  rec('Manager revokes assignment', revoke.error === null && revoke.data?.ok === true,
+    revoke.error?.message ?? String(revoke.data?.ok));
+
+  const afterRevokeAll = (await adminRows('support_case_assignments', 'quote_request_id', c.supportRequestId))
+    .filter((r) => r.unassigned_at === null);
+  rec('no active owner after manager revoke', afterRevokeAll.length === 0, String(afterRevokeAll.length));
+
+  // ── Inactive / revoked staff cannot queue or claim ──
   const inactiveQueue = await inact.rpc('support_authorized_quote_requests');
   rec('inactive Support cannot read queue', inactiveQueue.error !== null, inactiveQueue.error?.message ?? 'unexpected success');
 
@@ -299,49 +331,25 @@ async function main() {
   rec('revoked Support cannot read queue', revokedQueue.error !== null, revokedQueue.error?.message ?? 'unexpected success');
 
   const inactiveClaim = await inact.rpc('support_claim_quote_request', {
-    p_request_id: c2, p_reason: 'phase1 inactive claim',
+    p_request_id: c.supportRequestId, p_reason: 'phase1 inactive claim',
   });
   rec('inactive Support cannot claim', inactiveClaim.error !== null, inactiveClaim.error?.message ?? 'unexpected success');
 
-  // ── Manager reassign + revoke; history retained ──
-  const reassign = await mgr.rpc('support_assign_quote_request', {
-    p_request_id: c2, p_staff_profile_id: c.staff.sup2, p_reason: 'phase1 reassign',
-  });
-  rec('Manager assigns/reassigns request', reassign.error === null && reassign.data?.ok === true, reassign.error?.message ?? reassign.data);
-
-  const hist = await supaAdmin.from('support_case_assignments')
-    .select('id, staff_profile_id, unassigned_at').eq('quote_request_id', c2).order('assigned_at');
-  rec('assignment history retained (2+ rows)', (hist.data ?? []).length >= 2, (hist.data ?? []).length);
-
-  const revoke = await mgr.rpc('support_release_quote_request', {
-    p_assignment_id: (hist.data ?? []).find((r) => r.staff_profile_id === c.staff.sup2)?.id,
-    p_reason: 'phase1 manager revoke',
-  });
-  rec('Manager revokes assignment', revoke.error === null && revoke.data?.ok === true, revoke.error?.message ?? revoke.data);
-
-  const afterRevokeAll = await supaAdmin.from('support_case_assignments')
-    .select('id').eq('quote_request_id', c2).is('unassigned_at', null);
-  rec('no active owner after manager revoke', (afterRevokeAll.data ?? []).length === 0, (afterRevokeAll.data ?? []).length);
-
-  // ── Regression: existing production-job assignment still visible to support1 ──
+  // ── Regression: existing production-job assignment still works ──
   const viewJob = await sup1.rpc('support_can_view_job', { p_job_id: c.jobId });
-  rec('existing production-job assignment still works', viewJob.error === null && viewJob.data === true, viewJob.error?.message ?? viewJob.data);
+  rec('existing production-job assignment still works', viewJob.error === null && viewJob.data === true,
+    viewJob.error?.message ?? String(viewJob.data));
 
-  // ── API authorization: unauthenticated access rejected ──
+  // ── Anon cannot read Senior Sales assignments ──
   const anon = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_PUBLISHABLE_KEY, {
     auth: { persistSession: false },
   });
   const anonRes = await anon.from('senior_sales_assignments').select('account_id').limit(1);
-  rec('anon cannot read senior_sales_assignments', (anonRes.data ?? []).length === 0, anonRes.error?.message ?? 'unexpected success');
+  rec('anon cannot read senior_sales_assignments', (anonRes.data ?? []).length === 0,
+    anonRes.error?.message ?? 'unexpected success');
 
   console.log(`\n${results.filter((r) => r.pass).length}/${results.length} passed`);
   if (results.some((r) => !r.pass)) process.exitCode = 1;
-}
-
-async function supabaseAdminSelect(table, id) {
-  const { data, error } = await supaAdmin.from(table).select('*').eq('quote_request_id', id);
-  if (error) throw new Error(`select ${table}: ${error.message}`);
-  return data ?? [];
 }
 
 main()
