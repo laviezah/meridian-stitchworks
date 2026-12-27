@@ -66,7 +66,8 @@ async function login(email) {
   return cookies.map((c) => c.split(';')[0]).filter(Boolean).join('; ');
 }
 async function api(path, { method = 'GET', body, cookie } = {}) {
-  const u = path.endsWith('/') ? path : path + '/';
+  // Preserve query strings; only add a trailing slash for clean paths (never after '?').
+  const u = path.includes('?') ? path : (path.endsWith('/') ? path : path + '/');
   const res = await fetch(`${BASE}${u}`, { method, headers: { 'content-type': 'application/json', ...(cookie ? { cookie } : {}) }, body: body ? JSON.stringify(body) : undefined });
   let json = null; try { json = await res.json(); } catch {}
   return { status: res.status, body: json };
@@ -397,7 +398,7 @@ try {
     await admin.from('production_jobs').update({ status: 'published' }).eq('id', jobH.id);
     await admin.from('workflow_events').insert({
       entity_type: 'production_job', entity_id: jobH.id, event_type: 'job.published',
-      action: 'publish', actor_profile_id: support.staffProfileId, actor_type: 'profile',
+      action: 'publish', actor_profile_id: support.id, actor_type: 'profile',
       idempotency_key: `rj54-h-${crypto.randomUUID()}`, payload: {}, created_at: new Date().toISOString(),
     });
     const { data: jobHrow } = await admin.from('production_jobs').select('id,job_reference').eq('id', jobH.id).single();
@@ -426,6 +427,11 @@ try {
     ok('UI: historical job NOT in active #queue', !queueTxt.includes(jobHRef));
     ok('UI: jobJ (active) present in #queue', queueTxt.includes(jobJrow?.job_reference ?? ''));
     ok('UI: jobJ NOT in #history', !histTxt.includes(jobJrow?.job_reference ?? ''));
+    // 0080 API separation: default list = active queue (jobJ, not jobH); ?scope=history = historical (jobH, not jobJ).
+    const apiActive = await api(`/api/production/jobs`, { cookie: cSupport });
+    const apiHist = await api(`/api/production/jobs?scope=history`, { cookie: cSupport });
+    ok('API: default list is active queue (has jobJ, not jobH)', (apiActive.body?.jobs ?? []).some((j) => j.id === jobJ.id) && !(apiActive.body?.jobs ?? []).some((j) => j.id === jobH.id));
+    ok('API: scope=history returns historical (has jobH, not jobJ)', (apiHist.body?.jobs ?? []).some((j) => j.id === jobH.id) && !(apiHist.body?.jobs ?? []).some((j) => j.id === jobJ.id));
     ok('DOM: real article[data-job-id] cards exist', articles.length > 0, 'count=' + articles.length);
     const jCard = articles.find((a) => a.getAttribute('data-job-id') === jobJ.id);
     ok('DOM: jobJ renders as a real article card', !!jCard);

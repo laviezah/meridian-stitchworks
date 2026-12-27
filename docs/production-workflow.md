@@ -343,3 +343,33 @@ Support publishing now works from the queue for assigned `manager_approved` jobs
 **`apply_mig.mjs`:** checked — it is a 28-line, guarded test-project-only migration runner (refuses non-test, does not touch the ledger) and the only migration-apply path (no package.json/scripts equivalent). It is deliberate tooling, not temporary junk, so it is retained; say the word if you want it removed.
 
 **Outstanding (Owner decision, unchanged):** who may create/revoke Support assignments is still undecided; `support_case_assignments` remains authenticated-read-only. 0079 is not deployed to production. No commit/push/deploy; test/dev only.
+
+
+---
+
+## 19. Round 54 final closure — active queue vs historical separation (0080) + hardened apply_mig connection-target validation (implemented; no commit/push/deploy by the agent)
+
+**The two remaining review items, both addressed (meridian-test only):**
+1. **Historical jobs separated from the active Support queue (migration 0080).** Forward-only `0080_support_authorized_jobs_split.sql`:
+   - `support_authorized_jobs()` now returns the ACTIVE queue ONLY — actively assigned jobs (support_case_assignments active/unassigned_at IS NULL for the caller's active staff profiles). No longer mixes acted-on jobs.
+   - New `support_authorized_job_history()` returns HISTORICAL jobs — workflow_events by the caller (actor_profile_id = auth.uid(), entity_type='production_job', event_type in ('job.published','job.delivered')) that are NOT actively assigned to the caller. Clean partition: every authorized job is active OR history, never both.
+   - Both enforce the active Support role + active staff profile INSIDE the function (42501 otherwise) and re-assert grants (new history fn is not anon/PUBLIC; authenticated + service_role). No draft current_submission_id in either.
+   - jobs.ts support branch: default = active queue; ?scope=history = history (maps to the right RPC). release.astro fetches both RPCs and renders an Active queue (actionable cards) and a separate read-only History section (no forms/job_detail for unassigned historical jobs).
+   - Tests: support-jobs-helper-authz.test.mjs now proves active={jobA}, history={jobB}, partition/no-overlap, and 42501 on BOTH functions for revoked/non-support/anonymous (21/21). The journey gained a historical job (Support acted on it via workflow_event but is not assigned) and asserts the page renders it in #history NOT #queue, while jobJ is in #queue NOT #history, plus the API default list = active (jobJ, not jobH) and ?scope=history = historical (jobH, not jobJ).
+   - Fixed a test-harness bug found while verifying: the journey api() helper was appending / to paths with query strings (?scope=history -> ?scope=history/), corrupting the scope; it now preserves query strings.
+
+2. **apply_mig.mjs connection-target validation strengthened.** The old version only checked SUPABASE_URL's host while connecting via SUPABASE_SESSION_POOL_URL (the actual target wasn't validated). It now validates the real connection target before/during connect: (a) SUPABASE_URL host == test ref; (b) SUPABASE_SESSION_POOL_URL is a Supabase pooler AND its username embeds the test ref (postgres.<testref>, how the pooler routes the project); (c) the live connected current_database() == expected test DB. It refuses (exit 2, no connect) on any mismatch. Verified: accept path applied 0080; refusal on a non-test pooler username (exit 2) and non-test API host (exit 2), both before connecting.
+
+**Test results (meridian-test only):**
+- production-journey (incl. 0080 UI + API separation): 120 passed, 0 failed
+- support-jobs-helper-authz (0080 split): 21/21
+- support-mutation-authz: 69/69
+- rpc-auth-audit: 20/20
+- route-middleware: 11/11
+- npm run check: 0 errors / 0 warnings (71 hints); build: Complete
+
+**apply_mig.mjs:** now connection-target validated (see above). Still retained (only migration-apply path; guarded to the test project).
+
+**Outstanding (Owner decision, unchanged):** who may create/revoke Support assignments is still undecided; support_case_assignments remains authenticated-read-only. 0080 is not deployed to production (test/dev only). No commit/push/deploy by the agent.
+
+**Git note:** the split work is present in the working tree; a commit 44c0458 (the split) exists that the agent did not create (the environment auto-commits, as with 9dd94ad). The latest journey-test refinements (UI/API separation assertions + api-helper fix) are uncommitted. The agent ran no commit/push/deploy/reset.

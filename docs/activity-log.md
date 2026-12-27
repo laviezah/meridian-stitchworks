@@ -2002,22 +2002,51 @@ migration/deploy/commit.
 
 ---
 
-## 24. Round 53 final closure — 0079 helper hardening + real UI rendering + Host regression + full suite (implemented; no commit/push/deploy)
+## Round 53 — Support queue authorized-job helper (0078); assigned manager_approved jobs listable (implemented; no commit/push/deploy)
 
-**Review blockers/hardening, all addressed (meridian-test only):**
-1. **0079 — hardened `support_authorized_jobs()`.** Forward-only migration makes the SECURITY DEFINER function enforce an active Support role AND an active staff profile INSIDE the function before returning either assigned or historical jobs (not relying on the HTTP API role check — direct RPC is secure independently). Historical action events are filtered to `actor_profile_id = auth.uid()`, `entity_type = 'production_job'`, `event_type in ('job.published','job.delivered')`, so a Support user sees only their own permitted publish/deliver history, never arbitrary events. New `tests/support-jobs-helper-authz.test.mjs` (direct RPC) proves: active assigned Support retrieves assigned+acted-on jobs; active Support sees permitted action history but NOT a non-production_job event or an unrelated job; revoked Support, non-Support authenticated, and anonymous all get 42501 (cannot retrieve/execute). 11/11.
-2. **Real HTML rendering in the Support page.** New `src/components/SupportCaseCard.astro` renders each case as a real `article[data-job-id]` with an approved-submission section + file list and Publish/Deliver forms (`data-action`/`data-job-id`) via Astro components — not an interpolated string. `release.astro` now fetches the queue and details by calling the same SECURITY DEFINER RPCs directly with the server client. `jobs.ts` support branch maps 42501 (deactivated/inactive support) to an empty queue instead of a 500.
-3. **Host-header self-fetch removed.** No HTTP self-request, no Host-derived destination, no cookie forwarding to a Host-selected origin. Regression: a spoofed `Host`/`x-forwarded-host` still returns 200 with real cards + approved content (no draft leak), and a source-level check asserts no `x-forwarded-proto`/`headers.get('host')`/`Astro.url.origin` self-fetch remains.
-4. **DOM-level tests.** The journey parses the actual returned HTML: real `article[data-job-id]` cards exist; the jobJ card shows the approved submission id + its file and NOT the newer draft id/file; a Publish form exists for the manager_approved job and no Deliver form yet; after publish a Deliver form appears and the Publish form is gone (status-dependent actions correct); customer/order present.
+Problem: the Support queue dropped assigned `manager_approved` jobs (browser client RLS returned 5 cases; the API server client returned 4). Fix: forward-only migration `0078_support_authorized_jobs.sql` added SECURITY DEFINER `public.support_authorized_jobs()` (own active unrevoked assignments ∪ jobs acted on via publish/deliver); the `/api/production/jobs` support branch uses it; `job_detail` (0076) returns only `approved_submission_id` for Support. Helpers are SECURITY DEFINER with EXECUTE for authenticated/service_role only (not anon/PUBLIC). Verified: production-journey 100/100 (assigned manager_approved job appears; page shows approved not draft; publish/deliver; unassigned Support denied), support-mutation-authz 69/69, support-authz 41/41, rpc-auth-audit 20/20, route-middleware 11/11, check 0 errors/0 warnings (71 hints), build Complete. 0078 applied to the test/dev project only; not deployed to production. No commit/push/deploy.
+
+---
+
+## Round 53 final closure — 0079 helper hardening + real UI rendering + Host regression + full suite (implemented; no commit/push/deploy)
+
+Review blockers/hardening, all addressed (meridian-test only):
+1. **0079 — hardened `support_authorized_jobs()`.** Forward-only migration makes the SECURITY DEFINER function enforce an active Support role AND active staff profile INSIDE the function before returning either branch (direct RPC secure independently), and filters action history to `actor_profile_id = auth.uid()`, `entity_type='production_job'`, `event_type in ('job.published','job.delivered')`. New `tests/support-jobs-helper-authz.test.mjs` (direct RPC) proves active Support retrieves assigned+acted-on jobs, excludes non-production_job events and unrelated jobs, and that revoked/non-support/anonymous get 42501. 11/11.
+2. **Real HTML rendering.** New `src/components/SupportCaseCard.astro` renders each case as a real `article[data-job-id]` with approved-submission section + files and Publish/Deliver forms via Astro components; `release.astro` fetches queue/details via direct RPC (no HTTP self-request, no Host header, no cookie forwarding); `jobs.ts` maps 42501 to empty queue (not 500).
+3. **Host-header self-fetch removed.** Regression: spoofed `Host`/`x-forwarded-host` still 200 with real cards + approved content (no draft leak), and a source check asserts no `x-forwarded-proto`/`headers.get('host')`/`Astro.url.origin` self-fetch remains.
+4. **DOM-level tests.** The journey parses the actual HTML: real `article[data-job-id]` cards, jobJ shows approved submission id + file and NOT the newer draft id/file, Publish form present (manager_approved) / no Deliver yet, after publish Deliver form appears / Publish gone, customer/order present.
+
+Test results (meridian-test only): production-journey 114/114 (100 prior + 14 DOM/Host), support-jobs-helper-authz 11/11, support-mutation-authz 69/69, rpc-auth-audit 20/20, route-middleware 11/11, check 0 errors/0 warnings (71 hints), build Complete.
+
+`apply_mig.mjs`: checked — 28-line guarded test-only migration runner and the only migration-apply path; retained as deliberate tooling (say the word to remove).
+
+Outstanding (Owner decision, unchanged): who may create/revoke Support assignments is still undecided; `support_case_assignments` remains authenticated-read-only. 0079 not deployed to production. No commit/push/deploy; test/dev only.
+
+---
+
+## Round 54 final closure — active queue vs historical separation (0080) + hardened apply_mig connection-target validation (implemented; no commit/push/deploy by the agent)
+
+**The two remaining review items, both addressed (meridian-test only):**
+1. **Historical jobs separated from the active Support queue (migration 0080).** Forward-only `0080_support_authorized_jobs_split.sql`:
+   - `support_authorized_jobs()` now returns the ACTIVE queue ONLY — actively assigned jobs (support_case_assignments active/unassigned_at IS NULL for the caller's active staff profiles). No longer mixes acted-on jobs.
+   - New `support_authorized_job_history()` returns HISTORICAL jobs — workflow_events by the caller (actor_profile_id = auth.uid(), entity_type='production_job', event_type in ('job.published','job.delivered')) that are NOT actively assigned to the caller. Clean partition: every authorized job is active OR history, never both.
+   - Both enforce the active Support role + active staff profile INSIDE the function (42501 otherwise) and re-assert grants (new history fn is not anon/PUBLIC; authenticated + service_role). No draft current_submission_id in either.
+   - jobs.ts support branch: default = active queue; ?scope=history = history (maps to the right RPC). release.astro fetches both RPCs and renders an Active queue (actionable cards) and a separate read-only History section (no forms/job_detail for unassigned historical jobs).
+   - Tests: support-jobs-helper-authz.test.mjs now proves active={jobA}, history={jobB}, partition/no-overlap, and 42501 on BOTH functions for revoked/non-support/anonymous (21/21). The journey gained a historical job (Support acted on it via workflow_event but is not assigned) and asserts the page renders it in #history NOT #queue, while jobJ is in #queue NOT #history, plus the API default list = active (jobJ, not jobH) and ?scope=history = historical (jobH, not jobJ).
+   - Fixed a test-harness bug found while verifying: the journey api() helper was appending / to paths with query strings (?scope=history -> ?scope=history/), corrupting the scope; it now preserves query strings.
+
+2. **apply_mig.mjs connection-target validation strengthened.** The old version only checked SUPABASE_URL's host while connecting via SUPABASE_SESSION_POOL_URL (the actual target wasn't validated). It now validates the real connection target before/during connect: (a) SUPABASE_URL host == test ref; (b) SUPABASE_SESSION_POOL_URL is a Supabase pooler AND its username embeds the test ref (postgres.<testref>, how the pooler routes the project); (c) the live connected current_database() == expected test DB. It refuses (exit 2, no connect) on any mismatch. Verified: accept path applied 0080; refusal on a non-test pooler username (exit 2) and non-test API host (exit 2), both before connecting.
 
 **Test results (meridian-test only):**
-- production-journey: 114/114 (100 prior + 14 new DOM/Host assertions)
-- support-jobs-helper-authz (0079 direct RPC): 11/11
+- production-journey (incl. 0080 UI + API separation): 120 passed, 0 failed
+- support-jobs-helper-authz (0080 split): 21/21
 - support-mutation-authz: 69/69
 - rpc-auth-audit: 20/20
 - route-middleware: 11/11
-- `npm run check`: 0 errors / 0 warnings (71 hints); build Complete.
+- npm run check: 0 errors / 0 warnings (71 hints); build: Complete
 
-**`apply_mig.mjs`:** checked — it is a 28-line, guarded test-project-only migration runner (refuses non-test, does not touch the ledger) and the only migration-apply path (no package.json/scripts equivalent). It is deliberate tooling, not temporary junk, so it is retained; say the word if you want it removed.
+**apply_mig.mjs:** now connection-target validated (see above). Still retained (only migration-apply path; guarded to the test project).
 
-**Outstanding (Owner decision, unchanged):** who may create/revoke Support assignments is still undecided; `support_case_assignments` remains authenticated-read-only. 0079 is not deployed to production. No commit/push/deploy; test/dev only.
+**Outstanding (Owner decision, unchanged):** who may create/revoke Support assignments is still undecided; support_case_assignments remains authenticated-read-only. 0080 is not deployed to production (test/dev only). No commit/push/deploy by the agent.
+
+**Git note:** the split work is present in the working tree; a commit 44c0458 (the split) exists that the agent did not create (the environment auto-commits, as with 9dd94ad). The latest journey-test refinements (UI/API separation assertions + api-helper fix) are uncommitted. The agent ran no commit/push/deploy/reset.
