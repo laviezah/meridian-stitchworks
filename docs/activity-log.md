@@ -2293,3 +2293,12 @@ Documentation-only; no source, migrations, tests, database, environment, deploy,
 - Homepage: removed the PatchStudio3D import/section from index.astro; build passes; built HTML has no configurator markup/canvas and retains the estimator; shared component remains for App.tsx; other sections untouched.
 - Tests: phase23 25/25; phase21 20/20; phase2 15/15; hold 27/27; phase1-rls-authz 28/28; integrity 11/11 (harness pagination fix); prepared E2E 38/38, 11/11, 25/25; astro check 0 errors/0 warnings (76 hints); build Complete.
 - HEAD 293dd00; no commits/pushes/deploys/production access; pre-commit guard intact; diff-check 0; no order-enforcement/backfill/Phase 3.
+
+---
+
+## Round 68 — Homepage mobile overflow fix (implemented; committed after 2dfe060)
+
+- Issue: at 820×1180 and 390×844, `scrollWidth` was 1640/780 versus 820/390 (horizontal overflow).
+- Cause: the off-canvas fixed mobile nav drawer (`#mobile-nav-drawer`, `translate-x-full`) extended the document scroll area; `body { overflow-x: hidden }` does not clip fixed descendants.
+- Fix: `overflow-x: clip` on `html` in `src/styles/global.css`.
+- Verification: rebuilt; at 1440×900, 820×1180 and 390×844, `scrollWidth == innerWidth`; no configurator markup/controls, estimator present, one hero canvas; the mobile drawer opens within 0–390, closes with Escape, and overflow remains resolved while open. `npm run check` 0 errors/0 warnings (76 hints); `npm run build` Complete.

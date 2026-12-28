@@ -94,7 +94,7 @@ The Round 57/58 doc edits are documentation-only and came after this baseline; n
 - 0085: Admin-only verification RPC/API (managers no longer certify), append-only verification events table, material business-name change -> pending with history from the prior status (even verified/rejected), phone/address -> no re-verification + contact_update event, admin GET review queue (no record/unverified/pending/needs_info) and admin-only POST.
 - Phase 2.1 tests 20/20; prepared E2E 38/38 and 11/11; Phase 2 15/15; hold 27/27; phase1 authz 28/28.
 - Test runner: scripts/prepare-test-build.mjs verifies the test ref, refuses production, rebuilds with .env.test.local; npm test:e2e:prepared.
-- Order gate not enforced (legacy grandfathering decision pending); no-charge replacement exception documented, not wired. No backfill, no Phase 3, no commit/push/deploy; production not accessed; pre-commit guard intact; HEAD 293dd00; diff-check 0.
+- Order gate not enforced (legacy grandfathering decision pending); no-charge replacement exception documented, not wired. No backfill, no Phase 3; production not accessed; pre-commit guard intact; HEAD 2dfe060 (approved base); this commit adds the mobile overflow fix; diff-check 0.
 
 ## Round 66 — Phase 2.3 (2026-12-28)
 
@@ -118,6 +118,12 @@ Quote First → accepted Quote → Order; Direct Order → Order without a fabri
 ### Schema increment
 - 0090 adds `orders.origin` (`quote` default; CHECK quote/direct/repeat), makes `orders.quote_id`/`quote_version_id` nullable for Direct/Repeat while requiring them for quote-origin Orders, adds `orders.parent_order_id` for repeat/replacement lineage, and makes `order_items.quote_version_item_id` nullable. Existing quote-origin rows/flows keep their values; this is additive and does not wire enforcement or replace `accept_quote` yet.
 - Next increment: the shared creation RPC/transaction and its call sites, plus the replacement exception and verification enforcement, after the legacy transition is operational.
+
+## Round 68 — Homepage mobile overflow fix (implemented; committed as the next commit after 2dfe060)
+
+- Issue: at 820×1180 and 390×844, `scrollWidth` was 1640/780 versus 820/390 (horizontal overflow). Cause: the off-canvas fixed mobile nav drawer (`#mobile-nav-drawer`, `translate-x-full`) extended the document scroll area; `body { overflow-x: hidden }` does not clip fixed descendants.
+- Fix: `overflow-x: clip` on `html` in `src/styles/global.css`.
+- Verification: rebuilt; at 1440×900, 820×1180 and 390×844, `scrollWidth == innerWidth`; no configurator markup/controls, estimator present, one hero canvas; the mobile drawer opens within 0–390, closes with Escape, and overflow remains resolved while open. `npm run check` 0 errors/0 warnings (76 hints); `npm run build` Complete.
 
 ## Next
 
