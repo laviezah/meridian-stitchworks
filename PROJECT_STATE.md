@@ -57,10 +57,73 @@ The Round 57/58 doc edits are documentation-only and came after this baseline; n
 - Tests: `tests/phase1-rls-authz.test.mjs` 28/28 (`npm run test:phase1:authz`). `astro check` 0 errors/0 warnings (194 files); build Complete.
 - No commit/push/deploy; production untouched; test DB only.
 
+## Round 61 — Phase 1 integrity closure (2026-12-28)
+
+- Migration `0082_phase1_assignment_integrity_constraints.sql` applied to test project `jzmfoirxibdlziiqsibt`: `quote_requests_id_account_key`, `quote_request_interactions_request_account_fk` (composite FK), `senior_sales_assignments_single_active_cover` (partial unique index), and a hardened `senior_sales_assign_account` rejecting a second active cover with 22023 (idempotent for the same cover).
+- `/api/manager/sales-assignments` returns 409 on cover conflicts.
+- Tests: `tests/phase1-integrity82.test.mjs` 11/11; `tests/phase1-rls-authz.test.mjs` 28/28. `astro check` 0/0; build Complete.
+- Preflight: no pre-existing equivalent constraints/indexes; 0 mismatched or duplicate rows.
+- Local `.git/hooks/pre-commit` blocks commits during this closure; HEAD remains `293dd00`; no commit/push/deploy; production not accessed.
+
+## Round 62 — Phase 2 simplified signup (2026-12-28)
+
+- Signup requires name/email/password only; company optional. Migration 0083 adds a 4-arg signup RPC (full-name fallback, NULL business signal, 3-arg unchanged), a `can_submit_quote_request` helper (membership + confirmed email), a tightened `quote_requests` INSERT policy, onboarding RPCs (`customer_update_business_profile`, `customer_my_profile`), and `qt_ref_seq` USAGE.
+- New `/api/account/profile` (GET/PUT) and `/onboarding` page. Customers cannot set verification/approval status.
+- Tests: `tests/phase2-signup-intake.test.mjs` 15/15; signup-rpc-security 12/12; signup-hold 27/27; security-no-rls-tables 28/28; phase1 authz 28/28. `astro check` 0/0; build Complete.
+- Q24 deferred: no mail/intake architecture exists and no parallel intake system was created; the quote boundary rejects unbacked requests.
+- No commit/push/deploy; production not accessed; pre-commit guard intact; HEAD `293dd00`.
+
+## Round 63 — Phase 2.1 business-verification foundation (2026-12-28)
+
+- Migration 0084: account-level `customer_business_verifications` (pending/unverified/verified/needs_info/rejected, actor/time/reason/notes), new-account trigger starts pending with no legacy backfill, details update re-opens pending, admin/manager audited RPC + `/api/admin/business-verification`, customer read RPC, `can_create_order` helper, RLS (customer read-own only).
+- Quote permissions unchanged (membership + confirmed email). Order enforcement NOT applied: legacy inventory 279 accounts, 184 with orders (386 orders), 173 provisional with orders, 27 accounts without identity group, 5 confirmed groups, no pending holds. Owner decision on grandfathering required before wiring `can_create_order` into accept_quote/direct/repeat creation.
+- Tests: `tests/phase21-business-verification.test.mjs` 11/11; Phase 2 signup 15/15; signup-hold 27/27. Pre-existing suites phase1-rls-authz/quote-accept/order-quote-both-level report user-creation/login errors (recorded; not attributable to 0084 via trigger-disable control).
+- No commit/push/deploy; production not accessed; pre-commit guard intact; HEAD `293dd00`.
+
+## Round 64 — Phase 2.1 legacy review / test baseline (2026-12-28)
+
+- Read-only inventory: 294 accounts, 185 with Orders, 174 provisional with Orders, 28 without identity group, 0 multi-owner, 5 verification rows (test-created ACC-/OQBL- accounts), no pending holds; CSV at docs/legacy-verification-review-2026-12-28.csv with "owner review required" for all rows (no inferred verification).
+- Authority discrepancy: 0084 RPC/API allow admin or scoped managers; agreed scope was Admin/Owner. Recommend restricting to admin (owner only if intended); not changed.
+- Trigger: any detail change reopens pending only from unverified/pending; verified stays verified; no audit history for detail changes. Recommend material-vs-ordinary split and history; not modified.
+- Order enforcement not applied; recommend checking can_create_order inside accept_quote's transaction before order insert; no-charge replacements need an owner decision. No order functions modified.
+- Test harness fixed: phase1 mkUser paginates/create response (28/28); e2e suites rebuilt with .env.test.local (quote-accept 38/38, both-level 11/11). Phase 2.1 11/11, Phase 2 15/15, hold 27/27.
+- No commit/push/deploy; production not accessed; pre-commit guard intact; HEAD 293dd00; diff-check 0.
+
+## Round 65 — Phase 2.2 (2026-12-28)
+
+- 0085: Admin-only verification RPC/API (managers no longer certify), append-only verification events table, material business-name change -> pending with history from the prior status (even verified/rejected), phone/address -> no re-verification + contact_update event, admin GET review queue (no record/unverified/pending/needs_info) and admin-only POST.
+- Phase 2.1 tests 20/20; prepared E2E 38/38 and 11/11; Phase 2 15/15; hold 27/27; phase1 authz 28/28.
+- Test runner: scripts/prepare-test-build.mjs verifies the test ref, refuses production, rebuilds with .env.test.local; npm test:e2e:prepared.
+- Order gate not enforced (legacy grandfathering decision pending); no-charge replacement exception documented, not wired. No backfill, no Phase 3, no commit/push/deploy; production not accessed; pre-commit guard intact; HEAD 293dd00; diff-check 0.
+
+## Round 66 — Phase 2.3 (2026-12-28)
+
+- Admin workspace `/admin/business-verifications/`: filters (status/orders/identity/provenance/search), detail panel, Verify/Request info/Reject/Return actions via the existing API/RPC; Admin-only, Manager/anonymous denied. 0086 queue RPC, 0087/0088 column grants hide notes from customers, 0089 queue execute restricted to service role. No new verification system; no Order enforcement/backfill.
+- Legacy inventory regenerated from the live test DB: 300 accounts, all created 2026-12-25..28; 0 Established, 251 Test-created, 49 Uncertain. The live test DB has no pre-2026-12-25 established accounts; the prior 294 inventory was test data here. CSV regenerated by scripts/regenerate-legacy-inventory.mjs. No automatic verification/backfill/bulk changes/deletions.
+- Homepage: removed the PatchStudio3D import/section from index.astro; build passes; built HTML has no configurator markup/canvas, retains the estimator; shared component remains for App.tsx; other sections untouched.
+- Tests: phase23 25/25; phase21 20/20; phase2 15/15; hold 27/27; phase1-rls-authz 28/28; integrity 11/11 (mkUser harness fix); prepared E2E 38/38, 11/11, 25/25; astro check 0 errors/0 warnings (76 hints); build Complete.
+- HEAD 293dd00; no commits/pushes/deploys/production; pre-commit guard intact; diff-check 0; no order-enforcement/backfill/Phase 3.
+
+
+## Round 67 — Phase 3 decisions recorded; shared-Order schema increment (no commit/push/deploy; production not accessed)
+
+### Three Order decisions recorded (adopted recommendations)
+1. **Legacy customer verification:** Admin-reviewed only. Never infer verification from Order history, active status, email confirmation, identity-group status or membership. The test database contains no genuine legacy population (300 accounts, all created 2026-12-25..28: 251 test-created, 49 uncertain, 0 established); the real customer population must be reviewed separately through the authorized process. No backfill.
+2. **Quote acceptance:** Business verification must be required inside the shared, transaction-safe Order creation operation. Quote Requests remain open for confirmed-email customers with authorized membership, including eligible provisional businesses; creating a commercial Order requires verified identity.
+3. **No-charge quality replacement:** A genuine quality correction linked to a legitimate existing Order may be created with Manager approval, a recorded reason and preserved original-Order lineage; it is not a new commercial sale and does not consume another trial. Any additional billable scope follows the normal quote and business-verification process.
+
+### Phase 3 shape
+Quote First → accepted Quote → Order; Direct Order → Order without a fabricated Quote; Repeat Order → new Order from an existing Order with preserved lineage. All three converge on one transaction-safe Order creation operation with consistent identity, pricing and authorization checks, while preserving the distinction between an Order, its design items, variations and production jobs.
+
+### Schema increment
+- 0090 adds `orders.origin` (`quote` default; CHECK quote/direct/repeat), makes `orders.quote_id`/`quote_version_id` nullable for Direct/Repeat while requiring them for quote-origin Orders, adds `orders.parent_order_id` for repeat/replacement lineage, and makes `order_items.quote_version_item_id` nullable. Existing quote-origin rows/flows keep their values; this is additive and does not wire enforcement or replace `accept_quote` yet.
+- Next increment: the shared creation RPC/transaction and its call sites, plus the replacement exception and verification enforcement, after the legacy transition is operational.
+
 ## Next
 
-1. Review Phase 1 diff and the 28/28 authorization suite; then Phase 2 (simplified signup/intake) per the reconciled plan.
-2. Before any future uniqueness change on `support_case_assignments`, re-inspect legacy duplicate active rows (0081 added the partial unique index only for Quote Requests; production job rows are unaffected).
+1. Owner decision on legacy grandfathering, then wire can_create_order into accept_quote/direct/repeat creation with the replacement exception (still not implemented).
+2. Admin review the inventory when established accounts exist; the live test DB currently has none (test/uncertain only).
+3. Remove .git/hooks/pre-commit when ready to commit; review 0082–0089 changes.
 
 ## Where things live
 

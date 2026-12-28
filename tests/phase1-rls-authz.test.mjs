@@ -26,13 +26,15 @@ async function ins(table, rows) {
 }
 
 async function mkUser(email) {
-  const { error } = await supaAdmin.auth.admin.createUser({ email, password: 'TestPass123!', email_confirm: true });
-  if (error && !/already/i.test(error.message)) throw new Error(`createUser ${email}: ${error.message}`);
-  for (let i = 0; i < 25; i++) {
-    const { data } = await supaAdmin.auth.admin.listUsers({ page: 1, perPage: 100 });
+  const created = await supaAdmin.auth.admin.createUser({ email, password: 'TestPass123!', email_confirm: true });
+  if (!created.error && created.data?.user) return created.data.user;
+  if (created.error && !/already/i.test(created.error.message)) throw new Error(`createUser ${email}: ${created.error.message}`);
+  // Already existed: page through the user list instead of assuming page 1.
+  for (let page = 1; page <= 20; page++) {
+    const { data } = await supaAdmin.auth.admin.listUsers({ page, perPage: 100 });
     const u = (data?.users || []).find((x) => x.email === email);
     if (u) return u;
-    await new Promise((r) => setTimeout(r, 200));
+    if (!data?.users?.length) break;
   }
   throw new Error(`user not found: ${email}`);
 }

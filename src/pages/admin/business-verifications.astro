@@ -1,0 +1,372 @@
+---
+import AuthenticatedLayout from '../../layouts/AuthenticatedLayout.astro';
+import { createSupabaseServerClient } from '../../lib/supabase/server';
+import { getSession, hasRole } from '../../lib/auth/session';
+
+export const prerender = false;
+
+const supabase = createSupabaseServerClient(Astro.cookies, Astro.request.headers.get('cookie'));
+const ctx = await getSession(supabase);
+
+if (!ctx.user || !hasRole(ctx, 'admin')) {
+  return Astro.redirect('/login/?next=/admin/business-verifications/');
+}
+---
+
+<AuthenticatedLayout title="Business verification" workspace="Admin" user={ctx.user?.user_metadata} roles={ctx.roles}>
+  <h1 class="text-2xl font-bold text-ivory-100">Business verification review</h1>
+  <p class="mt-2 max-w-4xl text-sm text-ivory-400">
+    Review accounts that need a business-identity decision. Final decisions are Admin-only and are recorded with
+    the Admin actor, timestamp, previous/new status and reason. Order history, account status, email confirmation
+    and identity-group status are contextual only — none of them proves business identity.
+  </p>
+
+  <div class="mt-6 grid gap-3 rounded-lg border border-charcoal-600 bg-charcoal-800/60 p-4 md:grid-cols-6">
+    <label class="md:col-span-2 text-xs font-semibold uppercase tracking-wide text-ivory-300">
+      Status
+      <select id="status" class="mt-1 w-full rounded border border-charcoal-600 bg-charcoal-900 px-2 py-2 text-sm text-ivory-100">
+        <option value="needs_review">Needs review (default)</option>
+        <option value="all">All statuses</option>
+        <option value="no_record">No verification record</option>
+        <option value="unverified">Unverified</option>
+        <option value="pending">Pending</option>
+        <option value="needs_info">Needs additional information</option>
+        <option value="rejected">Rejected</option>
+        <option value="verified">Verified</option>
+      </select>
+    </label>
+    <label class="text-xs font-semibold uppercase tracking-wide text-ivory-300">
+      Orders
+      <select id="orders" class="mt-1 w-full rounded border border-charcoal-600 bg-charcoal-900 px-2 py-2 text-sm text-ivory-100">
+        <option value="all">Any</option>
+        <option value="with">Has Order history</option>
+        <option value="without">No Order history</option>
+      </select>
+    </label>
+    <label class="text-xs font-semibold uppercase tracking-wide text-ivory-300">
+      Identity group
+      <select id="identity" class="mt-1 w-full rounded border border-charcoal-600 bg-charcoal-900 px-2 py-2 text-sm text-ivory-100">
+        <option value="all">Any</option>
+        <option value="provisional">Provisional</option>
+        <option value="confirmed">Confirmed</option>
+        <option value="none">No group</option>
+      </select>
+    </label>
+    <label class="text-xs font-semibold uppercase tracking-wide text-ivory-300">
+      Provenance
+      <select id="provenance" class="mt-1 w-full rounded border border-charcoal-600 bg-charcoal-900 px-2 py-2 text-sm text-ivory-100">
+        <option value="all">Any</option>
+        <option value="test_created">Test-created</option>
+        <option value="legacy">Established</option>
+        <option value="uncertain">Uncertain</option>
+      </select>
+    </label>
+    <label class="text-xs font-semibold uppercase tracking-wide text-ivory-300">
+      Search
+      <input id="q" type="search" placeholder="Name, owner, account, business" class="mt-1 w-full rounded border border-charcoal-600 bg-charcoal-900 px-2 py-2 text-sm text-ivory-100" />
+    </label>
+    <div class="flex items-end md:col-span-1">
+      <button id="reload" type="button" class="w-full rounded bg-gold-600 px-3 py-2 text-sm font-semibold text-charcoal-900 hover:bg-gold-500">
+        Reload
+      </button>
+    </div>
+  </div>
+
+  <p id="summary" class="mt-4 text-sm text-ivory-300" aria-live="polite"></p>
+
+  <div class="mt-4 grid gap-4 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
+    <section class="overflow-x-auto rounded-lg border border-charcoal-600">
+      <table class="w-full min-w-[760px] text-left text-sm">
+        <caption class="sr-only">Accounts requiring business-verification review</caption>
+        <thead class="bg-charcoal-800 text-xs uppercase tracking-wide text-ivory-300">
+          <tr>
+            <th class="p-3">Account</th>
+            <th class="p-3">Status</th>
+            <th class="p-3">Identity group</th>
+            <th class="p-3">Orders</th>
+            <th class="p-3">Provenance</th>
+            <th class="p-3">Owner / contact</th>
+          </tr>
+        </thead>
+        <tbody id="rows" class="divide-y divide-charcoal-700"></tbody>
+      </table>
+      <p id="empty" class="hidden p-4 text-sm text-ivory-400">No accounts match the current filters.</p>
+    </section>
+
+    <aside id="detail" class="rounded-lg border border-charcoal-600 bg-charcoal-800/40 p-4 text-sm">
+      <h2 class="font-semibold text-ivory-100">Account details</h2>
+      <p id="detail-empty" class="mt-2 text-ivory-400">Select an account to see its history and actions.</p>
+      <div id="detail-body" class="hidden"></div>
+    </aside>
+  </div>
+
+  <div id="toast" class="mt-4 hidden rounded-lg border border-charcoal-600 bg-charcoal-800 p-3 text-sm text-ivory-200" role="status" aria-live="polite"></div>
+
+  <script>
+    type QueueItem = {
+      account_id: string;
+      name: string | null;
+      account_created_at: string;
+      verification_status: string;
+      decided_at: string | null;
+      decided_by: string | null;
+      reason: string | null;
+      notes: string | null;
+      group_id: string | null;
+      group_status: string | null;
+      owner_email: string | null;
+      owner_name: string | null;
+      order_count: number;
+      latest_order_at: string | null;
+      business_name: string | null;
+      phone: string | null;
+      address: string | null;
+      email_domain: string | null;
+      provenance: string;
+      provenance_basis: string;
+      events: Array<{
+        id: number;
+        from_status: string | null;
+        to_status: string;
+        reason: string | null;
+        source: string;
+        actor_profile_id: string | null;
+        notes: string | null;
+        created_at: string;
+      }>;
+    };
+
+    const state = {
+      status: 'needs_review',
+      orders: 'all',
+      identity: 'all',
+      provenance: 'all',
+      q: '',
+    };
+
+    let selected: QueueItem | null = null;
+    let pendingStatus: string | null = null;
+
+    const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+    const toast = (msg: string, isError = false) => {
+      const el = $('toast');
+      el.textContent = msg;
+      el.classList.toggle('border-red-500', isError);
+      el.classList.toggle('border-charcoal-600', !isError);
+      el.classList.remove('hidden');
+      setTimeout(() => el.classList.add('hidden'), 5000);
+    };
+
+    function buildParams() {
+      const p = new URLSearchParams();
+      p.set('status', state.status);
+      p.set('orders', state.orders);
+      p.set('identity', state.identity);
+      p.set('provenance', state.provenance);
+      if (state.q) p.set('q', state.q);
+      return p.toString();
+    }
+
+    function statusBadge(status: string) {
+      const span = document.createElement('span');
+      const tone =
+        status === 'verified'
+          ? 'border-emerald-500/50 text-emerald-300'
+          : status === 'rejected'
+            ? 'border-red-500/50 text-red-300'
+            : status === 'pending' || status === 'needs_info'
+              ? 'border-gold-500/50 text-gold-300'
+              : 'border-charcoal-500 text-ivory-300';
+      span.className = `rounded border px-2 py-0.5 text-xs ${tone}`;
+      span.textContent = status;
+      return span;
+    }
+
+    async function load() {
+      const res = await fetch(`/api/admin/business-verification?${buildParams()}`);
+      if (!res.ok) {
+        const body = await res.json().catch(() => ({}));
+        toast(body.error ?? 'Could not load the review queue.', true);
+        return;
+      }
+      const { queue, meta } = await res.json();
+      $('summary').textContent =
+        `${meta.counts.total} accounts in the database · ${meta.counts.no_record} without a record · ` +
+        `${meta.counts.pending} pending · ${meta.counts.needs_info} need information · ${meta.counts.rejected} rejected · ` +
+        `${meta.counts.test_created} test-created · ${meta.counts.legacy} established · ${meta.counts.uncertain} uncertain`;
+
+      const rows = $('rows');
+      rows.replaceChildren();
+      $('empty').classList.toggle('hidden', queue.length > 0);
+
+      for (const item of queue) {
+        const tr = document.createElement('tr');
+        tr.className = 'cursor-pointer hover:bg-charcoal-800/60';
+        tr.tabIndex = 0;
+        tr.setAttribute('role', 'button');
+        tr.setAttribute('aria-label', `Review ${item.name ?? item.account_id}`);
+
+        const cells: string[] = [
+          item.name ?? '(no business name)',
+          '',
+          item.group_status ?? 'No group',
+          String(item.order_count),
+          item.provenance,
+          item.owner_email ?? 'No owner email on file',
+        ];
+        cells.forEach((value, index) => {
+          const td = document.createElement('td');
+          td.className = 'p-3 align-top';
+          if (index === 1) td.appendChild(statusBadge(item.verification_status));
+          else td.textContent = value;
+          tr.appendChild(td);
+        });
+
+        tr.addEventListener('click', () => select(item));
+        tr.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            select(item);
+          }
+        });
+        rows.appendChild(tr);
+      }
+    }
+
+    function select(item: QueueItem) {
+      selected = item;
+      pendingStatus = null;
+      $('detail-empty').classList.add('hidden');
+      $('detail-body').classList.remove('hidden');
+      const body = $('detail-body');
+      body.replaceChildren();
+
+      const add = (label: string, value: unknown) => {
+        const p = document.createElement('p');
+        p.className = 'mt-2';
+        const strong = document.createElement('strong');
+        strong.textContent = `${label}: `;
+        p.appendChild(strong);
+        p.appendChild(document.createTextNode(String(value ?? '—')));
+        body.appendChild(p);
+      };
+
+      add('Account', item.name ?? '—');
+      add('Account ID', item.account_id);
+      add('Registered', new Date(item.account_created_at).toLocaleString());
+      add('Verification status', item.verification_status);
+      add('Last decision', item.decided_at ? new Date(item.decided_at).toLocaleString() : '—');
+      add('Decision reason', item.reason ?? '—');
+      add('Identity group', item.group_status ?? 'No group');
+      add('Orders', `${item.order_count} (latest: ${item.latest_order_at ? new Date(item.latest_order_at).toLocaleDateString() : '—'})`);
+      add('Business name', item.business_name ?? '—');
+      add('Phone', item.phone ?? '—');
+      add('Address', item.address ?? '—');
+      add('Owner / contact', item.owner_email ?? 'No owner email on file');
+      add('Provenance', `${item.provenance} — ${item.provenance_basis}`);
+      add('Internal notes', item.notes ?? '—');
+
+      const eventsTitle = document.createElement('h3');
+      eventsTitle.className = 'mt-4 font-semibold text-ivory-100';
+      eventsTitle.textContent = 'Verification history';
+      body.appendChild(eventsTitle);
+
+      if (!item.events?.length) {
+        const p = document.createElement('p');
+        p.className = 'mt-1 text-ivory-400';
+        p.textContent = 'No verification events recorded.';
+        body.appendChild(p);
+      } else {
+        const list = document.createElement('ul');
+        list.className = 'mt-1 space-y-1 text-xs text-ivory-300';
+        for (const e of item.events.slice(0, 20)) {
+          const li = document.createElement('li');
+          li.textContent = `${new Date(e.created_at).toLocaleString()} · ${e.from_status ?? '—'} → ${e.to_status} · ${e.source}${e.reason ? ` · ${e.reason}` : ''}`;
+          list.appendChild(li);
+        }
+        body.appendChild(list);
+      }
+
+      const actions = document.createElement('div');
+      actions.className = 'mt-4 space-y-2';
+      const makeAction = (label: string, status: string, reasonRequired: boolean) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'w-full rounded border px-3 py-2 text-sm font-medium';
+        if (status === 'verified') btn.className += ' border-emerald-500/50 bg-emerald-600/20 text-emerald-200';
+        else if (status === 'rejected') btn.className += ' border-red-500/50 bg-red-600/20 text-red-200';
+        else btn.className += ' border-gold-500/50 bg-gold-600/20 text-gold-100';
+        btn.textContent = label;
+        btn.addEventListener('click', () => {
+          pendingStatus = status;
+          actions.querySelectorAll('button').forEach((b) => b.classList.remove('active'));
+          btn.classList.add('active');
+          const reason = $('reason') as HTMLTextAreaElement | null;
+          reason?.focus();
+          if (reasonRequired) toast(`${label} requires a reason.`);
+        });
+        actions.appendChild(btn);
+      };
+      makeAction('Verify business', 'verified', false);
+      makeAction('Request additional information', 'needs_info', true);
+      makeAction('Reject verification', 'rejected', true);
+      makeAction('Return for further review', 'pending', true);
+      body.appendChild(actions);
+
+      const reasonLabel = document.createElement('label');
+      reasonLabel.className = 'mt-3 block text-xs font-semibold uppercase tracking-wide text-ivory-300';
+      reasonLabel.textContent = 'Decision reason (required for anything other than Verify)';
+      const reason = document.createElement('textarea');
+      reason.id = 'reason';
+      reason.rows = 3;
+      reason.className = 'mt-1 w-full rounded border border-charcoal-600 bg-charcoal-900 p-2 text-xs text-ivory-100';
+      body.appendChild(reasonLabel);
+      body.appendChild(reason);
+
+      const submit = document.createElement('button');
+      submit.type = 'button';
+      submit.className = 'mt-2 w-full rounded bg-gold-600 px-3 py-2 text-sm font-semibold text-charcoal-900';
+      submit.textContent = 'Record decision';
+      submit.addEventListener('click', async () => {
+        if (!pendingStatus) {
+          toast('Choose an action first.', true);
+          return;
+        }
+        const reasonText = reason.value.trim();
+        if (pendingStatus !== 'verified' && !reasonText) {
+          toast('A reason is required for this action.', true);
+          return;
+        }
+        if (!selected) return;
+        submit.disabled = true;
+        submit.textContent = 'Recording…';
+        const res = await fetch('/api/admin/business-verification', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ account_id: selected.account_id, status: pendingStatus, reason: reasonText || null }),
+        });
+        submit.disabled = false;
+        submit.textContent = 'Record decision';
+        if (!res.ok) {
+          const body = await res.json().catch(() => ({}));
+          toast(body.error ?? 'The decision could not be recorded.', true);
+          return;
+        }
+        toast('Decision recorded.');
+        await load();
+      });
+      body.appendChild(submit);
+    }
+
+    $('reload').addEventListener('click', () => {
+      state.status = ($('status') as HTMLSelectElement).value;
+      state.orders = ($('orders') as HTMLSelectElement).value;
+      state.identity = ($('identity') as HTMLSelectElement).value;
+      state.provenance = ($('provenance') as HTMLSelectElement).value;
+      state.q = ($('q') as HTMLInputElement).value;
+      load();
+    });
+
+    load();
+  </script>
+</AuthenticatedLayout>

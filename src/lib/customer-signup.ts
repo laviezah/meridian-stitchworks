@@ -47,25 +47,17 @@ export async function handleCustomerSignup(input: {
   if (typeof email !== 'string' || typeof password !== 'string' || !email || !password) {
     return json(400, { error: 'Email and password are required.' });
   }
+  // Password rule (frontend and backend agree): minimum length only. No
+  // upper/lower/number/symbol combination requirement; Supabase Auth remains
+  // responsible for its own breach/leaked-password protections.
   if (password.length < 8) {
-      return json(400, { error: 'Password must be at least 8 characters.' });
+    return json(400, { error: 'Password must be at least 8 characters.' });
   }
-    // Complexity: require all four character classes. (Previously only length was
-    // enforced, so 8+ char passwords missing a class fell through to the RPC and
-    // were held/accepted instead of rejected.)
-    const hasUpper = /[A-Z]/.test(password);
-    const hasLower = /[a-z]/.test(password);
-    const hasNumber = /[0-9]/.test(password);
-    const hasSpecial = /[^A-Za-z0-9]/.test(password);
-    if (!hasUpper || !hasLower || !hasNumber || !hasSpecial) {
-      return json(400, { error: 'Password must include uppercase, lowercase, a number, and a special character.' });
-    }
   if (typeof fullName !== 'string' || !fullName.trim()) {
     return json(400, { error: 'Full name is required.' });
   }
-  if (typeof companyName !== 'string' || !companyName.trim()) {
-    return json(400, { error: 'Company name is required.' });
-  }
+  // Company name is optional at signup. It is collected progressively during
+  // onboarding; it is never fabricated here and never required to register.
 
   // 1. Create the auth user.
   const { data: authData, error: authError } = await supabase.auth.signUp({
@@ -110,8 +102,9 @@ export async function handleCustomerSignup(input: {
     const admin = getAdmin();
     const { data, error } = await admin.rpc('create_customer_account_at_signup', {
       p_user_id: userId,
-      p_company_name: companyName.trim(),
+      p_company_name: typeof companyName === 'string' ? companyName.trim() : '',
       p_user_email: authData.user.email,
+      p_full_name: fullName.trim(),
     });
     if (error) {
       throw error;

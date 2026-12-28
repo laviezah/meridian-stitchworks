@@ -1,0 +1,114 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+---
+<BaseLayout
+  title="Complete your business profile — Meridian Stitchworks"
+  description="Add your company name, phone and address after creating your Meridian customer account."
+  activeUrl="/onboarding/"
+>
+  <section class="max-w-xl mx-auto px-4 py-16">
+    <h1 class="text-3xl font-bold text-ivory-100 mb-2">Complete your business profile</h1>
+    <p class="text-ivory-300 mb-6">
+      Add your company name, contact phone and business address. These details help us
+      prepare quotes and invoices accurately.
+    </p>
+
+    <div id="states" class="mb-6 space-y-1 text-sm text-ivory-300">
+      <p><span class="text-gold-400">Email verification:</span> required before verified customer access.</p>
+      <p><span class="text-gold-400">Business identity:</span> reviewed separately from email verification.</p>
+    </div>
+
+    <form id="profile-form" class="space-y-4">
+      <input type="hidden" id="accountId" name="accountId" />
+      <div>
+        <label for="companyName" class="block text-sm font-medium text-ivory-200 mb-1">Company name</label>
+        <input id="companyName" name="companyName" autocomplete="organization"
+          class="w-full rounded-md bg-charcoal-800 border border-charcoal-600 px-3 py-2 text-ivory-100 focus:border-gold-500 focus:outline-none" />
+      </div>
+      <div>
+        <label for="phone" class="block text-sm font-medium text-ivory-200 mb-1">Contact phone</label>
+        <input id="phone" name="phone" type="tel" autocomplete="tel"
+          class="w-full rounded-md bg-charcoal-800 border border-charcoal-600 px-3 py-2 text-ivory-100 focus:border-gold-500 focus:outline-none" />
+      </div>
+      <div>
+        <label for="address" class="block text-sm font-medium text-ivory-200 mb-1">Business address</label>
+        <textarea id="address" name="address" rows="3" autocomplete="street-address"
+          class="w-full rounded-md bg-charcoal-800 border border-charcoal-600 px-3 py-2 text-ivory-100 focus:border-gold-500 focus:outline-none"></textarea>
+      </div>
+      <p id="error" role="alert" class="text-sm text-red-400 hidden"></p>
+      <button type="submit"
+        class="w-full rounded-md bg-gold-500 px-4 py-2 font-semibold text-charcoal-950 hover:bg-gold-400">
+        Save business details
+      </button>
+    </form>
+
+    <p class="mt-6 text-sm text-ivory-400">
+      Already saved something? You can update it any time from this page.
+    </p>
+  </section>
+</BaseLayout>
+
+<script>
+  const form = document.getElementById('profile-form') as HTMLFormElement | null;
+  const errorEl = document.getElementById('error') as HTMLElement | null;
+  const accountEl = document.getElementById('accountId') as HTMLInputElement | null;
+
+  const showError = (msg: string) => {
+    if (!errorEl) return;
+    errorEl.textContent = msg;
+    errorEl.classList.remove('hidden');
+  };
+
+  fetch('/api/account/profile', { headers: { accept: 'application/json' } })
+    .then(async (res) => {
+      if (res.status === 401) {
+        showError('Please sign in to complete your profile.');
+        return;
+      }
+      const payload = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        showError(payload.error || 'Could not load your profile.');
+        return;
+      }
+      const profiles = payload.profiles ?? [];
+      if (profiles.length === 0) {
+        showError('No customer account is associated with this sign-in.');
+        return;
+      }
+      if (accountEl) accountEl.value = profiles[0].account_id;
+      const first = profiles[0];
+      const company = document.getElementById('companyName') as HTMLInputElement | null;
+      const phone = document.getElementById('phone') as HTMLInputElement | null;
+      const address = document.getElementById('address') as HTMLTextAreaElement | null;
+      if (company) company.value = first.business_name ?? '';
+      if (phone) phone.value = first.phone ?? '';
+      if (address) address.value = first.address ?? '';
+    })
+    .catch(() => showError('Could not load your profile.'));
+
+  form?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (!errorEl) return;
+    errorEl.classList.add('hidden');
+    const data = Object.fromEntries(new FormData(form));
+    const res = await fetch('/api/account/profile', {
+      method: 'PUT',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        account_id: data.accountId,
+        company_name: data.companyName ?? '',
+        phone: data.phone ?? '',
+        address: data.address ?? '',
+      }),
+    });
+    const payload = await res.json().catch(() => ({ error: 'Save failed.' }));
+    if (!res.ok) {
+      showError(payload.error || 'Could not save your business details.');
+      return;
+    }
+    errorEl.textContent = 'Business details saved.';
+    errorEl.classList.remove('hidden');
+    errorEl.classList.remove('text-red-400');
+    errorEl.classList.add('text-gold-400');
+  });
+</script>

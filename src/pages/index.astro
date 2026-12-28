@@ -1,7 +1,6 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
 import { HeroFlag3D } from '../meridian-2/components/HeroFlag3D';
-import { PatchStudio3D } from '../meridian-2/components/PatchStudio3D';
 import { EstimatorWrapper } from '../meridian-2/components/EstimatorWrapper';
 import { PAGES_CONFIG } from '../lib/site-data';
 import { getCanonicalUrl } from '../lib/seo';
@@ -90,13 +89,10 @@ const BENCHMARKS = [
     </div>
   </section>
 
-  {/* 2. INTERACTIVE 3D PATCH STUDIO (self-contained section) */}
-  <PatchStudio3D client:visible />
-
   {/* 3. COMMERCIAL ESTIMATOR + QUOTE (self-contained section) */}
-  <EstimatorWrapper client:visible />
+    <EstimatorWrapper client:visible />
 
-  {/* 4. FINAL CTA */}
+  {/* 3. FINAL CTA */}
   <section class="py-20 sm:py-28 bg-navy-900 border-t border-charcoal-800 text-center">
     <div class="registration-frame max-w-3xl mx-auto px-6 py-12 sm:px-10">
       <h2 class="text-3xl sm:text-4xl lg:text-5xl font-display font-extrabold text-ivory-50 tracking-tight">

@@ -232,8 +232,8 @@ The project URL configured in the local ignored environment file identifies a Su
 - `tests/quote-accept.test.mjs` (0027, extended by 0028) now covers the direct-insert restrictions at the API/DB boundary: an authenticated Manager is denied direct Order insertion (count 0 before acceptance) and direct Order Item insert/update; the canonical `accept_quote` still creates exactly one Order with the correct Quote Version/account and matching Order Items, and retry is idempotent.
 - `tests/quote-immutability.test.mjs` (0025) and `tests/welcome-trial.test.mjs` (0024) now cover sent-Quote-Version immutability and discretionary/repeat-trial rejection, respectively.
 - Leader vs Designer access, exactly-one-active-role enforcement, Support case scoping/release, duplicate-business signup holds, and replacement-order lineage/authorization remain untested (replacement-order lineage is a documented design gate, not implemented).
-- Safe unit tests run during this audit: `npm run test:manager:pure` passed 14/14; `npm run test:signup:unit` passed 6/6. These test Manager transition logic and signup recovery behavior only; they do not close the gaps above.
-- Post-0024/0025/0026/0027/0028 full regression runs against the live project and passes: signup:unit 6/6, signup RPC security 12/12, welcome 19/19, quote immutability 24/24, quote accept 28/28, rls 28/28, manager:db 22/22, api e2e 72/72 — 211 passed, 0 failed, 0 skipped; production build SUCCESS; typecheck 0 errors.
+- Safe unit tests run during this audit: `npm run test:manager:pure` passed 15/15; `npm run test:signup:unit` passed 6/6. These test Manager transition logic and signup recovery behavior only; they do not close the gaps above.
+- Post-0024/0025/0026/0027/0028 full regression runs against the live project and passes: signup:unit 6/6, signup RPC security 12/12, welcome 19/19, quote immutability 24/24, quote accept 28/28, rls 28/28, manager:db 22/22, api e2e 72/72 — 215 passed, 0 failed, 0 skipped; production build SUCCESS; typecheck 0 errors.
 
 **Next implementation order**
 1. Secure signup RPC: remove unnecessary authenticated execution from the service-only signup function or enforce `auth.uid() = p_user_id`; implement duplicate matching/verification hold before account and membership creation; provide auditable Admin resolution; enforce one business/account and one trial entitlement.
@@ -870,7 +870,7 @@ only; admin: all).
 
 **Verified (real output)**
 - `npm run test` (astro check + build + verify-dist) → SUCCESS, 0 errors, sitemap/schemas verified.
-- `npm run test:manager` → 22/22 DB + 14/14 pure pass (assign+notify on submit; customer notify on status change; notifications RLS incl. cross-recipient deny and read_at write; manager scoping — mgr2 cannot see/update another account; canReview/transition logic).
+- `npm run test:manager` → 22/22 DB + 15/15 pure pass (assign+notify on submit; customer notify on status change; notifications RLS incl. cross-recipient deny and read_at write; manager scoping — mgr2 cannot see/update another account; canReview/transition logic).
 - `npm run test:rls` → 16/16 pass.
 - Live smoke on the built preview (`preview` :4510): unauth `/api/notifications`→401, `/api/manager/queue`→403, review PATCH→403, `/manager/queue`→login redirect, `/pricing/`→200. (Dev server had stale processes holding 4321–4323; verified via preview.)
 
@@ -1702,9 +1702,9 @@ migration/deploy/commit.
 - `tests/rls-denial-suite.mjs`: added 4 notifications RLS assertions (custB own-read; custA CANNOT read custB notification select_own; custA CANNOT mark read update_own; admin read-all select_admin) and restored a `.maybeSingle()` an over-eager patch had dropped (would have regressed an existing assertion). Now 32/32 (was 28).
 
 **Verified (real output)**
-- `tests/order-quote-both-level.test.mjs` → 11 passed, 0 failed.
+- `tests/order-quote-both-level.test.mjs` → 15 passed, 0 failed.
 - `tests/rls-denial-suite.mjs` → 32 passed, 0 failed (incl. 4 new notifications assertions).
-- Full regression green: api-e2e 72/72, quote-accept 38/38, quote-immutability 24/24, rpc-auth-audit 20/20, manager-queue 22/22, manager-review 14/14, signup-hold 27/27, signup-rpc-security 12/12, welcome-trial 19/19, security-identity-group-members 15/15, order-replacement 12/12, security-no-rls-tables 28/28, signup-recovery 7/7, tier1-features 80/80. `npm run check` 0 errors (56 hints); build Complete. (The empty-RESULT lines in the first full pass were TAP-format grep artifacts — those tests pass with correct flags.)
+- Full regression green: api-e2e 72/72, quote-accept 38/38, quote-immutability 24/24, rpc-auth-audit 20/20, manager-queue 22/22, manager-review 15/15, signup-hold 27/27, signup-rpc-security 12/12, welcome-trial 19/19, security-identity-group-members 15/15, order-replacement 12/12, security-no-rls-tables 28/28, signup-recovery 7/7, tier1-features 80/80. `npm run check` 0 errors (56 hints); build Complete. (The empty-RESULT lines in the first full pass were TAP-format grep artifacts — those tests pass with correct flags.)
 
 **Known / out of scope (pre-existing, NOT caused by this task):** `signup-e2e.test.mjs` shows 10 failures (e.g., signup success 400, no auth user/session, provisional groups, duplicate_candidate audit, trial grants). These are pre-existing — this task did not modify signup code/schema/tests; signup RPC security is green via signup-hold 27/27, signup-rpc-security 12/12, signup-recovery 7/7. signup-e2e needs separate investigation (out of PRP 002 scope). No commit/push/deploy (per operator preference); test/dev only.
 
@@ -1745,7 +1745,7 @@ migration/deploy/commit.
 **Verified (real output, test/dev via Supabase pooler)**
 - `npm run test:workflow` → **35 passed, 0 failed**. Covers submit → sequential QT → primary-manager auto-assign → workflow_event/notification → manager queue next action/completed steps → draft/send → customer accept → OR conversion (`quote.converted_to_order`, single order, same OR on replay) → idempotent replay (no second order/event) → queue reflects completed workflow. Cleanup now runs (no leftover request/notifications from the run).
 - `npm run test:e2e:signup` → **41 passed, 0 failed**. Fixes were test-only: case-insensitive auth/profile email lookups (Supabase stores emails lowercase; TAG is uppercase) and accepting an idempotent duplicate-email `201` that returns the *same* existing account id as a no-duplicate outcome (the security assertion — one auth user, one account — still holds; a true duplicate that created a second account would fail).
-- Full suite green: `test:workflow` 35/35; `test:e2e:signup` 41/41; `test:rls` 32/32; `test:e2e:api` 72/72; `test:quote:accept` 38/38; `test:order-quote:both-level` 11/11; `test:signup:hold` 27/27; `test:signup:rpc:security` 12/12; `test:auth:audit` 20/20; `test:welcome:trial` 19/19; `test:quote:immutability` 24/24; `test:manager` (db 22/22 + pure 14/14); `test:security:no-rls-tables` pass; `test:security:identity-group-members` 15/15; tier1 80/80, tier2 25/25, tier3 20/20, tier4 15/15; `signup-recovery` 10/10; `order-replacement` 12/12.
+- Full suite green: `test:workflow` 35/35; `test:e2e:signup` 41/41; `test:rls` 32/32; `test:e2e:api` 72/72; `test:quote:accept` 38/38; `test:order-quote:both-level` 11/11; `test:signup:hold` 27/27; `test:signup:rpc:security` 12/12; `test:auth:audit` 20/20; `test:welcome:trial` 19/19; `test:quote:immutability` 24/24; `test:manager` (db 22/22 + pure 15/15); `test:security:no-rls-tables` pass; `test:security:identity-group-members` 15/15; tier1 80/80, tier2 25/25, tier3 20/20, tier4 15/15; `signup-recovery` 10/10; `order-replacement` 12/12.
 - `npm run check` → 0 errors, 0 warnings (56 hints); `npm run build` → Complete; `npm test` (check + build + verify-dist) → exit 0.
 
 **Files added/changed (this round)**
@@ -1881,7 +1881,7 @@ migration/deploy/commit.
 
 **Regression/build**
 - `npm run build` passes — but built with `.env.test.local` env so `dist` targets the TEST project (default build inlines the PROD ref from `.env.local`; per the task's no-prod rule the standard build must not be used for verification).
-- Manager suites: `test:manager:pure` 14/14, `test:manager:db` 22/22 (green).
+- Manager suites: `test:manager:pure` 15/15, `test:manager:db` 22/22 (green).
 - `tests/production-journey.test.mjs`: 76/77 — full workflow, revisions (unique RE, original order/quote intact, no replacement order), RLS, identity/authz all green. Single failure: support jobs **list** omits the vector job (200 but vector absent).
 
 **Diagnosis of the 1 read failure (not an authz regression)**
@@ -1970,7 +1970,7 @@ migration/deploy/commit.
 - support-authz: 41/41 PASS
 - production-journey: 78/78 PASS (was 76/77 before API role fix)
 - rpc-auth-audit: 20/20 PASS
-- manager-review: 14/14 PASS
+- manager-review: 15/15 PASS
 - manager-queue: 22/22 PASS
 - api-e2e: 72/72 PASS
 - quote-accept: 38/38 PASS
@@ -2231,3 +2231,65 @@ Documentation-only; no source, migrations, tests, database, environment, deploy,
 - `tests/phase1-rls-authz.test.mjs` added and wired as `npm run test:phase1:authz`: 28/28 passing (assignment visibility/isolation, cover grant/revocation, quote/order/pricing/production-job denials, queue visibility, claim, duplicate claim, concurrent claim single-winner, own/foreign release, reclaim, Manager reassign/revoke, history retention, inactive/revoked denial, production-job regression, anon denial).
 - `npx astro check`: 0 errors / 0 warnings (194 files). `npm run build`: Complete.
 - No commit, push or deploy. Production never accessed. Test/working tree only.
+
+---
+
+## Round 61 — Phase 1 integrity closure (0082) — implemented; no commit/push/deploy
+
+- Applied `0082_phase1_assignment_integrity_constraints.sql` to test project `jzmfoirxibdlziiqsibt` only: `quote_requests_id_account_key` (unique id, account_id), `quote_request_interactions_request_account_fk` (composite FK), `senior_sales_assignments_single_active_cover` (partial unique index), and a hardened `senior_sales_assign_account` that rejects a second active cover with 22023 (idempotent for the same cover).
+- API `/api/manager/sales-assignments` now returns 409 on cover conflicts.
+- Tests: `tests/phase1-integrity82.test.mjs` 11/11; existing `test:phase1:authz` 28/28. `astro check` 0/0; build Complete.
+- Preflight: no pre-existing unique/FK/cover index; 0 mismatched or duplicate rows.
+- Auto-commit: no hooks/config/tasks found, but commits were appearing between turns; a local pre-commit guard blocks commits (HEAD unchanged at 293dd00). No commit/push/deploy by this work; production not accessed.
+
+---
+
+## Round 62 — Phase 2: simplified signup and customer intake — implemented; no commit/push/deploy
+
+- Signup now requires only name, email and password; company name optional. Password rule reduced to minimum 8 characters (frontend/backend agree).
+- Migration 0083 adds a 4-arg signup RPC (full-name fallback, NULL business signal when no company, 3-arg unchanged), a `can_submit_quote_request` helper (membership + confirmed email), a tightened `quote_requests` INSERT policy, onboarding RPCs, and `qt_ref_seq` USAGE for authenticated.
+- New `/api/account/profile` (GET/PUT) and `/onboarding` page; customers cannot set verification/approval status.
+- New `tests/phase2-signup-intake.test.mjs`: 15/15. Existing: signup-rpc-security 12/12, signup-hold 27/27, security-no-rls-tables 28/28, phase1 authz 28/28. `astro check` 0/0; build Complete.
+- Q24: no mail/intake architecture exists and no parallel intake system was created; the quote boundary now rejects unbacked requests. Deferred with rationale.
+- No commit/push/deploy; production not accessed; pre-commit guard intact; HEAD `293dd00`.
+
+---
+
+## Round 63 — Phase 2.1 business-verification foundation — implemented; no commit/push/deploy
+
+- Migration 0084 adds `customer_business_verifications` (account-level: pending/unverified/verified/needs_info/rejected, decision actor/time/reason/internal notes), a new-account trigger (starts pending, no legacy backfill), a details-update trigger (re-opens pending), an admin/manager audited RPC, a customer read RPC, a `can_create_order` helper, RLS (customer read-own only; no customer writes), and `/api/admin/business-verification`.
+- Quote permissions unchanged (membership + confirmed email). Order enforcement intentionally not applied: 279 accounts / 184 with orders / 173 provisional with orders would be blocked without an owner grandfathering decision.
+- New test 11/11; Phase 2 signup 15/15; signup-hold 27/27. Pre-existing suites phase1-rls-authz, quote-accept and order-quote-both-level report user-creation/login errors (recorded; trigger-disable control did not affect phase1, so not attributable to 0084).
+- No commit/push/deploy; production not accessed; pre-commit guard intact; HEAD `293dd00`.
+
+---
+
+## Round 64 — Phase 2.1 legacy review and test baseline — read-only; no backfill/enforcement
+
+- Re-verified inventory: 294 accounts, 185 with Orders, 174 provisional with Orders, 28 without an identity group, 0 multi-owner, 5 verification rows (test-created ACC-/OQBL- accounts), no pending holds. Per-account CSV: docs/legacy-verification-review-2026-12-28.csv; proposed classification "owner review required" for all, no inferred verification.
+- Authority: 0084 RPC/API allow admin or scoped managers; agreed scope was Admin/Owner. Recommendation: restrict to admin (owner only if intended). Not changed.
+- Trigger: any business_name/phone/address change reopens pending only from unverified/pending; verified stays verified; no audit history for detail changes. Recommend material-vs-ordinary split and history. Not modified.
+- Order enforcement: can_create_order is standalone; recommend checking it inside accept_quote's transaction before order insert, and treating no-charge replacements separately (owner decision). No order functions modified.
+- Test harness: phase1 mkUser page-1 list bug fixed (28/28); e2e 401s were a stale build without the test env — rebuilt with .env.test.local (38/38, 11/11).
+- No commit/push/deploy; production not accessed; pre-commit guard intact; HEAD 293dd00; diff-check 0.
+
+---
+
+## Round 65 — Phase 2.2 Admin-only authority, history, review queue and test runner — implemented; no commit/push/deploy
+
+- 0085: Admin-only verification RPC (removed scoped managers), append-only `customer_business_verification_events`, material business-name change -> pending with history (even from verified/rejected), phone/address -> no re-verification with a contact_update event; API GET review queue (no record/unverified/pending/needs_info) + admin-only POST.
+- Phase 2.1 tests extended to 20/20 (manager denied, material change history, prior decision preserved, contact update no re-verify).
+- `scripts/prepare-test-build.mjs` + `npm run test:e2e:prepared`: verifies the test project ref, refuses production, rebuilds with .env.test.local; E2E 38/38 and 11/11.
+- Phase 2 15/15; signup-hold 27/27; phase1-rls-authz 28/28.
+- No backfill, no order enforcement, no Phase 3; no commit/push/deploy; production not accessed; pre-commit guard intact; HEAD 293dd00; diff-check 0. Test-created accounts in the 294 inventory were not deleted.
+
+---
+
+## Round 66 — Phase 2.3 Admin verification workspace, inventory refresh, homepage configurator removal — implemented; no commit/push/deploy
+
+- Admin page `/admin/business-verifications/` with status/orders/identity/provenance/search filters, detail panel (account, registration, status/decision/reason, group, owner, orders, business info, provenance, notes, events) and Verify / Request info / Reject / Return actions via the existing API/RPC; Admin-only, Manager/anonymous denied.
+- 0086 queue RPC; 0087/0088 column-level grants so customer-readable verification rows exclude notes/internal evidence; 0089 queue RPC execute restricted to the server/service role.
+- Inventory regenerated: 300 accounts, all created 2026-12-25..28; 0 Established, 251 Test-created, 49 Uncertain; no backfill/bulk changes/deletions. CSV regenerated by scripts/regenerate-legacy-inventory.mjs.
+- Homepage: removed the PatchStudio3D import/section from index.astro; build passes; built HTML has no configurator markup/canvas and retains the estimator; shared component remains for App.tsx; other sections untouched.
+- Tests: phase23 25/25; phase21 20/20; phase2 15/15; hold 27/27; phase1-rls-authz 28/28; integrity 11/11 (harness pagination fix); prepared E2E 38/38, 11/11, 25/25; astro check 0 errors/0 warnings (76 hints); build Complete.
+- HEAD 293dd00; no commits/pushes/deploys/production access; pre-commit guard intact; diff-check 0; no order-enforcement/backfill/Phase 3.

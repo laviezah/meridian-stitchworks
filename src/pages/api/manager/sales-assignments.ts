@@ -35,7 +35,10 @@ export const POST: APIRoute = async ({ request, cookies }) => {
     p_reason: reason,
   });
 
-  if (error) return json(403, { error: error.message });
+  if (error) {
+    const conflict = /active cover already exists|already exists|already assigned/i.test(error.message);
+    return json(conflict ? 409 : 403, { error: error.message });
+  }
   return json(201, { ok: true, result: data });
 };
 
@@ -59,6 +62,9 @@ export const DELETE: APIRoute = async ({ request, cookies }) => {
     p_reason: reason,
   });
 
-  if (error) return json(403, { error: error.message });
+  if (error) {
+    const conflict = /active cover already exists|already exists|already assigned/i.test(error.message);
+    return json(conflict ? 409 : 403, { error: error.message });
+  }
   return json(200, { ok: true, result: data });
 };
