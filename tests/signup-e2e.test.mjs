@@ -89,7 +89,7 @@ async function getAllUsersPaginated() {
 // transient rate limit, NOT a duplicate-email rejection — wait and retry the
 // SAME email rather than switching identities. A real duplicate-email rejection
 // returns 400 ("different email"/"already"). Returns the final {status, body}.
-async function signupWithRetry(email, password = 'TestPass123!xyz', fullName = 'Test User', companyName = 'Test Co', maxAttempts = 5) {
+async function signupWithRetry(email, password = 'TestPass123!xyz', fullName = 'Test User', companyName = 'Test Co', maxAttempts = 6) {
   let last = { status: 0, body: {} };
   for (let i = 0; i < maxAttempts; i++) {
     const r = await fetch(`${BASE}/api/auth/signup/`, {
@@ -99,11 +99,28 @@ async function signupWithRetry(email, password = 'TestPass123!xyz', fullName = '
     });
     const b = await r.json().catch(() => ({}));
     last = { status: r.status, body: b };
-    if (r.status === 429) { await sleep(8000); continue; }
+    if (r.status === 429) { await sleep(12000); continue; }
     if (r.status === 400 && typeof b.error === 'string' && b.error.includes('different email')) {
       // Legacy misread of a rate limit; treat as retryable, not a duplicate.
-      await sleep(8000); continue;
+      await sleep(12000); continue;
     }
+    return last;
+  }
+  return last;
+}
+
+// Signup with an arbitrary JSON body (used for optional-field cases).
+async function signupBodyWithRetry(body, maxAttempts = 6) {
+  let last = { status: 0, body: {} };
+  for (let i = 0; i < maxAttempts; i++) {
+    const r = await fetch(`${BASE}/api/auth/signup/`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+    const b = await r.json().catch(() => ({}));
+    last = { status: r.status, body: b };
+    if (r.status === 429) { await sleep(12000); continue; }
     return last;
   }
   return last;
@@ -167,23 +184,25 @@ try {
   
   // --- 3. Invalid request bodies ---
     const invalidCases = [
-      { desc: 'missing email', body: { password: 'TestPass123!xyz', fullName: 'X', companyName: 'Y' }, field: 'email' },
-    { desc: 'missing password', body: { email: `${TAG}-2@resend.dev`, fullName: 'X', companyName: 'Y' }, field: 'password' },
-    { desc: 'missing fullName', body: { email: `${TAG}-3@resend.dev`, password: 'TestPass123!xyz', companyName: 'Y' }, field: 'fullName' },
-    { desc: 'missing companyName', body: { email: `${TAG}-4@resend.dev`, password: 'TestPass123!xyz', fullName: 'X' }, field: 'companyName' },
-    { desc: 'empty email', body: { email: '', password: 'TestPass123!xyz', fullName: 'X', companyName: 'Y' }, field: 'email' },
-    { desc: 'empty password', body: { email: `${TAG}-5@resend.dev`, password: '', fullName: 'X', companyName: 'Y' }, field: 'password' },
-    { desc: 'empty fullName', body: { email: `${TAG}-6@resend.dev`, password: 'TestPass123!xyz', fullName: '', companyName: 'Y' }, field: 'fullName' },
-    { desc: 'empty companyName', body: { email: `${TAG}-7@resend.dev`, password: 'TestPass123!xyz', fullName: 'X', companyName: '' }, field: 'companyName' },
-  ];
-  for (const tc of invalidCases) {
-    const r = await fetch(`${BASE}/api/auth/signup/`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify(tc.body)
-    });
-    ok(`${tc.desc} -> 400`, r.status === 400, `got ${r.status}`);
-  }
+          { desc: 'missing email', body: { password: 'TestPass123!xyz', fullName: 'X', companyName: 'Y' }, field: 'email' },
+        { desc: 'missing password', body: { email: `${TAG}-2@resend.dev`, fullName: 'X', companyName: 'Y' }, field: 'password' },
+        { desc: 'empty email', body: { email: '', password: 'TestPass123!xyz', fullName: 'X', companyName: 'Y' }, field: 'email' },
+        { desc: 'empty password', body: { email: `${TAG}-5@resend.dev`, password: '', fullName: 'X', companyName: 'Y' }, field: 'password' },
+      ];
+      for (const tc of invalidCases) {
+        const r = await fetch(`${BASE}/api/auth/signup/`, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify(tc.body)
+        });
+        ok(`${tc.desc} -> 400`, r.status === 400, `got ${r.status}`);
+      }
+
+      // Full name and company name are optional; email + password alone is enough.
+      const optional = await signupBodyWithRetry({ email: `${TAG}-opt@resend.dev`, password: 'TestPass123!xyz' });
+      ok('email + password only succeeds (full name/company optional)',
+        optional.status === 201 && !!optional.body.accountId,
+        `got ${optional.status} ${JSON.stringify(optional.body)}`);
   
   // --- 4. Weak passwords ---
   const weakPasswords = [
@@ -195,18 +214,19 @@ try {
     'NoSpecial123',
   ];
   for (let i = 0; i < weakPasswords.length; i++) {
-    const r = await fetch(`${BASE}/api/auth/signup/`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({
+      const r = await signupBodyWithRetry({
         email: `${TAG}-weak${i}@resend.dev`,
         password: weakPasswords[i],
         fullName: 'Test User',
         companyName: 'Test Co'
-      })
-    });
-    ok(`weak password "${weakPasswords[i]}" -> 400`, r.status === 400, `got ${r.status}`);
-  }
+      });
+      if (i < 2) {
+        ok(`password under 8 characters ("${weakPasswords[i]}") -> 400`, r.status === 400, `got ${r.status}`);
+      } else {
+        ok(`password "${weakPasswords[i]}" accepted (length-only rule, no composition requirement)`,
+          r.status === 201 || r.status === 202, `got ${r.status} ${JSON.stringify(r.body)}`);
+      }
+    }
   
   // --- 5. Existing email behavior ---
     // With email confirmation ON, Supabase rate-limits (429) a signup that resends

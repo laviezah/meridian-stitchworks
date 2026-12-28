@@ -4,6 +4,43 @@ Running record of work completed each round. Update this file at the end of ever
 round so the current state is always visible. Append a new entry; do not delete
 history. Entry order is newest at the top.
 
+## Round 69 — Customer signup (email + password) and Order/Quote security (implemented; verified; no commit/push/deploy)
+
+**Goal**: Address the identified customer-signup and Order/Quote security gaps while preserving email+password signup, the existing role architecture, quote-first conversion, direct/repeat order creation, server-side pricing/approval/ownership/status protection, and the two excluded files. Start from the synchronized `main` at `42b0467`; homepage responsiveness was not reopened.
+
+**Confirmed gaps**:
+- `0090` supplied the origin/lineage schema as an unstaged draft; `0091` added the shared creation RPC, but `private.create_order_internal` resolved the quote request with a record-vs-uuid select, and the public `accept_quote`/Direct/Repeat entry points passed `p_require_verification = false`.
+- Direct/Repeat had no caller-membership check (cross-account order creation was possible), and signup still required a full name.
+- `0092`/`0093`/`0094` (earlier in this session) fixed the `order_total_reconcile` trigger parent resolution, the private quote-request resolution, and the `order_items_origin_guard` quote-version check.
+
+**Changes**:
+- New `0095_phase3_order_signup_consolidation.sql`, applied to test project `jzmfoirxibdlziiqsibt` in one transaction:
+  - `private.create_order_internal`: scalar quote-request resolution via `quotes`→`quote_requests`; returns `order_reference`; enforces business verification for Quote First/Direct/Repeat; accepts null/0 Direct/Repeat unit prices by using the approved arrangement (only a non-zero non-matching price is tampered); requires direct-order activation only for Direct; preserves idempotency, lineage, guards and the single shared creation path.
+  - `public.accept_quote`: verification-gated, returns `order_reference`, atomically updates the quote version/request, and notifies the assigned Manager (or Admin/Owner when unassigned) with a dedupe key; retries return the existing Order idempotently.
+  - `public.create_direct_order` / `public.create_repeat_order`: require an active caller membership in the target/parent account (42501 before any Order), require verification, and pass `p_require_verification = true`.
+  - `create_customer_account_at_signup` (4-arg): full name optional; account label falls back to the email local part, then `"Customer"`; service-role only, no role/ownership grants.
+  - Grants/exposure for public Direct/Repeat/management/accept functions; private creation revoked from `public`/`anon`/`authenticated`.
+- `0091`/`0093` sources updated to the same definitions (membership checks, `$function$;` terminator) for fresh-install/history consistency.
+- `src/lib/customer-signup.ts`: full name optional; `fullNameValue` safe when undefined; password minimum 8 retained; no privileged role/ownership input.
+- `src/pages/signup.astro`: Full name optional with placeholder; copy says name/company can be added afterwards.
+- Tests: `quote-accept` verifies the happy-path account and adds an unverified-account gate + verified conversion (41); new `direct-repeat-orders.test.mjs` (14) covers activation, null/0 prices, tampering, idempotency, membership/cross-account blocking, repeat without activation, and RLS isolation; `phase2-signup-intake` allows a blank full name (15); `signup-recovery` drops the now-optional invalid cases (10); `production-journey` verifies accounts before quote acceptance (120). `package.json` adds `test:direct-repeat` and includes it in `test:e2e:prepared`.
+- Excluded/unstaged: `0090_phase3_shared_order_schema.sql` (pre-existing unapproved draft) and `docs/legacy-verification-review-2026-12-28.csv` (private review CSV) — not staged/modified/deleted. Pre-commit hook left intact.
+
+**Verification (real output)**:
+- `npm run test:e2e:prepared`: 41/41 quote-accept + 11/11 order-quote-both-level + 14/14 direct-repeat + 25/25 phase23 = 91/91, exit 0.
+- `npm run test:production:journey`: 120/120, exit 0.
+- `test:phase21:verification` 20/20; `test:phase2:signup` 15/15; `test:signup:unit` 10/10; `test:signup:rpc:security` 12/12; `test:signup:hold` 27/27; `test:welcome:trial` 19/19; `test:security:no-rls-tables` 28/28; `test:security:identity-group-members` 15/15.
+- `npm run check`: 0 errors / 0 warnings (77 hints); `npm run build`: Complete.
+- `tests/signup-e2e.test.mjs`: updated for optional full name/company, length-only password rule and 12s/6-attempt 429 backoff, but the run was blocked by the external Supabase email-send rate limit (429) and did not reach a final result; environmental, not a code defect. The integration signup suites above are green. Rerun after the rate-limit window clears.
+- No commit/push/deploy; production not accessed; pre-commit hook intact; 0090/CSV unstaged.
+
+**Remaining / blockers**:
+1. No customer-facing API/UI entry point calls `create_direct_order`/`create_repeat_order` yet; the server-side capability and tests are verified. Wire a direct-order entry point (or confirm quote-first is the only customer path) before launch.
+2. Commit/push is blocked by `.git/hooks/pre-commit` (intentionally blocks commits; contents preserved). The operator must remove/recreate it when ready; the user reviews diffs. No commit/push performed.
+3. `signup-e2e` needs a rerun after the external email rate-limit window clears.
+
+**Boundaries**: test/dev project only (never production `vluuyfwxyeswwrvdwoiw`); no commit/push/deploy/DNS; preserve the two excluded files and the pre-commit safeguard; no weakened security or changed approved business rules; no fabricated results. Forward-only migrations; 0095 applied to the test DB; no ledger repair (the project has no schema_migrations ledger).
+
 ## Round 45 — 2026-12-25 — Customer quote→order: submission idempotency, dashboard status, return-journey, journey E2E (TEST project only; no commit/push/deploy)
 
 **Goal**: Close the remaining customer-journey gaps — submission idempotency (duplicate clicks/retries/interrupted), customer dashboard quote/order status, and the signup→login return journey — and prove the journey with a new E2E. Preserve 0066–0068; no production, no commit/push/deploy, no ledger repair.

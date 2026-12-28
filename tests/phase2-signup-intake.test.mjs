@@ -78,19 +78,26 @@ try {
     ok('signup returns needsConfirmation when email confirmation is pending', body.needsConfirmation === true, JSON.stringify(body));
   }
 
-  // 2. Handler rejects short passwords and missing name.
-  {
-    const base = {
-      email: 'x@example.com', password: 'short12', fullName: 'X',
-      origin: 'https://test.local',
-      supabase: { auth: { signUp: async () => ({ data: {}, error: null }) } },
-      getAdmin: () => ({ rpc: async () => ({ data: null, error: null }) }),
-    };
-    const r1 = await handleCustomerSignup({ ...base, password: 'short12' });
-    ok('signup rejects password under 8 characters', r1.status === 400);
-    const r2 = await handleCustomerSignup({ ...base, password: 'longenough', fullName: '  ' });
-    ok('signup rejects a blank full name', r2.status === 400);
-  }
+  // 2. Handler rejects short passwords; a blank full name is allowed and the
+    //    account label falls back to the email local part in the RPC.
+    {
+      const base = {
+        email: 'x@example.com', password: 'short12', fullName: 'X',
+        origin: 'https://test.local',
+        supabase: { auth: { signUp: async () => ({ data: {}, error: null }) } },
+        getAdmin: () => ({ rpc: async () => ({ data: null, error: null }) }),
+      };
+      const r1 = await handleCustomerSignup({ ...base, password: 'short12' });
+      ok('signup rejects password under 8 characters', r1.status === 400);
+      const r2 = await handleCustomerSignup({
+              ...base,
+              password: 'longenough',
+              fullName: '  ',
+              supabase: { auth: { signUp: async () => ({ data: { user: { id: 'user-blank' } }, error: null }) } },
+              getAdmin: () => ({ rpc: async () => ({ data: 'acc-blank', error: null }) }),
+            });
+      ok('signup allows a blank full name and returns the provisioned account', r2.status === 201, JSON.stringify(await r2.json().catch(() => null)));
+    }
 
   // 3. RPC: no company -> account named after the person, no business signal.
   {

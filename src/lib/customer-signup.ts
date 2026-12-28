@@ -23,6 +23,8 @@ type SignupSupabase = {
  * 2. Create the Auth user (public signup can only create a customer identity).
  * 3. Create the customer account + owner membership + identity signal + provisional
  *    identity group atomically via create_customer_account_at_signup (SECURITY DEFINER).
+ *    Full name is optional; the account label falls back to the email local part
+ *    (or "Customer") so email + password alone is enough to register.
  * 4. On account-creation failure AFTER the Auth user exists, delete the orphaned
  *    Auth user (best-effort) and return a generic 500 — no account response, and
  *    no internal error or credentials leaked to the customer.
@@ -40,6 +42,7 @@ export async function handleCustomerSignup(input: {
   getAdmin: () => SupabaseClient;
 }): Promise<Response> {
   const { email, password, fullName, companyName, origin, supabase, getAdmin } = input;
+  const fullNameValue = typeof fullName === 'string' ? fullName.trim() : '';
 
   const json = (status: number, body: unknown) =>
     new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
@@ -53,18 +56,17 @@ export async function handleCustomerSignup(input: {
   if (password.length < 8) {
     return json(400, { error: 'Password must be at least 8 characters.' });
   }
-  if (typeof fullName !== 'string' || !fullName.trim()) {
-    return json(400, { error: 'Full name is required.' });
-  }
   // Company name is optional at signup. It is collected progressively during
   // onboarding; it is never fabricated here and never required to register.
+  // Full name is optional too; the account label falls back to the email local
+  // part (or "Customer") in the provisioning RPC.
 
   // 1. Create the auth user.
   const { data: authData, error: authError } = await supabase.auth.signUp({
     email,
     password,
     options: {
-      data: { full_name: fullName.trim(), identity_kind: 'customer' },
+      data: { full_name: fullNameValue, identity_kind: 'customer' },
       emailRedirectTo: `${origin}/login/`,
     },
   });
@@ -104,7 +106,7 @@ export async function handleCustomerSignup(input: {
       p_user_id: userId,
       p_company_name: typeof companyName === 'string' ? companyName.trim() : '',
       p_user_email: authData.user.email,
-      p_full_name: fullName.trim(),
+      p_full_name: fullNameValue,
     });
     if (error) {
       throw error;

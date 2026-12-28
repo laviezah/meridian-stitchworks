@@ -190,6 +190,16 @@ try {
   await admin.from('manager_client_assignments').insert({ manager_profile_id: mgrB.id, account_id: accB.data, assignment_type: 'primary', assigned_by: adminUser.id, status: 'active', ended_at: null });
   await admin.from('customer_account_memberships').insert({ profile_id: custA2.id, account_id: accA.data, role: 'user' });
 
+  // Round 67: business verification gates Order creation. Verify both accounts
+  // before the Journey E quote acceptances (the test's production flow).
+  for (const accountId of [accA.data, accB.data]) {
+    const { error: verr } = await admin.from('customer_business_verifications').upsert(
+      { account_id: accountId, status: 'verified', decided_by: adminUser.id, decided_at: new Date().toISOString() },
+      { onConflict: 'account_id' },
+    );
+    if (verr) throw new Error('verify account ' + accountId + ': ' + verr.message);
+  }
+
   const cmgA = await login(mgrA.email);
   const cmgB = await login(mgrB.email);
   const ccA = await login(custA.email);

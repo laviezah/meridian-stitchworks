@@ -104,6 +104,15 @@ try {
   const acc = (await subClient.rpc('create_customer_account', { p_name: TAG + ' Acct' })).data;
   if (!acc) throw new Error('account create failed');
 
+  // Round 67: business verification is required before Order creation. Verify
+  // the happy-path account so the acceptance tests exercise the verified gate;
+  // a separate unverified account proves the gate below.
+  const { error: verr } = await admin.from('customer_business_verifications').upsert(
+    { account_id: acc, status: 'verified', decided_by: adminUser.id, decided_at: new Date().toISOString() },
+    { onConflict: 'account_id' },
+  );
+  if (verr) throw new Error('verify account failed: ' + verr.message);
+
   // manager assigned to the account (would pass the OLD orders_insert WITH CHECK; 0027 blocks the insert)
   await admin.from('manager_client_assignments').insert({ manager_profile_id: mgr.id, account_id: acc, assignment_type: 'primary', assigned_by: adminUser.id, status: 'active', ended_at: null });
   const mgrClient = await signInClient(mgr.email);
@@ -204,6 +213,31 @@ try {
   ok('concurrent acceptance created exactly ONE order', (await orderCountForQuote(q3.quoteId)) === 1, 'count=' + (await orderCountForQuote(q3.quoteId)));
   ok('concurrent: at least one response idempotent', (c1.body?.idempotent === true || c2.body?.idempotent === true),
     `idem1=${c1.body?.idempotent} idem2=${c2.body?.idempotent}`);
+
+  // 5b. business verification gate: an unverified account cannot convert a quote;
+  //     after admin verification the same quote converts and creates the Order.
+  const unvUser = await mkUser('unverified');
+  const unvClient = await signInClient(unvUser.email);
+  const unvAcc = (await unvClient.rpc('create_customer_account', { p_name: TAG + ' Unverified' })).data;
+  if (!unvAcc) throw new Error('unverified account create failed');
+  const unvCookie = await login(unvUser.email);
+  const qu = await makeQuote(unvAcc, unvUser.id, adminUser.id);
+  const ru = await accept(qu.qr, unvCookie);
+  ok('unverified account cannot accept (business verification gate)',
+    ru.status !== 200 && (await orderCountForQuote(qu.quoteId)) === 0,
+    `${ru.status} ${JSON.stringify(ru.body)} orders=${(await orderCountForQuote(qu.quoteId))}`);
+  const { error: uverr } = await admin.from('customer_business_verifications').upsert(
+    { account_id: unvAcc, status: 'verified', decided_by: adminUser.id, decided_at: new Date().toISOString() },
+    { onConflict: 'account_id' },
+  );
+  if (uverr) throw new Error('verify unverified account failed: ' + uverr.message);
+  const ru2 = await accept(qu.qr, unvCookie);
+  ok('verified account accepts after verification -> 200 converted_to_order',
+    ru2.status === 200 && ru2.body?.status === 'converted_to_order',
+    `${ru2.status} ${JSON.stringify(ru2.body)}`);
+  ok('verified account conversion created exactly ONE Order',
+    (await orderCountForQuote(qu.quoteId)) === 1,
+    'count=' + (await orderCountForQuote(qu.quoteId)));
 
   // 6. Order update restriction (0029): accepted commercial agreement immutable;
   //    operational status transitions preserved for manageable accounts.

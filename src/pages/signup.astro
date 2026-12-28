@@ -10,15 +10,15 @@ import BaseLayout from '../layouts/BaseLayout.astro';
   <section class="min-h-[70vh] flex items-center justify-center px-4 py-16">
     <div class="w-full max-w-md">
       <h1 class="text-3xl font-bold text-ivory-100 mb-2">Create your account</h1>
-      <p class="text-ivory-300 mb-2">Register with your name, email and password.</p>
+      <p class="text-ivory-300 mb-2">Register with your email and password.</p>
       <p class="text-ivory-400 mb-8">
-        We will email you a verification link. Your company details can be added afterwards.
+        We will email you a verification link. Your name and company details can be added afterwards.
       </p>
 
       <form id="signup-form" class="space-y-4">
         <div>
-          <label for="fullName" class="block text-sm font-medium text-ivory-200 mb-1">Full name</label>
-          <input id="fullName" name="fullName" required autocomplete="name"
+          <label for="fullName" class="block text-sm font-medium text-ivory-200 mb-1">Full name (optional)</label>
+          <input id="fullName" name="fullName" autocomplete="name" placeholder="Your name (optional)"
             class="w-full rounded-md bg-charcoal-800 border border-charcoal-600 px-3 py-2 text-ivory-100 focus:border-gold-500 focus:outline-none" />
         </div>
         <div>

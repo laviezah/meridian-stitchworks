@@ -104,9 +104,6 @@ test('invalid inputs -> 400 before any auth/RPC/cleanup', async () => {
     ['missing email', { password: 'TestPass123!', fullName: 'X', companyName: 'Y' }],
     ['missing password', { email: 'a@b.c', fullName: 'X', companyName: 'Y' }],
     ['short password', { email: 'a@b.c', password: 'short', fullName: 'X', companyName: 'Y' }],
-    ['missing fullName', { email: 'a@b.c', password: 'TestPass123!', companyName: 'Y' }],
-    ['missing companyName', { email: 'a@b.c', password: 'TestPass123!', fullName: 'X' }],
-    ['whitespace companyName', { email: 'a@b.c', password: 'TestPass123!', fullName: 'X', companyName: '   ' }],
   ];
   for (const [desc, body] of cases) {
     const supabase = makeSupabase(async () => { throw new Error('signUp must not be called'); });
