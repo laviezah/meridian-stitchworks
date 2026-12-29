@@ -281,14 +281,25 @@ Not started: Replacement Ordering (separate checkpoint), grandfathering (inactiv
 - Regressions re-run this round: repeat E2E 28/28, api-e2e 72/72, production journey 120/120, signup endpoint 3/3.
 - Temp browser seed/server scripts removed; no repo code changes this round.
 
+## Round 74 — Customer-facing replacement ordering (implemented; no push/deploy/production)
+
+Repeat Ordering was closed in this round at 30/30 E2E, with the idempotency-vs-intentional-new-repeat distinction fixed.
+
+- Inspected the existing `create_replacement_order(original_order_id, reason, actor)` RPC (0030/0031/0033): SECURITY DEFINER, zero-charge, copies the quote version, writes `order_relationships` (full_replacement + reason + authorized_by) and `order.replacement_created` audit. No replacement-request/approval layer existed, so one was added rather than a parallel creation system.
+- `0100_replacement_requests.sql`: `replacement_requests` (reason ≥ 5 chars; status pending/approved/rejected/cancelled; one pending per account+parent; idempotent per requester), RLS (customer own accounts; staff Admin/active-manager assigned), `request_replacement` (customer-only via `auth.uid()`; validates parent ownership, items, reason, duplicate pending, idempotency; creates PENDING only, no order), `decide_replacement_request` (staff-only via admin or active-manager assignment; approve calls the existing `create_replacement_order` for the zero-charge order + lineage + audit; reject sets rejected; idempotent re-approve; no customer self-approval).
+- `0101_fix_replacement_decide_actor.sql`: `decide_replacement_request` derives the actor from `auth.uid()` (not a caller-supplied actor) and drops the 3-arg version, so a customer cannot approve their own request or spoof a staff actor.
+- Interfaces: customer `/portal/replacements` (order + reason form → `/api/replacements/request`) and `/api/replacements/request`; manager `/manager/replacements` + `/api/manager/replacements` (list pending, approve/reject → decide RPC). Customer cannot approve; staff scope is enforced by RLS + the RPC.
+- E2E: `tests/replacement-order-e2e.test.mjs` 19/19 (RPC-level: valid pending/no order, missing reason, invalid parent, cross-customer, request idempotency, duplicate pending, customer self-approve denied, unauthorized staff denied, manager reject/no order, approve → exactly one zero-charge replacement with parent lineage/reason/authorizer + audit, re-approve idempotent, request idempotency after decision) and `tests/replacement-api-e2e.test.mjs` 13/13 (HTTP: anon 401, request 201/400/404, customer decide 403, manager list/approve, zero-charge, lineage, re-approve idempotent, both pages 200).
+- Regressions: repeat 30/30, api-e2e 72/72, production-journey 120/120, signup DI 3/3, portal-auth 9/9; `npm run check` 0 errors/0 warnings; test build Complete. Temp `.tmp-apply.mjs` cleaned.
+- Blockers unchanged, not claimed: fresh 0090–0097 rehearsal (no Docker/disposable DB) and the new 0100–0101 chain through a genuinely fresh isolated database. No push/deploy/production access.
+
 ## Next
 
-1. Owner decision on legacy grandfathering, then wire can_create_order into accept_quote/direct/repeat creation with the replacement exception (still not implemented for legacy records).
-2. Wire the customer-facing Direct/Repeat entry point (or document quote-first as the only path); rerun signup-e2e only after the email rate-limit window clears or via a controlled test-project email-capture setup (outstanding verification item, not retried).
-3. Admin review the inventory when established accounts exist; the live test DB currently has none (test/uncertain only).
-4. Build with `npm run build:test`; never deploy a test build. Production builds require `ALLOW_PRODUCTION_BUILD=1 npm run build:production` and separate deployment authorization.
-5. Signup E2E is closed with the controlled test mailbox (Round 72); the public-route happy path still depends on the test project's mail rate limit opening.
-6. Finish Round 73: diagnose/fix the remaining api-e2e failures (notifications 500 x2, audit quote.accepted x1); implement Phase 3 customer-facing repeat/replacement entry points with E2E; only then activate any grandfathering policy after owner approval.
+1. Round 75 / owner review; arrange the isolated-DB migration rehearsal for 0090–0097 and 0100–0101 when infrastructure or authorization is available.
+2. Owner decision on legacy grandfathering, then wire `can_create_order` into `accept_quote`/direct/repeat creation with the replacement exception (still not implemented for legacy records).
+3. Wire the customer-facing Direct order entry point (or document quote-first as the only path); rerun `signup-e2e` only after the mail rate-limit window clears or via a controlled test-project email-capture setup.
+4. Admin review the inventory when established accounts exist; the live test DB currently has none (test/uncertain only).
+5. Build with `npm run build:test`; never deploy a test build. Production builds require `ALLOW_PRODUCTION_BUILD=1 npm run build:production` and separate deployment authorization.
 
 ## Where things live
 
