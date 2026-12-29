@@ -6,6 +6,12 @@ history. Entry order is newest at the top.
 
 ## Round 73 — Customer ordering eligibility and repeat orders (Phase 1 partial; Phase 2 report delivered; Phase 3 not started)
 
+**Repeat Ordering browser/migration verification status (round continuation; no code changes).**
+- Portal browser verification: attempted with a seeded customer (account + verified + price arrangement + direct order OR-0872) and the real Astro server, but not completed. Blockers encountered: the standalone server needed the test Supabase env loaded (a manual start without it returned 500 "project's URL and Key are required"); after fixing that, the anonymous /portal/orders request returned 500 instead of a login redirect, and the browser automation hit connectivity/ref instability. The logged-in flow itself is covered by the API/E2E (28/28), but the UI-level browser checks (desktop/mobile, double-click, retry with the same idempotency key, unauthorized access, missing-pricing feedback) remain NOT verified. Do not claim browser verification.
+- Fresh migration rehearsal 0090–0097: still blocked. No Docker/local Supabase (`supabase status` empty, docker absent); a dedicated disposable non-production Supabase project would require authorization and is not created. Not claimed.
+- Regressions re-run this round: repeat E2E 28/28, api-e2e 72/72, production journey 120/120, signup endpoint 3/3.
+- Temp browser seed/server scripts removed; no repo code changes this round.
+
 **Repeat Ordering verification checkpoint (verification/fix commit; a448ede preserved).**
 - Item-level lineage investigation: `order_items.quote_version_item_id` is intentionally nullable for Direct/Repeat lines (0090/0091 drop NOT NULL) and a CHECK pairs `quote_version_item_id IS NULL` with `pricing_basis_id IS NOT NULL` (the customer price arrangement). So the repeat order's null value is the intended design for price-arranged repeat lines; it is NOT a defect to auto-fill. Recommendation: keep it null; use `orders.parent_order_id` for order-level lineage; if item-to-item traceability becomes a requirement, add a dedicated `source_order_item_id` rather than overloading the quote reference. No schema change made.
 - 0096 acceptance atomicity/duplicates: added to the repeat E2E — one `quote.accepted` event after the first accept; repeated accept is idempotent and adds no duplicate event; a failed acceptance (unsent quote) returns 409 and leaves no order and no `quote.accepted` event.

@@ -275,6 +275,12 @@ Not started: Replacement Ordering (separate checkpoint), grandfathering (inactiv
 - Regression: repeat E2E 28/28, api-e2e 72/72, production journey 120/120, signup endpoint 3/3.
 - Not done in this checkpoint: fresh-DB rehearsal of migrations 0090–0097 (blocked: no docker/local Supabase and no second disposable project; production must not be used — reported as an environmental blocker, not claimed verified); portal browser verification (needs a seeded server/session browser run, not attempted here); Replacement Ordering and grandfathering remain untouched.
 
+**Repeat Ordering browser/migration verification status (round continuation; no code changes).**
+- Portal browser verification: attempted with a seeded customer (account + verified + price arrangement + direct order OR-0872) and the real Astro server, but not completed. Blockers encountered: the standalone server needed the test Supabase env loaded (a manual start without it returned 500 "project's URL and Key are required"); after fixing that, the anonymous /portal/orders request returned 500 instead of a login redirect, and the browser automation hit connectivity/ref instability. The logged-in flow itself is covered by the API/E2E (28/28), but the UI-level browser checks (desktop/mobile, double-click, retry with the same idempotency key, unauthorized access, missing-pricing feedback) remain NOT verified. Do not claim browser verification.
+- Fresh migration rehearsal 0090–0097: still blocked. No Docker/local Supabase (`supabase status` empty, docker absent); a dedicated disposable non-production Supabase project would require authorization and is not created. Not claimed.
+- Regressions re-run this round: repeat E2E 28/28, api-e2e 72/72, production journey 120/120, signup endpoint 3/3.
+- Temp browser seed/server scripts removed; no repo code changes this round.
+
 ## Next
 
 1. Owner decision on legacy grandfathering, then wire can_create_order into accept_quote/direct/repeat creation with the replacement exception (still not implemented for legacy records).
