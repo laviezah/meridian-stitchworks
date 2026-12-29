@@ -2507,3 +2507,11 @@ Blockers unchanged, not claimed: fresh 0090–0101 rehearsal (no Docker/disposab
 - G0.7 H8 service-role audit: `docs/service-role-audit.md`. Correction to F13: actual is **2** privileged-client routes (`auth/signup.ts` atomic via RPC — 3/3; `manager/queue.ts` read-only `quote_workflow_status_batch` batch), not 12/8; neither is a non-transactional write. Rule recorded for any future admin-client write.
 - G0.3 migration ledger: `docs/migration-ledger-design.md` (design only, not applied — additive `public.migrations_applied` + guard that refuses gaps/duplicates/regressions, `--dry-run`; test-DB apply and production reconciliation are owner decisions).
 - No push/deploy/production.
+
+---
+
+## G0.3 ledger implemented (test DB; no push/deploy/production)
+
+- `scripts/ledger-check.mjs` (`--init` / `--dry-run` / `--record <v>`) + `public.migrations_applied (version bigint pk, name, checksum, applied_at, applied_by)` in the **test** DB. `--dry-run` clean: 99 on-disk (through `20261223140947_...`), 0 ledger entries, 99 pending, no drift/duplicates. `--record` smoke-tested then removed, so the ledger stays empty/honest pending a backfill decision.
+- Guard refuses drift (ledger entry not on disk) and duplicates; pending is informational. Numeric `integer` version would overflow the 14-digit timestamp names, so it is `bigint`. Migration filenames mix numeric (`1_`–`101_`, gapped) and timestamp-based names, so ordering-based hole detection was removed as unreliable.
+- Backfill (which versions to assert applied) and the separate production reconciliation remain owner decisions. No push/deploy/production.

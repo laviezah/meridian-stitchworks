@@ -51,5 +51,8 @@ Guard (`scripts/apply_mig.mjs` extension, or a new `scripts/ledger-check.mjs`):
 
 ## Status
 
-Design only. Not applied. Awaiting the owner's go-ahead on table name/guard and
-the test-DB apply (and the separate production reconciliation).
+**Mechanism implemented (test DB).** `scripts/ledger-check.mjs` (`--init` / `--dry-run` / `--record <v>`) and `public.migrations_applied (version bigint pk, name, checksum, applied_at, applied_by)` now exist in the test DB. `--dry-run` is clean: 99 on-disk migrations (through `20261223140947_...`), 0 ledger entries, 99 pending, no drift/duplicates. The ledger is **deliberately left empty** — backfilling would assert applied history that is not per-version verified (the existing object-existence reconciliation covers ~0001–0066; 0067–0101 need their own checks). `--record` is the operator step after each real apply (smoke-tested, then removed so the ledger stays honest).
+
+**Findings:** migration filenames mix numeric (`1_`–`101_`, with gaps) and timestamp-based (`20261223140947_...`) names, so ordering-based "hole below max" detection is unreliable — the guard therefore refuses only drift (ledger entry not on disk) and duplicates, and treats pending as informational. A numeric `integer` version column would overflow the 14-digit timestamp names, so it is `bigint`.
+
+**Still owner decisions:** backfilling the ledger (which versions to assert applied, per the reconciliation evidence), and the separate production reconciliation (do not backfill/claim production history without a verified connection).
