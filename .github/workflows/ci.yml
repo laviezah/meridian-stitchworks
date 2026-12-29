@@ -104,3 +104,13 @@ jobs:
         run: npm run test:e2e:api
       - name: Signup E2E (/api/auth/signup atomic account creation)
         run: npm run test:e2e:signup
+      - name: Replacement Ordering (RPC 19/19 + HTTP 13/13)
+        run: |
+          node tests/replacement-order-e2e.test.mjs
+          node tests/replacement-api-e2e.test.mjs
+      - name: Repeat Ordering E2E (30/30, idempotent vs intentional)
+        run: npm run test:e2e:repeat
+      - name: Route middleware (role routing + no-slash guard)
+        run: node tests/route-middleware.test.mjs
+      - name: Production journey (E/F/G, incl. replacement G)
+        run: npm run test:production:journey
