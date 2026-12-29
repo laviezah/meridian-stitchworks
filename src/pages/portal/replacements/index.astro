@@ -1,0 +1,110 @@
+---
+import BaseLayout from '../../../layouts/BaseLayout.astro';
+import { createSupabaseServerClient } from '../../../lib/supabase/server';
+import { getSession } from '../../../lib/auth/session';
+
+export const prerender = false;
+
+const supabase = createSupabaseServerClient(Astro.cookies, Astro.request.headers.get('cookie'));
+const ctx = await getSession(supabase);
+
+type Order = { id: string; total: number | null; status: string; created_at: string; origin: string | null };
+type RequestRow = { id: string; parent_order_id: string; reason: string; status: string; created_at: string };
+
+const accounts: string[] = [];
+const orders: Order[] = [];
+const requests: RequestRow[] = [];
+let loadError = false;
+
+if (ctx.user) {
+  const m = await supabase.from('customer_account_memberships').select('account_id').eq('profile_id', ctx.user.id);
+  const accountIds = (m.data ?? []).map((x: { account_id: string }) => x.account_id);
+  if (m.error) loadError = true;
+  else if (accountIds.length > 0) {
+    const o = await supabase.from('orders').select('id, total, status, created_at, origin').in('account_id', accountIds).order('created_at', { ascending: false });
+    if (o.error) loadError = true;
+    else orders.push(...((o.data ?? []) as Order[]));
+    const r = await supabase.from('replacement_requests').select('id, parent_order_id, reason, status, created_at').in('account_id', accountIds).order('created_at', { ascending: false });
+    if (r.error) loadError = true;
+    else requests.push(...((r.data ?? []) as RequestRow[]));
+  }
+}
+---
+
+<BaseLayout title="Request a replacement" description="Request a replacement for a previous order.">
+  <section class="container narrow">
+    <h1>Request a replacement</h1>
+    <p class="muted">Choose a previous order and explain why a replacement is needed. Our team reviews the request before any replacement is created.</p>
+
+    {loadError && <p class="error">Could not load your data. Please refresh or contact support.</p>}
+    {!ctx.user && <p class="muted">Please sign in to request a replacement.</p>}
+
+    {ctx.user && orders.length > 0 && (
+      <form id="replacement-form" class="replacement-form">
+        <label for="parent-order">Original order</label>
+        <select id="parent-order" name="parent_order_id">
+          {orders.map((o) => (
+            <option value={o.id}>{o.id.slice(0, 8)} · {o.status}{o.total != null ? ` · $${o.total}` : ''}{o.origin ? ` · ${o.origin}` : ''}</option>
+          ))}
+        </select>
+        <label for="reason">Reason (required)</label>
+        <textarea id="reason" name="reason" rows="4" minlength={5} required placeholder="Describe what needs replacing"></textarea>
+        <button type="submit" class="btn">Submit replacement request</button>
+        <p id="replacement-result" class="muted" role="status"></p>
+      </form>
+    )}
+
+    {ctx.user && orders.length === 0 && !loadError && <p class="muted">You do not have an order to replace yet.</p>}
+
+    {requests.length > 0 && (
+      <>
+        <h2>Your replacement requests</h2>
+        <ul class="requests">
+          {requests.map((r) => (
+            <li class="request-row">
+                        <strong>{r.parent_order_id.slice(0, 8)}</strong>
+              <div class="muted">{r.status} · {r.reason}</div>
+            </li>
+          ))}
+        </ul>
+      </>
+    )}
+
+    <script>
+      const form = document.getElementById('replacement-form') as HTMLFormElement | null;
+      if (form) {
+        const result = document.getElementById('replacement-result');
+        let key = `replacement-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+        form.addEventListener('submit', async (e) => {
+          e.preventDefault();
+          const submit = form.querySelector('button[type="submit"]') as HTMLButtonElement | null;
+          if (submit) submit.disabled = true;
+          if (result) result.textContent = 'Submitting…';
+          try {
+            const res = await fetch('/api/replacements/request', {
+              method: 'POST',
+              headers: { 'content-type': 'application/json' },
+              body: JSON.stringify({
+                parent_order_id: (form.elements.namedItem('parent_order_id') as HTMLSelectElement).value,
+                reason: (form.elements.namedItem('reason') as HTMLTextAreaElement).value,
+                idempotency_key: key,
+              }),
+            });
+            const data = await res.json().catch(() => null);
+            if (res.ok && data?.request_id) {
+              if (result) result.textContent = `Request submitted (${data.status}).`;
+              key = `replacement-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+              form.reset();
+            } else if (result) {
+              result.textContent = data?.error ?? 'Could not submit the request.';
+            }
+          } catch {
+            if (result) result.textContent = 'Network error. Please try again.';
+          } finally {
+            if (submit) submit.disabled = false;
+          }
+        });
+      }
+    </script>
+  </section>
+</BaseLayout>

@@ -1,0 +1,82 @@
+---
+import BaseLayout from '../../../layouts/BaseLayout.astro';
+import { createSupabaseServerClient } from '../../../lib/supabase/server';
+import { getSession } from '../../../lib/auth/session';
+
+export const prerender = false;
+
+const supabase = createSupabaseServerClient(Astro.cookies, Astro.request.headers.get('cookie'));
+const ctx = await getSession(supabase);
+
+type RequestRow = { id: string; account_id: string; parent_order_id: string; reason: string; status: string; requested_by_profile_id: string; created_at: string };
+const requests: RequestRow[] = [];
+let loadError = false;
+
+if (ctx.user) {
+  const r = await supabase.from('replacement_requests').select('id, account_id, parent_order_id, reason, status, requested_by_profile_id, created_at').eq('status', 'pending').order('created_at', { ascending: true });
+  if (r.error) loadError = true;
+  else requests.push(...((r.data ?? []) as RequestRow[]));
+}
+---
+
+<BaseLayout title="Replacement review" description="Review and approve or reject replacement requests.">
+  <section class="container narrow">
+    <h1>Replacement review</h1>
+    <p class="muted">Approve or reject pending replacement requests. Approval creates the restricted zero-charge replacement and links it to the original order.</p>
+
+    {loadError && <p class="error">Could not load replacement requests. Please refresh or contact support.</p>}
+
+    {requests.length > 0 ? (
+      <ul class="requests">
+        {requests.map((r) => (
+          <li class="request-row" data-request-id={r.id}>
+            <div>
+              <strong>{r.parent_order_id.slice(0, 8)}</strong>
+              <div class="muted">{r.reason}</div>
+              <div class="muted">requested by {r.requested_by_profile_id.slice(0, 8)} · {new Date(r.created_at).toLocaleString()}</div>
+            </div>
+            <div class="request-actions">
+              <button type="button" class="btn" data-decide="approved" data-request-id={r.id}>Approve</button>
+              <button type="button" class="btn" data-decide="rejected" data-request-id={r.id}>Reject</button>
+            </div>
+            <span class="result muted" data-result={r.id}></span>
+          </li>
+        ))}
+      </ul>
+    ) : (
+      !loadError && <p class="muted">No pending replacement requests.</p>
+    )}
+
+    <script>
+      document.querySelectorAll('[data-decide]').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+          const id = btn.getAttribute('data-request-id')!;
+          const decision = btn.getAttribute('data-decide')!;
+          const result = document.querySelector(`[data-result="${id}"]`);
+          const btnEl = btn as HTMLButtonElement;
+          btnEl.disabled = true;
+          if (result) result.textContent = 'Processing…';
+          try {
+            const res = await fetch('/api/manager/replacements', {
+              method: 'POST',
+              headers: { 'content-type': 'application/json' },
+              body: JSON.stringify({ request_id: id, decision }),
+            });
+            const data = await res.json().catch(() => null);
+            if (res.ok) {
+              if (result) result.textContent = decision === 'approved' ? `Approved (replacement ${String(data?.replacement_order_id ?? '').slice(0, 8)}).` : 'Rejected.';
+              if (decision === 'approved') btnEl.textContent = 'Approved';
+              else btnEl.textContent = 'Rejected';
+            } else if (result) {
+              result.textContent = data?.error ?? 'Could not process the request.';
+            }
+          } catch {
+            if (result) result.textContent = 'Network error. Please try again.';
+          } finally {
+            btnEl.disabled = false;
+          }
+        });
+      });
+    </script>
+  </section>
+</BaseLayout>
