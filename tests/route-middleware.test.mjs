@@ -141,10 +141,29 @@ try {
   rec('Production can access /production/ (200)', 200, prodHome.status);
 
   // Anonymous -> login redirect for /manager/release/
-  const anon = await get('/manager/release/', '');
-  rec('Anonymous redirected from /manager/release/ to login', 'redirect', isRedirect(anon) ? 'redirect' : anon.status === 200 ? '200' : 'other');
+    const anon = await get('/manager/release/', '');
+    rec('Anonymous redirected from /manager/release/ to login', 'redirect', isRedirect(anon) ? 'redirect' : anon.status === 200 ? '200' : 'other');
 
-  // Cleanup
+    // No trailing slash (astro trailingSlash:'ignore' serves these): the guard
+    // must still protect them (Round 74 H1 normalization).
+    const anonPortal = await get('/portal', '');
+    rec('Anonymous redirected from /portal (no slash) to login', 'redirect', isRedirect(anonPortal) ? 'redirect' : anonPortal.status === 200 ? '200' : 'other');
+    const anonAdmin = await get('/admin', '');
+    rec('Anonymous redirected from /admin (no slash) to login', 'redirect', isRedirect(anonAdmin) ? 'redirect' : anonAdmin.status === 200 ? '200' : 'other');
+    const anonMgr = await get('/manager', '');
+    rec('Anonymous redirected from /manager (no slash) to login', 'redirect', isRedirect(anonMgr) ? 'redirect' : anonMgr.status === 200 ? '200' : 'other');
+    const anonProd = await get('/production', '');
+    rec('Anonymous redirected from /production (no slash) to login', 'redirect', isRedirect(anonProd) ? 'redirect' : anonProd.status === 200 ? '200' : 'other');
+    const mgrNoSlash = await get('/manager', mgr.cookie);
+    rec('Manager can access /manager (no slash) 200', 200, mgrNoSlash.status);
+    const supReleaseNoSlash = await get('/manager/release', sup.cookie);
+    rec('Support can access /manager/release (no slash) 200', 200, supReleaseNoSlash.status);
+    const mgrReleaseNoSlash = await get('/manager/release', mgr.cookie);
+    rec('Manager redirected from /manager/release (no slash)', 'redirect', isRedirect(mgrReleaseNoSlash) ? 'redirect' : mgrReleaseNoSlash.status === 200 ? '200' : 'other');
+    const mgrProdNoSlash = await get('/production', mgr.cookie);
+    rec('Manager redirected from /production (no slash)', 'redirect', isRedirect(mgrProdNoSlash) ? 'redirect' : mgrProdNoSlash.status === 200 ? '200' : 'other');
+
+    // Cleanup
   for (const id of [supId, mgrId, prodId]) {
     await admin.auth.admin.deleteUser(id).catch(() => {});
   }
