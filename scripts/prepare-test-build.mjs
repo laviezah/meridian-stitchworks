@@ -1,70 +1,80 @@
-// Prepare a test-environment production build for E2E suites.
+#!/usr/bin/env node
+// Build the test project for E2E/tests.
 //
-// Refuses to build/run against the production project and ensures dist/server
-// carries the test project's Supabase configuration (the earlier E2E 401s came
-// from a stale build made with the local/prod env).
+// Replaces the previous `npm run build` + shell call with:
+//  1. load .env.test.local and fail closed if it is missing or points anywhere
+//     other than the dedicated test project,
+//  2. run the same build guard as `npm run build` (so a production environment
+//     cannot slip in through the shell),
+//  3. build with node_modules/astro/bin/astro.js (no shell, cross-platform),
+//  4. remove any stale dist first, verify the marker written by this run, so a
+//     build from a different environment can never be mistaken for a test build.
+//
+// The compiled server reads its Supabase URL from the environment at request
+// time, so the build output cannot be fingerprinted by project ref; instead
+// dist is wiped and the build marker records exactly what was built.
+//
+// A test build must never be deployed to production.
 
-import { readFileSync, existsSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
+import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import {
+  PRODUCTION_PROJECT_REF,
+  assertBuildable,
+  parseEnvFile,
+  resolveProjectRefs,
+} from './lib/build-env.mjs';
 
-const ROOT = process.cwd();
-const TEST_REF = 'jzmfoirxibdlziiqsibt';
-const PROD_REF = 'vluuyfwxyeswwrvdwoiw';
+const ENV_PATH = '.env.test.local';
+const TEST_PROJECT_REF = 'jzmfoirxibdlziiqsibt';
+const ASTRO_BIN = [resolve('node_modules/astro/bin/astro.js'), resolve('node_modules/astro/astro.js')].find((p) => existsSync(p));
+const MARKER = 'dist/.build-env.json';
 
-function parseEnv(path) {
-  const out = {};
-  for (const raw of readFileSync(path, 'utf8').split('\n')) {
-    const line = raw.trim();
-    if (!line || line.startsWith('#')) continue;
-    const eq = line.indexOf('=');
-    if (eq === -1) continue;
-    const key = line.slice(0, eq).trim();
-    let value = line.slice(eq + 1).trim();
-    if ((value.startsWith('"') && value.endsWith('"')) || (value.startsWith("'") && value.endsWith("'"))) {
-      value = value.slice(1, -1);
-    }
-    out[key] = value;
-  }
-  return out;
+function fail(message, code = 1) {
+  console.error(`\n${message}\n`);
+  process.exit(code);
 }
 
-const envPath = resolve(ROOT, '.env.test.local');
-if (!existsSync(envPath)) {
-  console.error('Refusing: .env.test.local is missing.');
-  process.exit(2);
-}
-const env = parseEnv(envPath);
-const url = env.SUPABASE_URL ?? '';
-const ref = /postgres\.([a-z0-9]+)/.exec(url)?.[1]
-  ?? /db\.([a-z0-9]+)\.supabase.co/.exec(url)?.[1]
-  ?? /https:\/\/([a-z0-9]+)\.supabase.co/.exec(url)?.[1];
-
-if (ref !== TEST_REF) {
-  console.error(`Refusing: .env.test.local points at ${ref ?? 'an unknown project'}, expected ${TEST_REF}.`);
-  process.exit(2);
-}
-if (url.includes(PROD_REF)) {
-  console.error('Refusing: production project reference detected.');
-  process.exit(2);
-}
-if (!env.SUPABASE_PUBLISHABLE_KEY || !env.SUPABASE_SECRET_KEY) {
-  console.error('Refusing: .env.test.local is missing Supabase keys.');
-  process.exit(2);
+if (!existsSync(ENV_PATH)) {
+  fail(`Refusing to build: ${ENV_PATH} is missing. The test build requires the dedicated test environment file.`);
 }
 
-console.log(`Test project confirmed: ${TEST_REF}`);
+const fileEnv = parseEnvFile(readFileSync(ENV_PATH, 'utf8'));
+const env = { ...process.env, ...fileEnv };
 
-const build = spawnSync('npm', ['run', 'build'], {
-  cwd: ROOT,
-  shell: true,
-  stdio: ['ignore', 'pipe', 'pipe'],
-  env: { ...process.env, ...env },
+const refs = [...resolveProjectRefs(env).entries()];
+if (refs.length === 0) fail(`Refusing to build: ${ENV_PATH} does not contain a usable Supabase URL.`);
+const distinct = [...new Set(refs.map(([, ref]) => ref))];
+if (distinct.length > 1) fail(`Refusing to build: ${ENV_PATH} contains mixed Supabase references (${distinct.join(', ')}).`);
+
+const projectRef = distinct[0];
+if (projectRef === PRODUCTION_PROJECT_REF) {
+  fail(`Refusing to build: ${ENV_PATH} points at the PRODUCTION project (${projectRef}). Expected the test project ${TEST_PROJECT_REF}.`);
+}
+if (projectRef !== TEST_PROJECT_REF) {
+  console.warn(`warning: ${ENV_PATH} points at ${projectRef}, not the documented test project ${TEST_PROJECT_REF}. Continuing because the environment file is the explicit test source.`);
+}
+
+const guard = assertBuildable({ env, allowProduction: false });
+if (!guard.ok) fail(`Refusing to build: ${guard.message}`);
+if (guard.isProduction) fail('Refusing to build: resolved project is production.');
+console.log(`test build environment confirmed: ${projectRef} (${refs.map(([k]) => k).join(', ')})`);
+
+if (!ASTRO_BIN || !existsSync(ASTRO_BIN)) fail(`Refusing to build: astro binary not found (looked in node_modules/astro/bin/astro.js and node_modules/astro/astro.js). Run npm install first.`);
+
+// Wipe dist so no build from another environment can survive alongside this one.
+rmSync('dist', { recursive: true, force: true });
+
+const built = spawnSync(process.execPath, [ASTRO_BIN, 'build'], {
+  stdio: 'inherit',
+  env,
 });
-if (build.status !== 0) {
-  process.stderr.write(build.stdout ?? '');
-  process.stderr.write(build.stderr ?? '');
-  console.error('Build failed.');
-  process.exit(build.status ?? 1);
+if (built.status !== 0) fail(`Build failed (exit ${built.status ?? 'signal ' + built.signal}). No build marker was written.`, built.status ?? 1);
+
+writeFileSync(MARKER, `${JSON.stringify({ mode: 'test', projectRef, builtAt: new Date().toISOString() }, null, 2)}\n`);
+const marker = JSON.parse(readFileSync(MARKER, 'utf8'));
+if (marker.mode !== 'test' || marker.projectRef !== TEST_PROJECT_REF) {
+  fail(`Build verification failed: marker reports ${marker.mode}/${marker.projectRef}, expected test/${TEST_PROJECT_REF}. Refusing to continue.`, 2);
 }
-console.log('Test-environment build complete.');
+console.log(`test build verified: dist rebuilt from ${ENV_PATH}, marker ${MARKER} -> test/${TEST_PROJECT_REF}`);
