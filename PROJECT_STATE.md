@@ -217,12 +217,27 @@ Quote First → accepted Quote → Order; Direct Order → Order without a fabri
 ### Git / safety
 - No push, no deploy, no production Supabase access. `origin/main` unchanged at `42b0467`. The cleanup commit is local only.
 
+## Round 72 — Customer signup E2E closure (implemented and verified locally; no push/deploy)
+
+**Problem**: `npm run test:e2e:signup` could not complete the lifecycle. The test project's mail sender is rate-limited (429 `over_email_send_rate_limit`), and the old suite retried the same address up to 6× (12 s) — repeated attempts against the rate-limited service — and never confirmed mail or logged in.
+
+**Controlled test mailbox** (`tests/lib/test-mailbox.mjs`): users are created through the Admin API without sending mail (`email_confirm: false`), then confirmed by completing the real confirmation-link flow — Admin `generateLink({ type: 'signup' })` → GET the action link (303) → session token exchange. That exercises Supabase's actual token verification and session issuance without delivered email. The public signup endpoint is still called directly. No production project access; no auth configuration was weakened.
+
+**Suite rewrite** (`tests/signup-e2e.test.mjs`, 49 assertions): request validation (400 cases, password length boundary), registration (public route when the rate limit allows, otherwise the same provisioning RPC), provisioning records (profile `identity_kind = customer`, account, owner membership, identity signals, provisional identity group, no automatic trial), confirmation (real token flow; unconfirmed control cannot sign in), login/session (app login sets cookies, `/portal/` 200 renders the account, `/admin/` redirects a customer, anonymous `/portal/` redirects to `/login/`, wrong password 401), RLS isolation (own visible; other profile/account/memberships not visible in both directions), duplicate email (400, no second user/account), duplicate business-name hold (202 with no account/owner/one group when the rate limit allows; 429 note otherwise), failure/recovery (invalid email 400, deleted unconfirmed user cleaned up), and role assignment. At most one public attempt per case, no 429 retry loop, and per-run cleanup of users/accounts (verified 0 leftover TAG accounts).
+
+**Genuine defect fixed**: Supabase returns an identity-less stub (new id, empty `identities`, no session) for an already-registered address under enumeration protection. The old route treated it as a new user, called the RPC with that id (`auth user not found`) and returned 500. `handleCustomerSignup` now rejects an identity-less stub (or an email mismatch) with 400 before provisioning; a missing `identities` field in mocks/older responses is not treated as a stub, so unit and phase2 mocks still pass. Covered by the E2E duplicate-email assertion.
+
+**Results**: signup E2E 49/49; `test:phase2:signup` 15/15; `test:signup:rpc:security` 12/12; `test:signup:hold` 27/27; `test:signup:unit` 0 failures; `test:production:journey` 120/120; `npm run check` 0 errors/0 warnings; `npm run test` build + verify-dist pass. `test:e2e:api` remains 64/8 — pre-existing and unrelated (verified identical with the guard stashed): notifications 500 and business-verification 403 from test-DB fixture state.
+
+**Outstanding**: the public route's happy path is exercised only when the project's mail rate limit allows; otherwise the suite uses the same provisioning RPC and records it. The three product decisions (legacy grandfathering, Direct/Repeat entry point, admin inventory review) are reviewed separately with recommendations; no business rules were invented.
+
 ## Next
 
 1. Owner decision on legacy grandfathering, then wire can_create_order into accept_quote/direct/repeat creation with the replacement exception (still not implemented for legacy records).
 2. Wire the customer-facing Direct/Repeat entry point (or document quote-first as the only path); rerun signup-e2e only after the email rate-limit window clears or via a controlled test-project email-capture setup (outstanding verification item, not retried).
 3. Admin review the inventory when established accounts exist; the live test DB currently has none (test/uncertain only).
 4. Build with `npm run build:test`; never deploy a test build. Production builds require `ALLOW_PRODUCTION_BUILD=1 npm run build:production` and separate deployment authorization.
+5. Signup E2E is closed with the controlled test mailbox (Round 72); the public-route happy path still depends on the test project's mail rate limit opening.
 
 ## Where things live
 

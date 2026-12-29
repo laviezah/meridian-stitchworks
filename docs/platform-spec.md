@@ -746,3 +746,19 @@ Still intentionally unresolved outside implementation scope: Q19 remaining avail
 
 ### D. Repository / safety
 - HEAD remains `293dd00`; no commits, pushes, deployments or production access. Pre-commit safeguard intact. Diff-check exit 0 (CRLF normalization warnings only). New files: 0086–0089, the admin page/API, phase23 test, inventory/CSV scripts, updated docs/PROJECT_STATE. No order-creation changes, no backfill/enforcement, no Phase 3.
+
+---
+
+## Round 72 — Signup E2E closure: duplicate stub fix and controlled test mailbox
+
+**Problem**: the test project's mail sender is rate-limited (429 `over_email_send_rate_limit`). The old signup E2E retried the same address up to 6 times and never confirmed mail or logged in, so the lifecycle (registration, confirmation, provisioning, login, session, RLS, duplicates, failure/recovery) was not verified.
+
+**Controlled test mailbox** (`tests/lib/test-mailbox.mjs`): create users through the Admin API without sending mail (`email_confirm: false`), then confirm by completing the real confirmation-link flow (`generateLink` -> GET action link -> 303 -> session token exchange). This verifies Supabase token verification and session issuance without delivered email. The public signup endpoint is still called directly; no production project is accessed and no auth configuration is weakened.
+
+**Defect found and fixed** (`src/lib/customer-signup.ts`): for an already-registered address Supabase returns an identity-less stub (new id, empty `identities`, no session) under enumeration protection. The route treated it as a new user, called `create_customer_account_at_signup` with that id (`auth user not found`) and returned 500. The route now rejects an identity-less stub or an email mismatch with 400 before provisioning; a missing `identities` field (mocks/older responses) is not treated as a stub. Regression covered by the E2E duplicate-email assertion.
+
+**E2E** (`tests/signup-e2e.test.mjs`, 49 assertions): validation; registration via the public route when the rate limit allows, otherwise the same provisioning RPC; provisioning records; real confirmation plus an unconfirmed control; login/session and authorization (`/portal/` 200, `/admin/` redirect, anonymous redirect, wrong password 401); RLS isolation in both directions; duplicate email (400, no duplicate user/account); duplicate business-name hold (202 when possible, 429 note otherwise); failure/recovery (invalid email, deleted unconfirmed user cleanup); role assignment. At most one public attempt per case, no 429 retry loop, per-run cleanup (verified 0 leftover TAG accounts).
+
+**Results**: signup E2E 49/49; phase2-signup 15/15; signup-rpc-security 12/12; signup-hold 27/27; signup-recovery unit 0 failures; production-journey 120/120; `astro check` 0 errors/0 warnings; `npm run test` build + verify-dist pass. `test:e2e:api` remains 64/8 — pre-existing and unrelated (verified with the guard stashed): notifications 500 and business-verification 403 from test-DB fixture state.
+
+**Outstanding**: the public route happy path runs when the mail rate limit allows; otherwise the same RPC is used and recorded. Product decisions (grandfathering, Direct/Repeat entry point, admin inventory) are recommendations only; no business rules were implemented.

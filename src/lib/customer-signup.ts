@@ -10,7 +10,7 @@ type SignupSupabase = {
       password: string;
       options: { data: Record<string, string>; emailRedirectTo: string };
     }) => Promise<{
-      data: { user?: { id: string; email?: string } | null; session?: unknown } | null;
+      data: { user?: { id: string; email?: string; identities?: unknown[] } | null; session?: unknown } | null;
       error?: { message?: string; status?: number; code?: string } | null;
     }>;
   };
@@ -91,6 +91,20 @@ export async function handleCustomerSignup(input: {
   }
   if (!authData?.user) {
     return json(400, { error: 'Could not create the account.' });
+  }
+
+  // Supabase can return an identity-less stub for an address that is already
+  // registered (enumeration protection) instead of a distinct error. That stub
+  // is not a provisionable auth user: provisioning it would fail and could
+  // trigger misleading cleanup. Reject it as a duplicate without touching data.
+  // (A missing identities field is not treated as a stub: mocks and older
+  // responses may omit it.)
+  const identities = authData.user.identities;
+  const identityLessStub = Array.isArray(identities) && identities.length === 0;
+  const returnedEmail = (authData.user.email ?? '').toLowerCase();
+  const emailMismatch = returnedEmail !== '' && returnedEmail !== email.toLowerCase();
+  if (identityLessStub || emailMismatch) {
+    return json(400, { error: 'Could not create the account. Try a different email.' });
   }
 
   const userId = authData.user.id;
