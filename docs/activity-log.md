@@ -2498,3 +2498,12 @@ Blockers unchanged, not claimed: fresh 0090–0101 rehearsal (no Docker/disposab
 - G0.1 re-baseline on the test project: `npm run check` 0 errors (220 files); test build Complete; repeat 30/30, api-e2e 72/72, portal-auth 9/9, replacement RPC 19/19, replacement API 13/13, route middleware 19/19.
 - G0.4 H1 route guard: `/src/middleware.ts` now normalizes the trailing slash before the prefix map match (astro `trailingSlash:'ignore'` served `/portal`, `/admin`, `/manager`, `/production` unguarded). Added no-slash cases to `tests/route-middleware.test.mjs` (anon redirect for /portal, /admin, /manager, /production; manager /manager 200; support /manager/release 200; manager /manager/release and /production redirect). 19/19 pass.
 - Still open (owner/infra): G0.2 sync/push 0090 + Round 67 docs; G0.3 migration ledger (test has none; production ends 0064); G0.6 CI scope; G0.7 H8 service-role audit; G0.8 production gap (0065–0089 not applied; confirm Railway build). D1–D11 open owner decisions; F14/F15 production/test drift remain release-readiness blockers.
+
+---
+
+## G0.6 / G0.7 / G0.3-progress (implemented; no push/deploy/production)
+
+- G0.6 CI scope: extended `.github/workflows/ci.yml` `db-and-e2e` job with the suites the plan's F8 found missing — Replacement RPC 19/19 + HTTP 13/13, Repeat 30/30 (`test:e2e:repeat`), Route middleware 19/19 (incl. no-slash), and Production journey 120/120. All green locally (production-journey re-confirmed 120/120).
+- G0.7 H8 service-role audit: `docs/service-role-audit.md`. Correction to F13: actual is **2** privileged-client routes (`auth/signup.ts` atomic via RPC — 3/3; `manager/queue.ts` read-only `quote_workflow_status_batch` batch), not 12/8; neither is a non-transactional write. Rule recorded for any future admin-client write.
+- G0.3 migration ledger: `docs/migration-ledger-design.md` (design only, not applied — additive `public.migrations_applied` + guard that refuses gaps/duplicates/regressions, `--dry-run`; test-DB apply and production reconciliation are owner decisions).
+- No push/deploy/production.
