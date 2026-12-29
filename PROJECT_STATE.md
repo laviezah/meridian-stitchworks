@@ -267,6 +267,14 @@ Known limitation recorded (not hidden): the repeat order's `order_items.quote_ve
 
 Not started: Replacement Ordering (separate checkpoint), grandfathering (inactive), and a fresh-database 0090–0097 migration rehearsal.
 
+**Repeat Ordering verification checkpoint (verification/fix commit; a448ede preserved).**
+- Item-level lineage investigation: `order_items.quote_version_item_id` is intentionally nullable for Direct/Repeat lines (0090/0091 drop NOT NULL) and a CHECK pairs `quote_version_item_id IS NULL` with `pricing_basis_id IS NOT NULL` (the customer price arrangement). So the repeat order's null value is the intended design for price-arranged repeat lines; it is NOT a defect to auto-fill. Recommendation: keep it null; use `orders.parent_order_id` for order-level lineage; if item-to-item traceability becomes a requirement, add a dedicated `source_order_item_id` rather than overloading the quote reference. No schema change made.
+- 0096 acceptance atomicity/duplicates: added to the repeat E2E — one `quote.accepted` event after the first accept; repeated accept is idempotent and adds no duplicate event; a failed acceptance (unsent quote) returns 409 and leaves no order and no `quote.accepted` event.
+- 0097 notification isolation: covered by api-e2e (a customer sees only their own notifications; 72/72); the composite index (0097) is in place.
+- Portal build fix: the repeat page's optional-chaining assignment (`result?.textContent = …`) was invalid JS and broke the production build; replaced with guarded assignments. The page now builds.
+- Regression: repeat E2E 28/28, api-e2e 72/72, production journey 120/120, signup endpoint 3/3.
+- Not done in this checkpoint: fresh-DB rehearsal of migrations 0090–0097 (blocked: no docker/local Supabase and no second disposable project; production must not be used — reported as an environmental blocker, not claimed verified); portal browser verification (needs a seeded server/session browser run, not attempted here); Replacement Ordering and grandfathering remain untouched.
+
 ## Next
 
 1. Owner decision on legacy grandfathering, then wire can_create_order into accept_quote/direct/repeat creation with the replacement exception (still not implemented for legacy records).

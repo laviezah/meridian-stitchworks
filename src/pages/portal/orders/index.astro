@@ -59,10 +59,10 @@ if (ctx.user) {
       document.querySelectorAll('[data-repeat]').forEach((btn) => {
         btn.addEventListener('click', async () => {
           const id = btn.getAttribute('data-repeat')!;
-          const result = document.querySelector(`[data-result="${id}"]`) as HTMLElement | null;
+          const result = document.querySelector(`[data-result="${id}"]`);
           const key = `repeat-${id}-${Date.now()}-${Math.random().toString(36).slice(2)}`;
           btn.setAttribute('disabled', 'disabled');
-          result?.textContent = 'Submitting…';
+          if (result) result.textContent = 'Submitting…';
           try {
             const res = await fetch(`/api/orders/${id}/repeat`, {
               method: 'POST',
@@ -71,12 +71,12 @@ if (ctx.user) {
             });
             const data = await res.json().catch(() => null);
             if (res.ok && data?.order?.order_id) {
-              result!.textContent = `Created ${data.order.order_id.slice(0, 8)} (${data.order.status})`;
+              if (result) result.textContent = `Created ${data.order.order_id.slice(0, 8)} (${data.order.status})`;
             } else {
-              result!.textContent = data?.error ?? 'Could not create the repeat order.';
+              if (result) result.textContent = data?.error ?? 'Could not create the repeat order.';
             }
           } catch {
-            result!.textContent = 'Network error. Please try again.';
+            if (result) result.textContent = 'Network error. Please try again.';
           } finally {
             btn.removeAttribute('disabled');
           }

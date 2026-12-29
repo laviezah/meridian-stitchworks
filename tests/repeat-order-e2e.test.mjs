@@ -169,6 +169,32 @@ try {
     // 6. Missing idempotency key is rejected.
     const noKey = await api(`/api/orders/${parentId}/repeat`, { method: 'POST', cookie: c1cookie, body: {} });
     ok('missing idempotency key -> 400', noKey.status === 400, 'got ' + noKey.status);
+
+    // 7. Quote-accept audit: repeated acceptance is idempotent and adds no
+    // duplicate quote.accepted event; a failed acceptance creates no order/event.
+    const { count: acceptEvents } = await admin.from('activity_events').select('id', { count: 'exact', head: true })
+      .eq('action', 'quote.accepted').eq('entity_id', qr.id);
+    ok('one quote.accepted event after first accept', (acceptEvents ?? 0) === 1, 'count=' + acceptEvents);
+    const reaccept = await api(`/api/quote/${qr.id}/respond`, { method: 'POST', cookie: c1cookie, body: { action: 'accept' } });
+    ok('repeated accept is idempotent', reaccept.status === 200 && reaccept.body?.idempotent === true, JSON.stringify(reaccept.body));
+    const { count: acceptEvents2 } = await admin.from('activity_events').select('id', { count: 'exact', head: true })
+      .eq('action', 'quote.accepted').eq('entity_id', qr.id);
+    ok('repeated accept adds no duplicate event', (acceptEvents2 ?? 0) === 1, 'count=' + acceptEvents2);
+
+    const { data: qr2, error: q2re } = await c1.from('quote_requests').insert({
+      account_id: accA, submitted_by_profile_id: cust1.id, category: 'patches',
+      status: 'submitted', contact_preference: 'email', reference: TAG + '-Q2',
+    }).select('id').single();
+    ok('second (unsent) quote request created', !q2re && !!qr2, q2re?.message ?? '');
+    if (qr2) {
+      const failed = await api(`/api/quote/${qr2.id}/respond`, { method: 'POST', cookie: c1cookie, body: { action: 'accept' } });
+      ok('failed acceptance -> 409', failed.status === 409, 'got ' + failed.status);
+      const { count: badOrders } = await admin.from('orders').select('id', { count: 'exact', head: true }).eq('quote_id', (await admin.from('quotes').select('id').eq('quote_request_id', qr2.id).single()).data?.id).maybeSingle();
+      ok('failed acceptance leaves no order', (badOrders ?? 0) === 0, 'count=' + badOrders);
+      const { count: badEvents } = await admin.from('activity_events').select('id', { count: 'exact', head: true })
+        .eq('action', 'quote.accepted').eq('entity_id', qr2.id);
+      ok('failed acceptance leaves no quote.accepted event', (badEvents ?? 0) === 0, 'count=' + badEvents);
+    }
   }
 } catch (e) {
   fail++; console.log('  FAIL harness:', e.message);
