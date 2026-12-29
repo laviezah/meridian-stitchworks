@@ -18,11 +18,18 @@ const PROTECTED_ROUTES: Record<string, AppRole[]> = {
   '/portal/': ['customer'],
 };
 
-const isProtected = (pathname: string) =>
-  Object.keys(PROTECTED_ROUTES).some((p) => pathname === p || pathname.startsWith(p));
+const isProtected = (pathname: string) => {
+  // Normalize the trailing slash so "/portal" and "/portal/" are matched
+  // identically (astro `trailingSlash: 'ignore'` serves both, but the prefix
+  // map keys carry a trailing slash — without normalization "/portal" slipped
+  // past the guard). Longest match wins via the ordered key list.
+  const normalized = pathname !== '/' && !pathname.endsWith('/') ? pathname + '/' : pathname;
+  return Object.keys(PROTECTED_ROUTES).some((p) => normalized === p || normalized.startsWith(p));
+};
 
 export const onRequest = defineMiddleware(async (context, next) => {
   const { pathname, search } = context.url;
+  const normalized = pathname !== '/' && !pathname.endsWith('/') ? pathname + '/' : pathname;
 
   if (!isProtected(pathname)) {
     return next();
@@ -40,7 +47,7 @@ export const onRequest = defineMiddleware(async (context, next) => {
   }
 
   // Realm routing: only the matching surface may load for this role.
-  const allowed = PROTECTED_ROUTES[Object.keys(PROTECTED_ROUTES).find((p) => pathname === p || pathname.startsWith(p))!];
+  const allowed = PROTECTED_ROUTES[Object.keys(PROTECTED_ROUTES).find((p) => normalized === p || normalized.startsWith(p))!];
   const ok = allowed.some((r) => hasRole(ctx, r));
   if (!ok) {
     // A signed-in user on the wrong realm: send them to their own surface.
