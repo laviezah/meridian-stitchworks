@@ -36,3 +36,7 @@ Desktop.ini
 .gemini/
 .system_generated/
 .antigravity/
+
+# Private review exports (contain account PII) — never commit; regenerate
+# locally with scripts/regenerate-legacy-inventory.mjs
+docs/legacy-verification-review-*.csv

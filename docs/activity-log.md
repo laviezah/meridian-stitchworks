@@ -4,6 +4,71 @@ Running record of work completed each round. Update this file at the end of ever
 round so the current state is always visible. Append a new entry; do not delete
 history. Entry order is newest at the top.
 
+## Round 71 — Local history cleanup, private CSV purge, closure (completed locally; no push/deploy)
+
+**Goal**: Remove the temporary hook-test artifacts and the private review CSV from all Git history under the operator's explicit authorization, preserve migration 0090 and its dependency, finalize documentation, and re-verify integrity, builds and tests. No push, no deploy, no production Supabase access.
+
+**History inspection (before rewriting)**
+- Local `main` was 3 commits ahead of `origin/main` (`42b0467`): `070a5c5`, `ad0d51f`, `5ee002a`.
+- `ad0d51f` and `5ee002a` were contained in no remote branch or tag; `origin/feat/quote-api` (`856cfb9`) did not contain them. `origin/main` stayed at `42b0467`. Nothing was shared, so rewriting local history was safe and required no force-push.
+- Backups made outside the repository: `C:/Users/moizjmj/meridian-private-backup/2026-12-29/repo-all.bundle` (complete history, `git bundle verify` passed) and a copy of the CSV.
+
+**Rewrite**
+- `96ce391` replaces `ad0d51f`: only `supabase/migrations/0090_phase3_shared_order_schema.sql`; message reworded to drop the CSV reference; author, committer and dates preserved.
+- `b921cf9` replaces `5ee002a`: build scripts and `package.json` only; `.tmp-hooktest.sh` and the `.tmp-hooktest/repo` gitlink removed; author/dates preserved.
+- `070a5c5` and `42b0467` unchanged. Rewrite HEAD `b921cf9` (3 ahead of `origin/main`); the Round 71 documentation commit is its child.
+
+**CSV purge**
+- The CSV is in no commit, tag, remote ref or reachable object — verified before and after `git reflog expire --expire=now --all` and `git gc --prune=now` (no unreachable objects).
+- The working-tree copy was deleted after the private backup; `.gitignore` ignores `docs/legacy-verification-review-*.csv`; the pre-commit hook blocks re-adding it.
+
+**0090 preserved**
+- `96ce391` contains the migration unchanged: the only DDL for `orders.origin`, nullable quote refs with the quote-origin CHECK, `orders.parent_order_id`, and nullable `order_items.quote_version_item_id`. 0095 (in `b921cf9`) has no DDL and depends on those columns; numeric order 0090 < 0091–0095 is correct. Documented in `docs/build-environments.md`; not modified, duplicated or removed.
+
+**Docs / integrity / tests**
+- `PROJECT_STATE.md` and `docs/activity-log.md` finalized; `docs/build-environments.md` included; `.gitignore` safeguard added.
+- Hook retested after the rewrite: 8/8 (3 allowed, 5 blocked).
+- `npm run build` blocked on the production ref; `npm run build:test` builds and marks `test/jzmfoirxibdlziiqsibt`; `npm run test` check 0/0 + test build + `verify-dist` PASS.
+- `npm run test:e2e:prepared`: 41/41, 11/11, 14/14, 25/25 (91 assertions). `npm run test:production:journey`: 120/120.
+- `signup-e2e` not run (external email rate limit) — outstanding; recommend a controlled test-project email-capture solution rather than retries.
+
+**Git / safety**
+- No push, no deploy, no production Supabase access; `origin/main` unchanged. The Round 71 documentation commit is local only.
+
+## Round 70 — Build-environment protection, corrected pre-commit guard, parked-file decisions (implemented; verified; no commit/push/deploy)
+
+**Goal**: Close the Round 69 safety items: stop an ordinary `npm run build` from producing a production-configured `dist`, keep the test-build/E2E workflow on that guard, provide an explicit production build path, restore a real pre-commit integrity rule, decide the two untracked files, and document/verify everything. Reused `scripts/prepare-test-build.mjs`, `scripts/verify-dist.mjs` and the existing test scripts; created no parallel build or verification systems.
+
+### Build environment protection (implemented)
+- `scripts/assert-build-env.mjs` runs as npm `prebuild` and `scripts/lib/build-env.mjs` holds the logic: resolve `SUPABASE_URL`, `PUBLIC_SUPABASE_URL`, `SUPABASE_SESSION_POOL_URL`, `DATABASE_URL` (process.env wins, then `.env.local`, then `.env`), extract the 20-char project ref, and refuse before compilation when the ref is production `vluuyfwxyeswwrvdwoiw`, when the keys disagree, or when no ref exists. Output shows mode/ref/key names only — never key values.
+- `package.json`: `prebuild` guard; new `build:test` (`node scripts/prepare-test-build.mjs`) and `build:production` (`node scripts/build-production.mjs`); `test` is now `npm run check && npm run build:test && node scripts/verify-dist.mjs`; `test:e2e:api` and `test:e2e:signup` now call `prepare-test-build.mjs` first, so every E2E run starts from a test build.
+- `prepare-test-build.mjs` rewritten (same workflow, no shell): reads `.env.test.local`, refuses missing/mixed/production references, wipes `dist`, builds via `node node_modules/astro/astro.js`, writes `dist/.build-env.json` and verifies it says `test/<ref>`.
+- `build-production.mjs`: requires `ALLOW_PRODUCTION_BUILD=1` **and** a consistent production resolution, wipes `dist`, builds, writes/verifies a production marker.
+- `dist` is wiped on every build because the compiled server reads Supabase config at request time, so the bundle cannot be fingerprinted by project ref; the marker records the environment.
+
+### Pre-commit guard
+- The disabled hook was a blanket `exit 1` installed during the Round 61 integrity closure with no condition. It therefore blocked the Round 69 commit even though that closure had long since completed — that is why the commit was blocked.
+- Replaced with `.git/hooks/pre-commit` enforcing durable rules: forward-only migrations (modifying/deleting an existing `supabase/migrations/*` is blocked; deletions are included via `--diff-filter=ACDMR`), the parked PII CSV blocked, and env/credential files blocked. `--no-verify` remains the deliberate bypass. The disabled copy is retained for rollback.
+- Tested in a throwaway repository with real commits: 8/8 (ordinary change, new migration, new non-migration file allowed; modified migration, deleted migration, PII CSV, `.env.local`, `.env.test.local` blocked).
+
+### Untracked files (decisions; neither staged, deleted nor modified)
+- `supabase/migrations/0090_phase3_shared_order_schema.sql` — **required**, not a draft. It is the only DDL for `orders.origin`, the nullable `quote_id`/`quote_version_id` with the quote-origin CHECK, `orders.parent_order_id`, and the nullable `order_items.quote_version_item_id`. 0095 contains no DDL and depends on those columns (verified present and used in the test DB). A fresh database applying only tracked migrations would fail at 0095. Recommended: commit together with 0095.
+- `docs/legacy-verification-review-2026-12-28.csv` — **parked**: private 300-account review export containing owner email/phone/address/notes, generated by `scripts/regenerate-legacy-inventory.mjs`, not read by the application. Keep untracked and out of commits (the hook blocks it).
+
+### Verification (real output)
+- `npm run build` with `.env.local` (production): blocked, exit 1, no compile; message names the production ref and the two alternatives.
+- Mixed environment (test `SUPABASE_URL` + production `DATABASE_URL`): blocked (references disagree).
+- `npm run build:production` without `ALLOW_PRODUCTION_BUILD=1`: blocked. With opt-in and production refs: built, marker `production/vluuyfwxyeswwrvdwoiw`. With opt-in and consistent test refs: blocked (not production).
+- `npm run build:test`: built, marker `test/jzmfoirxibdlziiqsibt`; `dist` restored to a test build after the production exercise.
+- `npm run test`: `astro check` 0 errors/0 warnings (77 hints) + test build + `verify-dist` all pass, exit 0.
+- `npm run test:e2e:prepared`: quote-accept 41/41, order/quote both-level 11/11, direct-repeat 14/14, phase23 25/25, exit 0.
+- Hook suite: 8/8.
+
+### Git / safety — needs operator action
+- An auto-commit created `5ee002a` ("feat(build): add guarded test build script and production build helpers") containing the intended scripts **plus** `.tmp-hooktest.sh` and a nested-repo gitlink `.tmp-hooktest/repo` (temporary artifacts from this round). Both were removed from the index and worktree (staged deletions); a cleanup commit or amend of `5ee002a` is still required. No push.
+- Production build was exercised; `dist` was rebuilt as a test build afterwards.
+- No commit/push/deploy by this work; the production project was not written to.
+
 ## Round 69 — Customer signup (email + password) and Order/Quote security (implemented; verified; no commit/push/deploy)
 
 **Goal**: Address the identified customer-signup and Order/Quote security gaps while preserving email+password signup, the existing role architecture, quote-first conversion, direct/repeat order creation, server-side pricing/approval/ownership/status protection, and the two excluded files. Start from the synchronized `main` at `42b0467`; homepage responsiveness was not reopened.
