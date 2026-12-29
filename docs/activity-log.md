@@ -2459,3 +2459,8 @@ Documentation-only; no source, migrations, tests, database, environment, deploy,
 - Browser evidence (real customer session, fresh test build on 4613): /portal/orders renders the prior order with no load error; "Order again" → "Created <id> (confirmed)"; double-click → same new order id (idempotent), DB confirms exactly 1 repeat order for the parent; mobile 390×844 renders the order/repeat button with no horizontal overflow (scrollWidth 390 = innerWidth 390).
 - Regressions with the fix: repeat 28/28, api-e2e 72/72, production journey 120/120, signup DI 3/3.
 - Cleaned temp scripts/processes (`.tmp-server.mjs`, `diag-memberships.mjs`, `browser-qa-seed.mjs`, `orders-check.html`, logs); no push/deploy/production access; pre-commit guard intact. Fresh 0090–0097 migration rehearsal remains an environmental blocker (no Docker/disposable project; not claimed).
+
+### Round 73 final check — repeat idempotency vs intentional new repeat (implemented; committed with 60a1d43 follow-up)
+
+- The first `repeatKeys` Map retained one key per source order forever, so a second intentional repeat would have returned the same order instead of creating a new one. Fixed in `src/pages/portal/orders/index.astro`: per-order state reuses the key while in-flight or failed (retry/double-click idempotent) and issues a new key after a success (new intentional repeat → new order).
+- E2E `tests/repeat-order-e2e.test.mjs` now 30/30: same key → 1 order (idempotent); new key → new independent order (201, parent/origin correct); exactly 2 repeat orders for the parent after two new keys. Client rebuilt; portal-auth 9/9.

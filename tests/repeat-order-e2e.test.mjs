@@ -152,6 +152,15 @@ try {
     const { data: keyOrder } = await admin.from('orders').select('id').eq('idempotency_key', TAG + '-k1').limit(1).maybeSingle();
     ok('same idempotency key -> idempotent, single order', r2.body?.order?.idempotent === true && (keyCount ?? 0) === 1 && keyOrder?.id === r2.body?.order?.order_id, JSON.stringify({ first: newOrder?.order_id, second: r2.body?.order?.order_id, db: keyOrder?.id, count: keyCount }));
 
+    // 2b. New intentional repeat with a NEW key -> a new independent order
+    // (not idempotent), still referencing the same parent.
+    const r3 = await api(`/api/orders/${parentId}/repeat`, { method: 'POST', cookie: c1cookie, body: { idempotency_key: TAG + '-k4' } });
+    const newOrder2 = r3.body?.order;
+    const { data: newRow2 } = await admin.from('orders').select('id, parent_order_id, origin, total').eq('id', newOrder2?.order_id).single();
+    ok('new intentional repeat (new key) -> new order', r3.status === 201 && newOrder2?.order_id !== newOrder?.order_id && newRow2?.parent_order_id === parentId && newRow2?.origin === 'repeat', JSON.stringify({ status: r3.status, first: newOrder?.order_id, second: newOrder2?.order_id }));
+    const { count: repeatCount } = await admin.from('orders').select('id', { count: 'exact', head: true }).eq('parent_order_id', parentId).eq('origin', 'repeat');
+    ok('two repeat orders exist for the parent after two new keys', (repeatCount ?? 0) === 2, 'count=' + repeatCount);
+
     // 3. Cross-customer access: cust2 cannot repeat cust1's order.
     const c2cookie = await login(cust2.email);
     const bad = await api(`/api/orders/${parentId}/repeat`, { method: 'POST', cookie: c2cookie, body: { idempotency_key: TAG + '-k2' } });
