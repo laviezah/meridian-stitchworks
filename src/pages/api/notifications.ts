@@ -32,7 +32,11 @@ export const GET: APIRoute = async ({ request, cookies }) => {
     .select('id, event_key, channel, status, payload, created_at, read_at')
     .order('created_at', { ascending: false })
     .limit(100);
-  if (error) return json(500, { error: 'Could not load notifications.' });
+  if (error) {
+    // Server-side diagnostics only; the client still receives a generic 500.
+    console.error('[api/notifications GET] load failed', error?.code, error?.message, error?.details, error?.hint);
+    return json(500, { error: 'Could not load notifications.' });
+  }
 
   const list = (rows ?? []) as NotifRow[];
   return json(200, {
