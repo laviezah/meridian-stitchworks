@@ -73,6 +73,17 @@ const cust2 = await signInClient(users.cust2.email);
 const accB = (await cust2.rpc('create_customer_account', { p_name: TAG + ' B' })).data;
 if (!accA || !accB) throw new Error('account create failed');
 
+// Fixture: the test exercises notifications/manager flows, not business
+// verification. Verify both accounts with an authenticated admin session so the
+// quote-accept path is not blocked by a pending verification in this fixture.
+// (admin_set_business_verification requires an authenticated admin, not the
+// service-role client.)
+const adminSession = await signInClient(users.admin.email);
+for (const acc of [accA, accB]) {
+  const { error: verr } = await adminSession.rpc('admin_set_business_verification', { p_account_id: acc, p_status: 'verified', p_reason: 'E2E fixture verification' });
+  if (verr) throw new Error('fixture verification: ' + verr.message);
+}
+
 // Confirm identity groups for testing automatic welcome trial
 const { data: groupsA } = await admin.from('customer_identity_group_members').select('group_id').eq('account_id', accA);
 const { data: groupsB } = await admin.from('customer_identity_group_members').select('group_id').eq('account_id', accB);

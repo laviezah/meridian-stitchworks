@@ -4,6 +4,18 @@ Running record of work completed each round. Update this file at the end of ever
 round so the current state is always visible. Append a new entry; do not delete
 history. Entry order is newest at the top.
 
+## Round 73 — Customer ordering eligibility and repeat orders (Phase 1 partial; Phase 2 report delivered; Phase 3 not started)
+
+**Phase 1A (done, verified)**: `tests/signup-endpoint-di.test.mjs` + `npm run test:signup:endpoint` — 3/3 pass. Deterministic handler -> Auth user (Admin, no mail) -> real provisioning RPC -> 201/provisioning records; invalid body 400 no user; provisioning failure 500 with Auth-user cleanup. Uses the existing DI seam; real HTTP/confirmation-link coverage remains in `test:e2e:signup`.
+
+**Phase 1B (partial, 69/72)**: root cause of 6/8 failures was unverified fixture accounts (create_customer_account leaves verification pending); the test now verifies both accounts with an authenticated admin session. Remaining: GET /api/notifications 500 (x2) and audit quote.accepted x1 — not yet diagnosed/fixed; fixture change uncommitted, suite not green.
+
+**Phase 2 (report delivered, no activation/mutation)**: `docs/legacy-eligibility-classification.md` — 300 accounts (not 279), 186 with orders (not 184), 175 provisional with orders (not 173), 29 without identity group (not 27); 251 EXCL-T / 49 REV-A / 0 ELIG-G / 0 UNK; all order-bearing accounts are 177 test_created or 9 uncertain; no verified/legacy provenance; data looks synthetic (25–28 Dec 2026, no decision/event history, empty events_json, no cutoff/orders table). Zero eligible is an evidence gap, not proof. Recommendations: reconcile counts, owner-approved cutoff/evidence standard, dry-run, queue 49 for Admin review, keep 251 test-scoped out; no records changed, no Supabase/project accessed.
+
+**Phase 3 (not started)**: RPCs exist and are tested (direct/repeat/replacement with idempotency, lineage, authorization, no-charge); customer-facing entry points and E2E remain.
+
+**Git / safety**: no push/deploy/production access; tests use the fail-closed test env (tests/lib/env.mjs), not .env.local (production).
+
 ## Round 72 — Customer signup E2E closure (implemented and verified locally; no push/deploy)
 
 **Problem**: `npm run test:e2e:signup` could not complete the lifecycle. The test project's mail sender is rate-limited (429 `over_email_send_rate_limit`), and the old suite retried the same address up to 6x with 12s waits — repeated attempts against the rate-limited service — and never confirmed mail or logged in.

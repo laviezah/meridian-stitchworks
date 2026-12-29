@@ -231,6 +231,29 @@ Quote First → accepted Quote → Order; Direct Order → Order without a fabri
 
 **Outstanding**: the public route's happy path is exercised only when the project's mail rate limit allows; otherwise the suite uses the same provisioning RPC and records it. The three product decisions (legacy grandfathering, Direct/Repeat entry point, admin inventory review) are reviewed separately with recommendations; no business rules were invented.
 
+## Round 73 — Customer ordering eligibility and repeat orders (Phase 1 partial; Phase 2 report delivered; Phase 3 not started)
+
+**Phase 1A — deterministic public signup sequence (done, verified).**
+New `tests/signup-endpoint-di.test.mjs`, run via `npm run test:signup:endpoint` (3/3 pass). It uses the existing DI seam in `src/lib/customer-signup.ts`: the `auth.signUp` stub creates the Auth user through the Admin API with `email_confirm: false` (no mail — the test project is rate-limited), and the real provisioning RPC runs. Covered: handler -> Auth user -> `create_customer_account_at_signup` -> 201 with account/owner membership/signals/group; invalid body 400 with no user; provisioning failure 500 with Auth-user cleanup (no orphan). This makes the successful public signup sequence deterministic without email delivery or weakening auth; the real HTTP endpoint and confirmation-link E2E remain in `test:e2e:signup`.
+
+**Phase 1B — API E2E fixture isolation (partial: 69/72).**
+Root cause of 6 of the 8 failures: the fixture created accounts with `create_customer_account`, which leaves business verification pending, so quote accept 403'd. The test now verifies both accounts with an authenticated admin session (`admin_set_business_verification` requires `auth.uid()`; the service-role client gets "authentication required"). This fixed the verification/order/accept failures. Remaining 3: `GET /api/notifications` 500 (x2 assertions) and `audit quote.accepted`. The notifications route returns a generic 500 without logging the DB error, and the audit assertion looks for `quote.accepted` on the quote-request entity while the accept path may log a different entity/action — not yet diagnosed/fixed. The fixture change is uncommitted; the suite is not green, so no green-claim commit was made for it.
+Note: `.env.local` points at the production project, but all DB-mutating tests use `tests/lib/env.mjs`, which prefers `.env.test.local` and rejects the production ref; api-e2e therefore ran against the test project (the stale header comment saying `.env.local` is inaccurate).
+
+**Phase 2 — legacy eligibility classification (report delivered, no activation/mutation).**
+`docs/legacy-eligibility-classification.md` (aggregate-only, no PII) analyzes the private CSV:
+- 300 accounts (not 279), 186 with orders (not 184), 175 provisional with orders (not 173), 29 without an identity group (not 27). The brief's 184 matches only the `no_record`-with-orders subset.
+- Classification: 251 `EXCL-T` (83.7%), 49 `REV-A` (16.3%), 0 `ELIG-G`, 0 `UNK`.
+- All 186 order-bearing accounts are 177 `test_created` or 9 `uncertain`; every row has `test_created`/`uncertain` provenance and `no_record` (289) or `pending` (11) verification — no verified/legacy provenance.
+- Overlap: the 29 no-identity accounts are all `uncertain` and a subset of the 49 `REV-A`; 9 have one order, 20 none; 32 no-email = 29 no-identity + 3 with a group; 26 no-business-name is a subset of the 29; the 4 confirmed groups are 3 test_created + 1 uncertain.
+- Data-quality: the extract looks like a synthetic/test fixture — all accounts created 25–28 Dec 2026, no decision/event/material-change history, empty `events_json`, no cutoff/legacy flag, no orders table. The zero-eligible result is an evidence gap, not proof that no legitimate customers exist.
+- Recommendation: do not activate grandfathering or modify records; reconcile the export/brief counts; obtain an owner-approved cutoff and evidence standard; dry-run classification; queue the 49 for Admin review; keep the 251 test-scoped accounts out. No records were changed; no Supabase/project was accessed.
+
+**Phase 3 — Direct/Repeat/Replacement entry points (not started).**
+The RPCs already exist and are tested: `create_direct_order`, `create_repeat_order` (idempotency, lineage, tampering, cross-account), and `create_replacement_order` (authorized admin/manager only, no-charge, `order_relationships`, reason/authorized_by). The remaining work is customer-facing entry points (repeat-order API/portal page; replacement request with authorization) plus E2E for idempotency/lineage/no-charge restrictions, and the eligibility gate only after the owner approves the policy.
+
+**Git / safety**: no push, deploy, or production Supabase access; the classification worker had no DB/Supabase access. Working tree contains the Phase 1A test, the api-e2e fixture fix (suite 69/72, not green), the report, and these docs.
+
 ## Next
 
 1. Owner decision on legacy grandfathering, then wire can_create_order into accept_quote/direct/repeat creation with the replacement exception (still not implemented for legacy records).
@@ -238,6 +261,7 @@ Quote First → accepted Quote → Order; Direct Order → Order without a fabri
 3. Admin review the inventory when established accounts exist; the live test DB currently has none (test/uncertain only).
 4. Build with `npm run build:test`; never deploy a test build. Production builds require `ALLOW_PRODUCTION_BUILD=1 npm run build:production` and separate deployment authorization.
 5. Signup E2E is closed with the controlled test mailbox (Round 72); the public-route happy path still depends on the test project's mail rate limit opening.
+6. Finish Round 73: diagnose/fix the remaining api-e2e failures (notifications 500 x2, audit quote.accepted x1); implement Phase 3 customer-facing repeat/replacement entry points with E2E; only then activate any grandfathering policy after owner approval.
 
 ## Where things live
 
