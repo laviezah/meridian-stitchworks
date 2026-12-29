@@ -28,10 +28,11 @@ export const GET: APIRoute = async ({ request, cookies }) => {
 
   // RLS scopes this: a member sees their own notifications; an admin sees all.
   const { data: rows, error } = await supabase
-    .from('notifications')
-    .select('id, event_key, channel, status, payload, created_at, read_at')
-    .order('created_at', { ascending: false })
-    .limit(100);
+      .from('notifications')
+      .select('id, event_key, channel, status, payload, created_at, read_at')
+      .eq('recipient_profile_id', user.id)
+      .order('created_at', { ascending: false })
+      .limit(100);
   if (error) {
     // Server-side diagnostics only; the client still receives a generic 500.
     console.error('[api/notifications GET] load failed', error?.code, error?.message, error?.details, error?.hint);
