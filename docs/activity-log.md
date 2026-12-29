@@ -6,6 +6,8 @@ history. Entry order is newest at the top.
 
 ## Round 73 — Customer ordering eligibility and repeat orders (Phase 1 partial; Phase 2 report delivered; Phase 3 not started)
 
+**Phase 3 update**: customer-facing repeat ordering implemented (API route + portal page + 21/21 E2E) using the existing create_repeat_order/create_order_internal path; quote_version_item_id null on repeat items is a recorded limitation; replacement not started.
+
 **Phase 1B update**: api-e2e now 72/72 on two consecutive runs. Root causes: (a) 0095 accept_quote lost the 'quote.accepted' activity event (create_order_internal logs 'order.created' only) -> 0096 restores it; (b) notifications GET hit SQLSTATE 57014 under the OR of the permissive SELECT policies -> explicit recipient_profile_id equality + index 0097 fixes the plan. The notifications debug output and test message were temporary and reverted.
 
 **Phase 1A (done, verified)**: `tests/signup-endpoint-di.test.mjs` + `npm run test:signup:endpoint` — 3/3 pass. Deterministic handler -> Auth user (Admin, no mail) -> real provisioning RPC -> 201/provisioning records; invalid body 400 no user; provisioning failure 500 with Auth-user cleanup. Uses the existing DI seam; real HTTP/confirmation-link coverage remains in `test:e2e:signup`.

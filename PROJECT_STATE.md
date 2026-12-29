@@ -257,6 +257,16 @@ The RPCs already exist and are tested: `create_direct_order`, `create_repeat_ord
 
 **Git / safety**: no push, deploy, or production Supabase access; the classification worker had no DB/Supabase access. Working tree contains the Phase 1A test, the api-e2e fixture fix (suite 69/72, not green), the report, and these docs.
 
+**Phase 3 — Customer repeat ordering (implemented, verified 21/21).**
+Added the customer-facing repeat entry point on top of the existing `create_repeat_order` → `private.create_order_internal` path (no new order-creation system):
+- `src/pages/api/orders/[id]/repeat.ts` — POST; authenticates, verifies the source order is visible to the caller, requires an idempotency key, and calls `create_repeat_order(parent, null, key)` with the user's session (normal pricing, parent lineage, independent order/status, idempotent replay). Returns 400/403/404/409/500 by RPC code.
+- `src/pages/portal/orders/index.astro` — lists the signed-in customer's orders (RLS-scoped) with an "Order again" action that submits the repeat and shows the new order id/status.
+- `tests/repeat-order-e2e.test.mjs` (script `npm run test:e2e:repeat`) — 21 assertions, 0 failures: valid repeat (new id, parent_order_id, origin 'repeat', normal total), item quantity/price reuse, idempotency (same key → single order, idempotent), cross-customer rejection, invalid parent 404, missing key 400, original order unmodified, and the quote-first setup unchanged.
+
+Known limitation recorded (not hidden): the repeat order's `order_items.quote_version_item_id` is null — order-level parent lineage and item quantities/prices are correct, but the new item rows do not carry the original quote-version item reference. This needs an owner decision/fix (whether item-level quote-version lineage is required) before it is claimed as complete.
+
+Not started: Replacement Ordering (separate checkpoint), grandfathering (inactive), and a fresh-database 0090–0097 migration rehearsal.
+
 ## Next
 
 1. Owner decision on legacy grandfathering, then wire can_create_order into accept_quote/direct/repeat creation with the replacement exception (still not implemented for legacy records).

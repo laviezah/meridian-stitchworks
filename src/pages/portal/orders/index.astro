@@ -1,0 +1,87 @@
+---
+import BaseLayout from '../../../layouts/BaseLayout.astro';
+import { createSupabaseServerClient } from '../../../lib/supabase/server';
+import { getSession } from '../../../lib/auth/session';
+
+export const prerender = false;
+
+const supabase = createSupabaseServerClient(Astro.cookies, Astro.request.headers.get('cookie'));
+const ctx = await getSession(supabase);
+
+const accounts: Array<{ id: string; name: string }> = [];
+const orders: Array<{ id: string; reference: string | null; total: number | null; status: string; created_at: string; origin: string | null }> = [];
+let queryFailed = false;
+
+if (ctx.user) {
+  const m = await supabase.from('customer_account_memberships').select('account_id').eq('profile_id', ctx.user.id);
+  const accountIds = (m.data ?? []).map((x: { account_id: string }) => x.account_id);
+  if (m.error) {
+    queryFailed = true;
+  } else if (accountIds.length > 0) {
+    const a = await supabase.from('customer_accounts').select('id, name').in('id', accountIds);
+    accounts.push(...((a.data ?? []) as Array<{ id: string; name: string }>));
+    const o = await supabase
+      .from('orders')
+      .select('id, reference, total, status, created_at, origin')
+      .in('account_id', accountIds)
+      .order('created_at', { ascending: false });
+    if (o.error) queryFailed = true;
+    else orders.push(...((o.data ?? []) as Array<{ id: string; reference: string | null; total: number | null; status: string; created_at: string; origin: string | null }>));
+  }
+}
+---
+
+<BaseLayout title="Repeat an order">
+  <section class="container narrow">
+    <h1>Repeat an order</h1>
+    <p class="muted">Choose a previous order to repeat. The new order is priced with your current arrangement and tracks independently.</p>
+
+    {queryFailed && <p class="error">We could not load your orders. Please refresh or contact support.</p>}
+
+    {accounts.length === 0 && !queryFailed && <p class="muted">You do not have a customer account yet.</p>}
+
+    {orders.length > 0 && (
+      <ul class="orders">
+        {orders.map((o) => (
+          <li class="order" data-order-id={o.id}>
+            <div>
+              <strong>{o.reference ?? o.id.slice(0, 8)}</strong>
+              <div class="muted">{o.status}{o.total != null ? ` · $${o.total}` : ''}{o.origin ? ` · ${o.origin}` : ''}</div>
+            </div>
+            <button type="button" class="btn" data-repeat={o.id}>Order again</button>
+            <span class="result muted" data-result={o.id}></span>
+          </li>
+        ))}
+      </ul>
+    )}
+
+    <script>
+      document.querySelectorAll('[data-repeat]').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+          const id = btn.getAttribute('data-repeat')!;
+          const result = document.querySelector(`[data-result="${id}"]`) as HTMLElement | null;
+          const key = `repeat-${id}-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+          btn.setAttribute('disabled', 'disabled');
+          result?.textContent = 'Submitting…';
+          try {
+            const res = await fetch(`/api/orders/${id}/repeat`, {
+              method: 'POST',
+              headers: { 'content-type': 'application/json' },
+              body: JSON.stringify({ idempotency_key: key }),
+            });
+            const data = await res.json().catch(() => null);
+            if (res.ok && data?.order?.order_id) {
+              result!.textContent = `Created ${data.order.order_id.slice(0, 8)} (${data.order.status})`;
+            } else {
+              result!.textContent = data?.error ?? 'Could not create the repeat order.';
+            }
+          } catch {
+            result!.textContent = 'Network error. Please try again.';
+          } finally {
+            btn.removeAttribute('disabled');
+          }
+        });
+      });
+    </script>
+  </section>
+</BaseLayout>
