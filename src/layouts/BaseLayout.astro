@@ -11,7 +11,8 @@ import '../styles/global.css';
 
 export interface Props {
   title: string;
-  description: string;
+  description?: string;
+  children?: any;
   canonicalUrl?: string;
   ogImage?: string;
   ogType?: string;

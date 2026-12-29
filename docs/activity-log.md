@@ -2448,3 +2448,14 @@ Documentation-only; no source, migrations, tests, database, environment, deploy,
 - Cause: the off-canvas fixed mobile nav drawer (`#mobile-nav-drawer`, `translate-x-full`) extended the document scroll area; `body { overflow-x: hidden }` does not clip fixed descendants.
 - Fix: `overflow-x: clip` on `html` in `src/styles/global.css`.
 - Verification: rebuilt; at 1440×900, 820×1180 and 390×844, `scrollWidth == innerWidth`; no configurator markup/controls, estimator present, one hero canvas; the mobile drawer opens within 0–390, closes with Escape, and overflow remains resolved while open. `npm run check` 0 errors/0 warnings (76 hints); `npm run build` Complete.
+
+---
+
+## Round 73 — Repeat Ordering verification closure: anonymous portal access fix + durable regression (implemented; committed separately; no push/deploy/production)
+
+- Anonymous `/portal/orders` 500 root cause: a stale manual server on 4610 without the test env (or stale dist) — with the fail-closed `tests/lib/env.mjs` loader and a fresh test build the app correctly returns 302 to `/login/?next=%2Fportal%2Forders`. No app auth defect; the durable regression now pins it.
+- Real browser bug found and fixed: `/portal/orders` selected `orders.reference`, a column that does not exist, so the orders query errored and the page showed "We could not load your orders". Removed `reference` from the select/type/render (now shows the order id prefix) and reused one idempotency key per source order across retries (previously a fresh key per click could defeat duplicate protection on retry).
+- Durable test `tests/portal-auth-e2e.test.mjs` (9/9): anonymous 302 with return destination, /login 200, authenticated 200, orders list shows the seeded prior order with a repeat button and no load error, cross-customer unknown order not 200. Seeds a prior quote-first order (quote → manager quote → send → accept) and assigns the manager.
+- Browser evidence (real customer session, fresh test build on 4613): /portal/orders renders the prior order with no load error; "Order again" → "Created <id> (confirmed)"; double-click → same new order id (idempotent), DB confirms exactly 1 repeat order for the parent; mobile 390×844 renders the order/repeat button with no horizontal overflow (scrollWidth 390 = innerWidth 390).
+- Regressions with the fix: repeat 28/28, api-e2e 72/72, production journey 120/120, signup DI 3/3.
+- Cleaned temp scripts/processes (`.tmp-server.mjs`, `diag-memberships.mjs`, `browser-qa-seed.mjs`, `orders-check.html`, logs); no push/deploy/production access; pre-commit guard intact. Fresh 0090–0097 migration rehearsal remains an environmental blocker (no Docker/disposable project; not claimed).
