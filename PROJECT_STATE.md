@@ -293,13 +293,27 @@ Repeat Ordering was closed in this round at 30/30 E2E, with the idempotency-vs-i
 - Regressions: repeat 30/30, api-e2e 72/72, production-journey 120/120, signup DI 3/3, portal-auth 9/9; `npm run check` 0 errors/0 warnings; test build Complete. Temp `.tmp-apply.mjs` cleaned.
 - Blockers unchanged, not claimed: fresh 0090–0097 rehearsal (no Docker/disposable DB) and the new 0100–0101 chain through a genuinely fresh isolated database. No push/deploy/production access.
 
+## Round 75 — Test-fixture closure + workflow-event restore (implemented; verified; no commit/push/deploy)
+
+Closed the outstanding G0.1 matrix failures in the Ubuntu worktree (branch ubuntu-round74, HEAD 26188b1) by fixing fixtures/test-DB state, not the authorization gate.
+
+- `test:rls` — fixture `quote_request_interactions` inserts were missing the required `account_id` (and `chain()` did not return the account id), causing a null-result TypeError. Fixture restored (`account_id: B.acc`, `acc: accountId`); suite 32/0.
+- `test:workflow` — two causes: (a) the fixture accepted a quote on a 'pending' account, blocked by the 0084 business-verification gate; fixed by establishing a verified customer through the existing `admin_set_business_verification` admin RPC before acceptance (gate intact, no bypass). (b) forward-only `0102_restore_quote_converted_workflow_event.sql` restores the `quote.converted_to_order` workflow_event that the 0091/0095/0096 refactor had dropped (0039 logged it; 0096 restored only the `quote.accepted` activity_event). Applied 0102 to the test DB (committed in HEAD 5223915 but not previously applied). Suite 37/0.
+- `test:auth:audit` and `test:quote:immutability` — same unverified-account fixture gap; added admin verification to their fixtures. 21/0 and 24/0.
+- Installed the missing `pg` node_modules in the Ubuntu worktree (already a package.json dependency).
+- Full matrix (run standalone; chained E2E runs pollute the shared test DB): rls 32/0, workflow 37/0, quote:accept 41/0, production:journey 120/0, e2e:api 72/0 (standalone), e2e:repeat 30/0, direct-repeat 14/0, phase21:verification 20/0, auth:audit 21/0, quote:immutability 24/0, security:no-rls-tables 28/0, security:identity-group-members 15/0, manager 14/0+22/0, phase1:integrity82 11/11, phase1:authz 28/28, signup:hold 27/0, e2e:signup 51/0, order-replacement 12/12, replacement-api-e2e 13/0, replacement-order-e2e 19/0. `npm run check` 0 errors/0 warnings (83 hints); test build Complete.
+- `test:ledger` has no script in this tree (a Windows/G0.3 addition); not a failure.
+- Uncommitted working changes: the two fixture-verification edits (rpc-auth-audit.test.mjs, quote-immutability.test.mjs). 0102 is already in HEAD (5223915). Zone.Identifier entries are Windows metadata artifacts (not committed).
+
+Blockers unchanged, not claimed: fresh 0090–0101 migration rehearsal (no Docker/disposable DB); production drift 0065–0101 not applied; Railway deploy gated on migration reconciliation + a verified backup/PITR (neither done). No commit/push/deploy/production access pending owner review.
+
 ## Next
 
-1. Round 75 / owner review; arrange the isolated-DB migration rehearsal for 0090–0097 and 0100–0101 when infrastructure or authorization is available.
-2. Owner decision on legacy grandfathering, then wire `can_create_order` into `accept_quote`/direct/repeat creation with the replacement exception (still not implemented for legacy records).
-3. Wire the customer-facing Direct order entry point (or document quote-first as the only path); rerun `signup-e2e` only after the mail rate-limit window clears or via a controlled test-project email-capture setup.
-4. Admin review the inventory when established accounts exist; the live test DB currently has none (test/uncertain only).
-5. Build with `npm run build:test`; never deploy a test build. Production builds require `ALLOW_PRODUCTION_BUILD=1 npm run build:production` and separate deployment authorization.
+1. Owner review of the Round 75 fixture closures; apply 0102 through the normal chain on any fresh DB.
+2. Arrange the isolated-DB migration rehearsal for 0090–0101 when infrastructure or authorization is available.
+3. Owner decision on legacy grandfathering, then wire `can_create_order` into `accept_quote`/direct/repeat creation with the replacement exception (still not implemented for legacy records).
+4. Wire the customer-facing Direct order entry point (or document quote-first as the only path); rerun `signup-e2e` only after the mail rate-limit window clears or via a controlled test-project email-capture setup.
+5. Build with `npm run build:test`; never deploy a test build. Production builds require `ALLOW_PRODUCTION_BUILD=1 npm run build:production` and separate deployment authorization. Railway deploy only after migration reconciliation + a verified backup/PITR.
 
 ## Where things live
 

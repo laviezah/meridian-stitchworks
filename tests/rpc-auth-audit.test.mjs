@@ -112,6 +112,14 @@ try {
   const acc = (await submitterClient.rpc('create_customer_account', { p_name: TAG + ' Acct' })).data;
   if (!acc) throw new Error('account create failed');
   createdAccounts.push(acc);
+  // Fixture: verify the account (0084 gate requires status=verified; new
+  // accounts start pending) via the admin principal before the accept_quote
+  // assertions. Setup only - the gate itself is not weakened.
+  const adminClient = await signInClient(adminUser.email);
+  const vf = await adminClient.rpc('admin_set_business_verification', {
+    p_account_id: acc, p_status: 'verified', p_reason: 'auth-audit fixture setup',
+  });
+  ok('audit fixture: account verified before accept_quote', !vf.error && vf.data?.status === 'verified', vf.error?.message ?? '');
   // mgrAssigned is the primary manager of the account.
   await admin.from('manager_client_assignments').insert({
     manager_profile_id: mgrAssigned.id, account_id: acc, assignment_type: 'primary',

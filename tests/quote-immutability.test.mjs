@@ -98,7 +98,18 @@ const setup = async () => {
     manager_profile_id: mgr.id, account_id: acc, assignment_type: 'primary',
     assigned_by: cust.id, status: 'active', ended_at: null,
   });
-  return { cust, mgr, acc, custClient };
+  // Fixture: verify the account (0084 gate requires status=verified; new
+  // accounts start pending) via an admin principal before the accept_quote
+  // assertion. Setup only - the gate itself is not weakened.
+  const adminUser = await mkUser('admin');
+  const adminRole = await roleId('admin');
+  await admin.from('user_role_assignments').insert({ profile_id: adminUser.id, role_id: adminRole });
+  const adminClient = await signInClient(adminUser.email);
+  const vf = await adminClient.rpc('admin_set_business_verification', {
+    p_account_id: acc, p_status: 'verified', p_reason: 'immutability fixture setup',
+  });
+  if (vf.error) throw new Error('verify fixture: ' + vf.error.message);
+  return { cust, mgr, acc, custClient, adminUser };
 };
 
 const cleanup = async (ctx) => {

@@ -2476,3 +2476,17 @@ Documentation-only; no source, migrations, tests, database, environment, deploy,
 - E2E: `tests/replacement-order-e2e.test.mjs` 19/19 (RPC-level: valid pending/no order, missing reason, invalid parent, cross-customer, request idempotency, duplicate pending, customer self-approve denied, unauthorized staff denied, manager reject/no order, approve → exactly one zero-charge replacement with parent lineage/reason/authorizer + audit, re-approve idempotent, request idempotency after decision) and `tests/replacement-api-e2e.test.mjs` 13/13 (HTTP interfaces: anon 401, request 201/400/404, customer decide 403, manager list/approve, zero-charge, lineage, re-approve idempotent, both pages 200).
 - Regressions: repeat 30/30, api-e2e 72/72, production journey 120/120, signup DI 3/3, portal-auth 9/9; `npm run check` 0 errors; test build Complete. Temp `.tmp-apply.mjs` cleaned.
 - Remaining blockers (unchanged, not claimed): fresh 0090–0097 migration rehearsal (no Docker/disposable DB) and the new 0100–0101 chain through a genuinely fresh isolated database. No push/deploy/production access.
+
+## Round 75 — Test-fixture closure + workflow-event restore (implemented; verified; no commit/push/deploy)
+
+- Closed the outstanding G0.1 matrix failures in the Ubuntu worktree (ubuntu-round74, HEAD 26188b1) by fixing fixtures/test-DB state, not the authorization gate.
+
+- `test:rls`: `quote_request_interactions` inserts were missing the required `account_id` (and `chain()` did not return the account id) → null-result TypeError. Fixture restored; 32/0.
+- `test:workflow`: (a) fixture accepted on a 'pending' account, blocked by the 0084 business-verification gate — fixed by verifying the customer via the existing `admin_set_business_verification` admin RPC before acceptance (gate intact); (b) forward-only `0102_restore_quote_converted_workflow_event.sql` restores the `quote.converted_to_order` workflow_event dropped by the 0091/0095/0096 refactor (0039 had it; 0096 restored only the `quote.accepted` activity_event). Applied 0102 to the test DB (committed in HEAD 5223915, not previously applied). 37/0.
+- `test:auth:audit` / `test:quote:immutability`: same unverified-account fixture gap; added admin verification. 21/0 and 24/0.
+- Installed missing `pg` node_modules (already a package.json dependency).
+- Full matrix (standalone; chained E2E pollutes the shared test DB): rls 32/0, workflow 37/0, quote:accept 41/0, production:journey 120/0, e2e:api 72/0 (standalone), e2e:repeat 30/0, direct-repeat 14/0, phase21:verification 20/0, auth:audit 21/0, quote:immutability 24/0, security:no-rls-tables 28/0, security:identity-group-members 15/0, manager 14/0+22/0, phase1:integrity82 11/11, phase1:authz 28/28, signup:hold 27/0, e2e:signup 51/0, order-replacement 12/12, replacement-api-e2e 13/0, replacement-order-e2e 19/0. `npm run check` 0 errors/0 warnings; test build Complete.
+- `test:ledger` has no script in this tree (Windows/G0.3 addition); not a failure. Uncommitted: the two fixture-verification edits; 0102 already in HEAD (5223915); Zone.Identifier entries are metadata (not committed).
+
+Blockers unchanged, not claimed: fresh 0090–0101 rehearsal (no Docker/disposable DB); production drift 0065–0101 not applied; Railway deploy gated on migration reconciliation + verified backup/PITR. No commit/push/deploy/production access pending owner review.
+
