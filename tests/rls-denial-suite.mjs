@@ -65,7 +65,7 @@ async function chain(accountId, ownerUid, { withStaffJob = false, staffJob = fal
   const qvi = await svcIns('quote_version_items', { quote_version_id: qv, line_number: 1, description: 'L', quantity: 1, unit_price: 10, amount: 10, pricing_mode: 'priced', service_category: 'patches' });
   const order = await svcIns('orders', { quote_id: q, quote_version_id: qv, account_id: accountId, status: 'confirmed' });
   const oi = await svcIns('order_items', { order_id: order, quote_version_item_id: qvi, description: 'Patch', quantity: 1, unit_price: 10, amount: 10, pricing_mode: 'priced', service_category: 'patches' });
-  const out = { qr, q, qv, order, oi };
+  const out = { qr, q, qv, order, oi, acc: accountId };
   const job = await svcIns('production_jobs', { order_item_id: oi, job_type: 'patch_prep', title: 'prep', status: 'approved', created_by: ownerUid });
   if (withStaffJob) {
     const po = await svcIns('partner_orders', { order_id: order, partner_id: partner.id, status: 'draft', created_by: ownerUid });
@@ -151,7 +151,7 @@ ok('admin reads partner costs', (await countWhere(adminC, 'partner_order_costs',
   console.log('\n--- Manager client scope: customer_accounts (0022) + child tables + assign/end lifecycle ---');
   // Seed accB child rows so cross-client denial by ID can be tested on each.
   await svc.from('quote_request_items').insert({ quote_request_id: B.qr, line_number: 1, description: 'B item', quantity: 1, specifications: {} });
-  await svc.from('quote_request_interactions').insert({ quote_request_id: B.qr, channel: 'call', direction: 'inbound', summary: 'B call', created_by: ids.custB.uid });
+  await svc.from('quote_request_interactions').insert({ quote_request_id: B.qr, account_id: B.acc, channel: 'call', direction: 'inbound', summary: 'B call', created_by: ids.custB.uid });
   await svc.from('customer_messages').insert({ quote_request_id: B.qr, sender_profile_id: ids.custB.uid, body: 'B message', is_customer_visible: true });
   const bItem = (await svc.from('quote_request_items').select('id').eq('quote_request_id', B.qr).limit(1).single()).data.id;
   const bInt = (await svc.from('quote_request_interactions').select('id').eq('quote_request_id', B.qr).limit(1).single()).data.id;
