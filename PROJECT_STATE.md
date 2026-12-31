@@ -1,16 +1,25 @@
 # Meridian Stitchworks — Project State (local snapshot)
 
-_Last updated: 2026-12-29. This is the current working snapshot; `docs/activity-log.md` is the detailed dated log. The `meridian_stitchworks` Cognee entry is the recall index. If this file and the activity log disagree on current state, update both; the log remains the history._)
+_Last updated: 2026-12-31. Historical Round 59+ detail remains below; `docs/activity-log.md` is the detailed dated log. The `meridian_stitchworks` Cognee entry is the recall index. If this file and the activity log disagree on current state, update both; the log remains the history._
+
+## Current checkout authority — 2026-12-31
+
+- `/home/kiran/Meridian Stitchworks` on `ubuntu-round74` is the single authoritative implementation worktree.
+- Continue development in Ubuntu. Windows `main` is a comparison/source checkout only.
+- Preserve Ubuntu Round 75 work and substantive Windows-only improvements. EOL-only churn, scratch files and recovery credentials are excluded from Git. The local owner seed JSON is present in Ubuntu with mode 0600 and remains ignored.
+- Ubuntu's quote-conversion restore remains migration 0102; ledger security is migration 0103.
+- Production is off-limits. No push or deployment without approval.
 
 ## Repository / git
 
 - GitHub: `laviezah/meridian-stitchworks` (origin `https://github.com/laviezah/meridian-stitchworks`; distinct from Crystal Web Solution / `ethancrystal/crystalwebsolution.com`)
-- Local: `C:\Users\moizjmj\Meridian Stitchworks`
-- Branch: `main`; HEAD `1ce010d` "docs: update README and activity log for Senior Sales workspace and Support quote authority" (5 ahead of `origin/main`); prior `c313ea9`
-- Working tree: docs/README.md (+1/+1), docs/platform-spec.md (+25), docs/architecture.md (+3/−1 earlier, +1 Phase 1 paragraph), docs/implementation-plan.md (Phase 1 replaced with scoped A–D + 13 acceptance tests), docs/security.md (+15 Phase 1 authorization model), docs/notifications.md (+5 Phase 1 events), docs/production-workflow.md (+5 Manager automation note), docs/activity-log.md (+20 Round 59), PROJECT_STATE.md (this snapshot) — documentation/state only. `docs/proof-sample-flow-scope.md` and `docs/baseline-2026-12-28.md` untouched.
+- **Authoritative development checkout:** `/home/kiran/Meridian Stitchworks`, branch `ubuntu-round74`, tracking `origin/ubuntu-round74`. Continue implementation here.
+- **Windows comparison checkout:** `C:\Users\moizjmj\Meridian Stitchworks`, branch `main`. Its committed, substantive unique work has been selectively integrated into Ubuntu; tracked working-tree edits were EOL-only and were not copied. Do not resume implementation in Windows.
+- **Migration numbering:** Ubuntu `0102_restore_quote_converted_workflow_event.sql` is preserved; ledger lockdown is `0103_secure_migrations_ledger.sql`. Never duplicate 0102.
+- **Git/deployment rule:** no push, merge, rebase or deploy without explicit authorization; production Supabase remains off-limits. See `docs/activity-log.md` for convergence details.
 - No commit, push or deploy by the agent without explicit authorization; test/dev Supabase only. The production project reference `vluuyfwxyeswwrvdwoiw` must never be used.
 
-## Current phase
+## Historical phase status — Round 59 snapshot
 
 Phase 0 (in-place documentation reconciliation) is complete, and the Round 59 Phase 1 documentation reconciliation is complete: the role model, Senior Sales assignment/access, Support queue extension, acceptance tests and out-of-scope list are documented. Phase 1 implementation has not started; no code, migrations or database changes exist. `docs/proof-sample-flow-scope.md` remains its own separate scope.
 
@@ -24,7 +33,7 @@ Phase 0 (in-place documentation reconciliation) is complete, and the Round 59 Ph
 - **Orders:** `quote_id`/`quote_version_id` NOT NULL; `order_items.quote_version_item_id` NOT NULL; constraints `order_one_per_quote_version` UNIQUE(quote_version_id) and composite FK (quote_version_id, quote_id) → quote_versions(id, quote_id); RLS select `account_visible(account_id)`, update `account_manageable(account_id)`.
 - **Docs corrected during verification:** architecture.md and security.md now say the automation trigger is 0039 but the effective definition is `private.quote_requests_automate()` from 0042–0044 (primary Manager first, then least-loaded), and record the 0071 grants/policy facts.
 
-## Last verified (before the doc-only edits)
+## Historical verification baseline — 2026-12-28
 
 - `production-journey` 120/120
 - partner-order invariants 8/8

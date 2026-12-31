@@ -1,6 +1,6 @@
 # Project State — Meridian Stitchworks
 
-Snapshot: 2026-12-30 (Round 75). No push/deploy/production access; test/dev only.
+Snapshot: 2026-12-31 (Round 75 + convergence). No push/deploy/production access; test/dev only.
 
 ## Current focus
 
@@ -17,3 +17,10 @@ Snapshot: 2026-12-30 (Round 75). No push/deploy/production access; test/dev only
 ## Next
 
 - Owner review of the Round 75 fixture closures; apply 0102 via the normal chain on any fresh DB; then the isolated-DB rehearsal, grandfathering decision, and Railway deploy (last, gated).
+
+## Owner/Admin test bootstrap — Round 75
+
+- The existing Owner/Admin test identities were provisioned on the isolated `meridian-test` project during prior Windows-side Round 75 work. Ubuntu convergence did not create, remove or re-verify those accounts.
+- Profile and staff display names were synchronized through the existing profile/staff-profile architecture. Role assignment uses `system_roles` and `user_role_assignments`; the existing grant trigger creates staff profiles; customer accounts use `create_customer_account_at_signup`.
+- `scripts/seed-owners.mjs` is a reusable test-only utility pinned to the test project. It is idempotent, reads verification status only, and never sets passwords, writes verification state or prints account identifiers.
+- The utility was syntax-checked and its help path exercised only. It was **not run** against Supabase during convergence. `owners.seed.json` and recovery-link files remain local-only and are not committed.

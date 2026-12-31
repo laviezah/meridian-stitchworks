@@ -40,3 +40,7 @@ Desktop.ini
 # Private review exports (contain account PII) — never commit; regenerate
 # locally with scripts/regenerate-legacy-inventory.mjs
 docs/legacy-verification-review-*.csv
+
+# Owner bootstrap inputs and recovery material are local-only
+owners.seed.json
+.owner-recovery-links.txt
