@@ -9,7 +9,7 @@ on:
 # protected release process. This workflow only verifies.
 #
 # Required secrets (repository or environment):
-#   SUPABASE_URL, SUPABASE_SECRET_KEY, SUPABASE_PUBLISHABLE_KEY  -> isolated TEST project
+#   SUPABASE_URL, SUPABASE_SECRET_KEY, SUPABASE_PUBLISHABLE_KEY, SUPABASE_SESSION_POOL_URL -> isolated TEST project
 #   PROD_SUPABASE_URL                                            -> production URL (guard only; never used for tests)
 # Optional:
 #   SKIP_DB_TESTS=true                                           -> intentionally skip the DB/E2E job (explicit, not silent)
@@ -37,6 +37,14 @@ jobs:
           cache: npm
       - name: Install
         run: npm ci
+      - name: Prepare test-ref build environment (no DB credentials)
+        run: |
+          umask 077
+          cat > .env.test.local <<'EOF'
+          SUPABASE_URL=https://jzmfoirxibdlziiqsibt.supabase.co
+          SUPABASE_PUBLISHABLE_KEY=BUILD_ONLY_PLACEHOLDER
+          SUPABASE_SECRET_KEY=BUILD_ONLY_PLACEHOLDER
+          EOF
       - name: Check + build + verify-dist (no database)
         run: npm run test
       - name: Signup recovery unit tests (no database, no Supabase credentials)
@@ -57,6 +65,7 @@ jobs:
       SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
       SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
       SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
+      SUPABASE_SESSION_POOL_URL: ${{ secrets.SUPABASE_SESSION_POOL_URL }}
       PROD_SUPABASE_URL: ${{ secrets.PROD_SUPABASE_URL }}
       SKIP_DB_TESTS: ${{ secrets.SKIP_DB_TESTS }}
     steps:
@@ -82,6 +91,7 @@ jobs:
             if (!test) missing.push("SUPABASE_URL");
             if (!process.env.SUPABASE_SECRET_KEY) missing.push("SUPABASE_SECRET_KEY");
             if (!process.env.SUPABASE_PUBLISHABLE_KEY) missing.push("SUPABASE_PUBLISHABLE_KEY");
+            if (!process.env.SUPABASE_SESSION_POOL_URL) missing.push("SUPABASE_SESSION_POOL_URL");
             if (missing.length) {
               if (skip) {
                 console.log(`::warning::Skipping DB/E2E explicitly (SKIP_DB_TESTS=true). Missing: ${missing.join(", ")}`);
@@ -96,21 +106,42 @@ jobs:
             }
             console.log("Test DB target OK (credentials present, not production).");
           '
+      - name: Write isolated test environment file
+        if: ${{ env.SKIP_DB_TESTS != 'true' }}
+        run: |
+          umask 077
+          cat > .env.test.local <<EOF
+          SUPABASE_URL=$SUPABASE_URL
+          SUPABASE_SECRET_KEY=$SUPABASE_SECRET_KEY
+          SUPABASE_PUBLISHABLE_KEY=$SUPABASE_PUBLISHABLE_KEY
+          SUPABASE_SESSION_POOL_URL=$SUPABASE_SESSION_POOL_URL
+          EOF
       - name: Manager suites (pure + DB)
+        if: ${{ env.SKIP_DB_TESTS != 'true' }}
         run: npm run test:manager
       - name: RLS denial suite
+        if: ${{ env.SKIP_DB_TESTS != 'true' }}
         run: npm run test:rls
+      - name: Migration ledger guard (isolated test DB)
+        if: ${{ env.SKIP_DB_TESTS != 'true' }}
+        run: npm run test:ledger
       - name: Authenticated API E2E (notifications + manager review)
+        if: ${{ env.SKIP_DB_TESTS != 'true' }}
         run: npm run test:e2e:api
       - name: Signup E2E (/api/auth/signup atomic account creation)
+        if: ${{ env.SKIP_DB_TESTS != 'true' }}
         run: npm run test:e2e:signup
       - name: Replacement Ordering (RPC 19/19 + HTTP 13/13)
+        if: ${{ env.SKIP_DB_TESTS != 'true' }}
         run: |
           node tests/replacement-order-e2e.test.mjs
           node tests/replacement-api-e2e.test.mjs
       - name: Repeat Ordering E2E (30/30, idempotent vs intentional)
+        if: ${{ env.SKIP_DB_TESTS != 'true' }}
         run: npm run test:e2e:repeat
       - name: Route middleware (role routing + no-slash guard)
+        if: ${{ env.SKIP_DB_TESTS != 'true' }}
         run: node tests/route-middleware.test.mjs
       - name: Production journey (E/F/G, incl. replacement G)
+        if: ${{ env.SKIP_DB_TESTS != 'true' }}
         run: npm run test:production:journey

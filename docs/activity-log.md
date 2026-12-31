@@ -2512,7 +2512,7 @@ Blockers unchanged, not claimed: fresh 0090–0101 rehearsal (no Docker/disposab
 
 ## G0.3 ledger implemented (test DB; no push/deploy/production)
 
-- `scripts/ledger-check.mjs` (`--init` / `--dry-run` / `--record <v>`) + `public.migrations_applied (version bigint pk, name, checksum, applied_at, applied_by)` in the **test** DB. `--dry-run` clean: 100 on-disk (through `20261223140947_...`, incl. 0102), 0 ledger entries, 100 pending, no drift/duplicates. 0102 (ledger lockdown) is applied but unrecorded; `--record` is the operator step after each real apply. Hardening follow-up below.
+- `scripts/ledger-check.mjs` (`--init` / `--dry-run` / `--record <v>`) + `public.migrations_applied (version bigint pk, name, checksum, applied_at, applied_by)` in the **test** DB. `--dry-run` clean: 100 on-disk (through `20261223140947_...`), 0 ledger entries, 100 pending, no drift/duplicates. The Windows-side ledger-lockdown SQL was originally numbered 0102 and reported applied in the test project, but Ubuntu already uses 0102 for quote-conversion workflow-event restoration. The canonical Ubuntu filename is now 0103; read-only DB verification found no 0102/0103 `schema_migrations` entry. Do not apply or record either version until migration history is reconciled.
 - Guard refuses drift (ledger entry not on disk) and duplicates; pending is informational. Numeric `integer` version would overflow the 14-digit timestamp names, so it is `bigint`. Migration filenames mix numeric (`1_`–`101_`, gapped) and timestamp-based names, so ordering-based hole detection was removed as unreliable.
 - Backfill (which versions to assert applied) and the separate production reconciliation remain owner decisions. No push/deploy/production.
 
@@ -2523,7 +2523,7 @@ Blockers unchanged, not claimed: fresh 0090–0101 rehearsal (no Docker/disposab
   - Compares every ledger row's `name` and SHA-256 `checksum` with the on-disk migration; content drift is a problem, not just missing versions.
   - `--record` rejects duplicate on-disk versions, verifies any existing row (name/checksum) before writing, and refuses a mismatch; a matching replay exits 0.
   - Normalises pg's bigint-as-text `version` before matching.
-- Secured the table in `0103_secure_migrations_ledger.sql` (applied to the test DB): RLS enabled, no policies, all privileges revoked from `anon`/`authenticated`/`public`; `postgres`/`service_role` retain maintenance access (BYPASSRLS). Verified: `anon` SELECT/INSERT -> 42501; service_role still reads 0 rows; ledger 0 rows.
+- The ledger-security SQL is preserved as `0103_secure_migrations_ledger.sql` in Ubuntu. The test DB already has the matching security state (RLS enabled, no client policies, client privileges revoked); the convergence did not re-apply it. `postgres`/`service_role` retain maintenance access (BYPASSRLS). Verified: `anon` SELECT/INSERT -> 42501; service_role still reads 0 rows; ledger 0 rows.
 - Verification: 15/15 checks — clean dry-run, checksum mismatch exits 1, record/re-record/mismatch behavior, duplicate on-disk exits 1, missing table exits 1 and is reported, ledger left empty.
 - `npm run check` 0 errors/0 warnings (83 hints); `test:security:no-rls-tables` 28/28 on a clean rerun (one initial run hit a stale signup fixture, then passed).
 - Ledger intentionally still empty (no backfill); 0102 is applied but unrecorded pending the backfill decision. No push/deploy/production.
@@ -2539,3 +2539,12 @@ Blockers unchanged, not claimed: fresh 0090–0101 rehearsal (no Docker/disposab
 - Updated ledger guard tests to exercise version 103. Removed the two temporary .tmp-g01 files rather than carrying test scratch into the authoritative branch.
 - Read-only test-project verification confirmed `public.migrations_applied` exists, RLS is enabled, anon/authenticated SELECT is denied, anon INSERT is denied, and the custom ledger has 0 rows. `supabase_migrations.schema_migrations` contains no 0102/0103 entry. Windows-side notes report the lockdown SQL was previously applied under the old 0102 filename; the observed database security state agrees. No SQL was rerun during convergence; the canonical 0103 file is for fresh environments after migration-history reconciliation.
 - Production was not accessed. No push or deployment was performed.
+
+## Windows-to-Ubuntu convergence — 2026-12-31
+
+- Confirmed `/home/kiran/Meridian Stitchworks` on `ubuntu-round74` as the authoritative worktree. Ubuntu Round 75 commits and state were preserved.
+- Integrated six substantive Windows-only commits selectively: route normalization/no-slash guard, CI/test coverage and service-role inventory, migration ledger guard, hardened ledger migration, and safe Owner bootstrap/partner-readiness materials. The other 15 Windows-ahead commits were already in shared history.
+- The 105 modified tracked Windows files had no content differences when compared ignoring line endings; CRLF/EOL-only churn was not copied. The two `.tmp-g01-*` scratch files and raw internal-reasoning commit message were excluded. The local owner seed JSON was copied into Ubuntu with mode 0600 and remains Git-ignored; recovery links and account identifiers were not copied. The seed JSON is not part of any commit.
+- Preserved Ubuntu `0102_restore_quote_converted_workflow_event.sql`; renamed the Windows ledger-security migration to `0103_secure_migrations_ledger.sql` to prevent duplicate migration versions. Existing test-DB ledger security was checked read-only and not re-applied; the custom ledger remains empty pending independent migration reconciliation.
+- Added a test-only Owner bootstrap utility and updated partner-readiness instructions for Ubuntu. The utility is pinned to `jzmfoirxibdlziiqsibt`, uses existing triggers/RPCs, does not set passwords or business verification, and was syntax/help-tested only (not executed against Supabase).
+- Verification: `test:ledger` 13/13; `npm run check` 0 errors/0 warnings (83 hints); `npm run build:test` Complete. No push, production access, migration apply or deployment.

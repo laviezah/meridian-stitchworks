@@ -71,17 +71,8 @@ diff. The disabled Phase 1 guard is kept as
 - Hook tests in a throwaway repository: 8/8 (3 allowed, 5 blocked: modified
   migration, deleted migration, PII CSV, `.env.local`, `.env.test.local`).
 
-## Untracked files and their status
+## Historical local-artifact status — 2026-12-29
 
-- `supabase/migrations/0090_phase3_shared_order_schema.sql` — **required**, not a
-  draft. It is the only DDL for `orders.origin`, nullable `quote_id`/
-  `quote_version_id` for quote-origin CHECK, `orders.parent_order_id`, and the
-  nullable `order_items.quote_version_item_id`. Migration 0095 contains no DDL
-  and depends on these columns; a fresh database applying only tracked
-  migrations would fail at 0095. Commit it together with 0095.
-- `docs/legacy-verification-review-2026-12-28.csv` — **parked**. A private
-  300-account review export containing owner email/phone/address/notes, generated
-  by `scripts/regenerate-legacy-inventory.mjs` and not read by the application.
-  Keep it untracked and out of commits (the hook blocks it).
+At the time of the original review, `supabase/migrations/0090_phase3_shared_order_schema.sql` was locally untracked and was identified as required DDL for the Phase 3 order-origin schema. It is now tracked in the authoritative Ubuntu `ubuntu-round74` history. Do not recreate, duplicate or stage a second copy. The fresh-database rehearsal for the 0090–0097 chain remains a separate release-readiness task.
 
-Neither file was staged, deleted or modified for this work.
+The private `docs/legacy-verification-review-2026-12-28.csv` was a local review export containing account contact details. It was deliberately not copied into the Ubuntu worktree or Git during the Windows-to-Ubuntu convergence. Keep any local copy untracked and out of commits.
