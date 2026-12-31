@@ -1,58 +1,34 @@
-# Migration ledger — design (G0.3), not yet applied
+# Migration ledger — design and status (G0.3)
 
-## Problem
+## Purpose
 
-- The test database has **no migration ledger**: 0053–0101 were applied directly
-  with a `pg` client (because `supabase db query -f` rejects multi-statement
-  files), so "applied" is not recorded anywhere.
-- Production ends at 0064; the test/GitHub tree is ahead (through 0101, incl. 0090,
-  0100, 0101). That drift is exactly what a ledger prevents.
-- Risk today: silent drift, ordering/gap mistakes, duplicate application, and an
-  inability to prove what a given environment has run.
+The custom ledger records migration versions, filenames and SHA-256 checksums. It is separate from Supabase CLI migration history; neither history should be assumed complete without reconciling the actual database.
 
-## Design (recommended)
+## Guard
 
-Add a project ledger table and a guard, applied **additively** before the next
-migration (0102+), and reconcile each environment separately.
+`scripts/ledger-check.mjs` provides `--init`, `--dry-run` and `--record <version>`:
 
-```sql
-create table if not exists public.migrations_applied (
-  version    integer primary key,
-  name       text not null,
-  checksum   text,
-  applied_at timestamptz not null default now(),
-  applied_by text not null default current_user
-);
-```
+- `--init` creates `public.migrations_applied` if absent.
+- `--dry-run` fails closed if the table cannot be read. It rejects duplicate on-disk versions, ledger versions missing from disk, filename mismatches and checksum mismatches. Unrecorded on-disk files are reported as pending; they are not assumed applied.
+- `--record` accepts a version only when exactly one matching file exists, verifies an existing row before writing, and treats a matching replay as a no-op.
+- The version column is `bigint` because the migration tree includes both ordinary numeric versions and 14-digit timestamp versions.
 
-Guard (`scripts/apply_mig.mjs` extension, or a new `scripts/ledger-check.mjs`):
+The guard imports `tests/lib/env.mjs`, which refuses the production project and requires the REST and PostgreSQL URLs to resolve to the same isolated test project. It never falls back to the production `.env.local` configuration.
 
-1. Enumerate `supabase/migrations/*.sql` sorted by version.
-2. Read the ledger for the target database.
-3. **Refuse** (non-zero) if:
-   - a version in the ledger is not present on disk (drift/delete),
-   - a migration on disk is not in the ledger and there is a gap (a missing
-     version between applied ones) — i.e. do not "fill in" silently,
-   - two files share a version, or a version regresses (applied higher than a
-     new lower one on a shared environment).
-4. On a clean apply: insert the row (version, name, checksum) in the same
-   transaction as the migration.
-5. `--dry-run` prints the pending set without writing.
+## Ledger table and migration filename
 
-## Constraints / decisions needed
+`public.migrations_applied` has `version bigint` as its primary key, plus name, checksum, applied timestamp and actor. The table exists in the isolated test database and is intentionally empty pending per-version verification; no blanket historical backfill is authorized.
 
-- The ledger table name and whether to also populate Supabase's own
-  `supabase_migrations.schema_migrations` (CLI-tracked) are owner decisions.
-- Do **not** backfill the production ledger or claim production runs 0100/0101
-  without an owner decision and a verified connection — that would assert an
-  unverified state.
-- Apply to the test DB only after the design is confirmed; keep it additive
-  (no schema behavior change).
+The ledger-security SQL is named `0103_secure_migrations_ledger.sql`. Windows originally named it `0102`, but Ubuntu already owns `0102_restore_quote_converted_workflow_event.sql`. Keeping both at 0102 would duplicate a migration version, so the ledger-security migration was renumbered to 0103 during convergence.
 
-## Status
+Read-only inspection of the test database confirms the ledger table exists, RLS is enabled, `anon` and `authenticated` cannot SELECT, `anon` cannot INSERT, and the ledger has zero rows. `supabase_migrations.schema_migrations` has no 0102/0103 entry. Windows-side notes say the lockdown SQL was previously applied under the old 0102 filename; the observed database security state agrees. No migration was rerun during convergence. Reconcile the database history before applying the canonical 0103 file to any environment.
 
-**Mechanism implemented (test DB).** `scripts/ledger-check.mjs` (`--init` / `--dry-run` / `--record <v>`) and `public.migrations_applied (version bigint pk, name, checksum, applied_at, applied_by)` now exist in the test DB. `--dry-run` is clean: 99 on-disk migrations (through `20261223140947_...`), 0 ledger entries, 99 pending, no drift/duplicates. The ledger is **deliberately left empty** — backfilling would assert applied history that is not per-version verified (the existing object-existence reconciliation covers ~0001–0066; 0067–0101 need their own checks). `--record` is the operator step after each real apply (smoke-tested, then removed so the ledger stays honest).
+## Verification
 
-**Findings:** migration filenames mix numeric (`1_`–`101_`, with gaps) and timestamp-based (`20261223140947_...`) names, so ordering-based "hole below max" detection is unreliable — the guard therefore refuses only drift (ledger entry not on disk) and duplicates, and treats pending as informational. A numeric `integer` version column would overflow the 14-digit timestamp names, so it is `bigint`.
+`tests/ledger-guard.test.mjs` runs with `npm run test:ledger`. It covers clean dry-run, checksum mismatch, ledger-only version, duplicate on-disk version, missing table, record/replay/mismatch, and restoring the ledger's pre-test contents.
 
-**Still owner decisions:** backfilling the ledger (which versions to assert applied, per the reconciliation evidence), and the separate production reconciliation (do not backfill/claim production history without a verified connection).
+## Boundaries
+
+- Never backfill the ledger from assumptions. Record only versions whose application is independently verified.
+- Do not apply migrations or deploy solely because a file exists in the repository.
+- Production has not been accessed during this work. Production migration reconciliation remains a separate owner-authorized task.

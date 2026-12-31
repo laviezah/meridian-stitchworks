@@ -37,6 +37,7 @@
     "test:partner:invariants": "node tests/partner-order-invariants.test.mjs",
     "test:security:no-rls-tables": "node tests/security-no-rls-tables.test.mjs",
     "test:security:identity-group-members": "node tests/security-identity-group-members.test.mjs",
+    "test:ledger": "node tests/ledger-guard.test.mjs",
     "test": "npm run check && npm run build:test && node scripts/verify-dist.mjs",
     "test:phase2:signup": "node --experimental-strip-types tests/phase2-signup-intake.test.mjs",
     "test:phase21:verification": "node --experimental-strip-types tests/phase21-business-verification.test.mjs",

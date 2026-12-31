@@ -315,6 +315,14 @@ Blockers unchanged, not claimed: fresh 0090–0101 migration rehearsal (no Docke
 4. Wire the customer-facing Direct order entry point (or document quote-first as the only path); rerun `signup-e2e` only after the mail rate-limit window clears or via a controlled test-project email-capture setup.
 5. Build with `npm run build:test`; never deploy a test build. Production builds require `ALLOW_PRODUCTION_BUILD=1 npm run build:production` and separate deployment authorization. Railway deploy only after migration reconciliation + a verified backup/PITR.
 
+## G0.3 — Migration ledger guard and hardening (integrated; test/dev only)
+
+- Added scripts/ledger-check.mjs with fail-closed init, dry-run and record operations. It rejects duplicate versions, missing ledger files, filename/checksum drift and ledger read failures. It does not infer historical applied state or backfill the ledger.
+- Added tests/ledger-guard.test.mjs and the test:ledger package script. The test is designed to restore the ledger to its original rows.
+- Added 0103_secure_migrations_ledger.sql to enable RLS and revoke client-role access to the control table. It is numbered 0103 because Ubuntu already owns 0102_restore_quote_converted_workflow_event.sql. The Windows 0102 filename must not be restored or duplicated.
+- Read-only verification of the isolated test project found the ledger table present with RLS enabled, client SELECT/INSERT denied, and zero ledger rows. Supabase schema_migrations has no 0102/0103 record. Windows-side notes say the security SQL was applied under its former 0102 filename; no SQL was rerun during convergence. The canonical 0103 file is for fresh environments after history reconciliation.
+- The custom ledger remains intentionally empty until per-version migration history is verified. Production migration history and production access remain out of scope.
+
 ## Where things live
 
 - This file: current local snapshot.
