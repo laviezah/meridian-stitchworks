@@ -13,23 +13,274 @@ if (!ctx.user || !hasRole(ctx, 'admin')) {
 }
 ---
 
-<AuthenticatedLayout title="Admin workspace" workspace="Admin" user={ctx.user?.user_metadata} roles={ctx.roles}>
-  <h1 class="text-2xl font-bold text-ivory-100">Admin workspace</h1>
-  <p class="mt-2 text-ivory-300">
-    Full oversight across all clients, Managers, Digitizers and work types. People, access and assignments are managed in later phases.
-  </p>
-  <div class="mt-6 grid gap-4 sm:grid-cols-3">
-    <div class="rounded-lg border border-charcoal-600 bg-charcoal-800 p-5">
-      <p class="font-semibold text-ivory-100">All records</p>
-      <p class="text-sm text-ivory-400">Every client, order and job across all categories.</p>
-    </div>
-    <div class="rounded-lg border border-charcoal-600 bg-charcoal-800 p-5">
-      <p class="font-semibold text-ivory-100">People & access</p>
-      <p class="text-sm text-ivory-400">Staff lifecycle, roles and client assignments.</p>
-    </div>
-    <div class="rounded-lg border border-charcoal-600 bg-charcoal-800 p-5">
-      <p class="font-semibold text-ivory-100">Audit</p>
-      <p class="text-sm text-ivory-400">Security events and an audit trail of sensitive actions.</p>
-    </div>
+<AuthenticatedLayout title="Admin overview" workspace="Admin" user={ctx.user?.user_metadata} roles={ctx.roles}>
+  <div class="mx-auto max-w-7xl">
+    <header class="flex flex-wrap items-start justify-between gap-4">
+      <div>
+        <p class="text-xs font-semibold uppercase tracking-[0.18em] text-gold-300">Platform oversight</p>
+        <h1 class="mt-2 text-3xl font-bold text-ivory-100">Business overview</h1>
+        <p class="mt-2 max-w-3xl text-sm leading-6 text-ivory-300">
+          A live summary of customer accounts, Manager coverage and business verification. Open the existing workspaces below to manage the underlying records.
+        </p>
+      </div>
+      <button id="refresh-overview" type="button" class="rounded-md border border-charcoal-500 px-4 py-2 text-sm font-medium text-ivory-100 hover:bg-charcoal-800">
+        Refresh overview
+      </button>
+    </header>
+
+    <p id="overview-status" class="mt-5 text-sm text-ivory-400" role="status" aria-live="polite">Loading live account data…</p>
+
+    <section class="mt-5 grid gap-4 sm:grid-cols-2 xl:grid-cols-4" aria-label="Business overview metrics">
+      <article class="rounded-lg border border-charcoal-600 bg-charcoal-800 p-5">
+        <p class="text-sm text-ivory-400">Customer accounts</p>
+        <p id="metric-clients" class="mt-2 text-3xl font-semibold tabular-nums text-ivory-100">—</p>
+        <a href="/admin/clients/" class="mt-3 inline-flex text-sm text-gold-300 hover:text-gold-200">Manage accounts <span aria-hidden="true">→</span></a>
+      </article>
+      <article class="rounded-lg border border-charcoal-600 bg-charcoal-800 p-5">
+        <p class="text-sm text-ivory-400">Unassigned accounts</p>
+        <p id="metric-unassigned" class="mt-2 text-3xl font-semibold tabular-nums text-ivory-100">—</p>
+        <a href="/admin/clients/" class="mt-3 inline-flex text-sm text-gold-300 hover:text-gold-200">Assign a Manager <span aria-hidden="true">→</span></a>
+      </article>
+      <article class="rounded-lg border border-charcoal-600 bg-charcoal-800 p-5">
+        <p class="text-sm text-ivory-400">Active Managers</p>
+        <p id="metric-managers" class="mt-2 text-3xl font-semibold tabular-nums text-ivory-100">—</p>
+        <a href="/admin/clients/" class="mt-3 inline-flex text-sm text-gold-300 hover:text-gold-200">View client coverage <span aria-hidden="true">→</span></a>
+      </article>
+      <article class="rounded-lg border border-charcoal-600 bg-charcoal-800 p-5">
+        <p class="text-sm text-ivory-400">Business reviews to action</p>
+        <p id="metric-verification" class="mt-2 text-3xl font-semibold tabular-nums text-ivory-100">—</p>
+        <a href="/admin/business-verifications/" class="mt-3 inline-flex text-sm text-gold-300 hover:text-gold-200">Open review queue <span aria-hidden="true">→</span></a>
+      </article>
+    </section>
+
+    <section class="mt-7 grid gap-5 xl:grid-cols-2">
+      <article class="rounded-lg border border-charcoal-600 bg-charcoal-800 p-5">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 class="text-lg font-semibold text-ivory-100">Unassigned customer accounts</h2>
+            <p class="mt-1 text-sm text-ivory-400">Accounts without an active primary Manager assignment.</p>
+          </div>
+          <a href="/admin/clients/" class="text-sm font-medium text-gold-300 hover:text-gold-200">Manage assignments →</a>
+        </div>
+        <div id="unassigned-preview" class="mt-4 space-y-2">
+          <p class="text-sm text-ivory-400">Loading unassigned accounts…</p>
+        </div>
+      </article>
+
+      <article class="rounded-lg border border-charcoal-600 bg-charcoal-800 p-5">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 class="text-lg font-semibold text-ivory-100">Business verification queue</h2>
+            <p class="mt-1 text-sm text-ivory-400">New, pending or information-needed records requiring Admin review.</p>
+          </div>
+          <a href="/admin/business-verifications/" class="text-sm font-medium text-gold-300 hover:text-gold-200">Review businesses →</a>
+        </div>
+        <div id="verification-preview" class="mt-4 space-y-2">
+          <p class="text-sm text-ivory-400">Loading verification records…</p>
+        </div>
+      </article>
+    </section>
+
+    <section class="mt-7 rounded-lg border border-charcoal-600 bg-charcoal-800 p-5">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 class="text-lg font-semibold text-ivory-100">Manager coverage</h2>
+          <p class="mt-1 text-sm text-ivory-400">Active Manager identities from the trusted role assignments.</p>
+        </div>
+        <a href="/admin/clients/" class="text-sm font-medium text-gold-300 hover:text-gold-200">Open client management →</a>
+      </div>
+      <div id="manager-preview" class="mt-4 flex flex-wrap gap-2">
+        <p class="text-sm text-ivory-400">Loading Managers…</p>
+      </div>
+    </section>
+
+    <section class="mt-7 grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+      <a href="/admin/staff/" class="group rounded-lg border border-charcoal-600 bg-charcoal-900 p-5 hover:border-gold-500/60">
+        <h2 class="font-semibold text-ivory-100 group-hover:text-gold-200">Staff directory &amp; primary roles</h2>
+        <p class="mt-2 text-sm leading-6 text-ivory-400">Review trusted staff identities, active primary roles and legacy conflicts. Role changes are guarded by the one-primary-role database rule.</p>
+      </a>
+      <a href="/admin/clients/" class="group rounded-lg border border-charcoal-600 bg-charcoal-900 p-5 hover:border-gold-500/60">
+        <h2 class="font-semibold text-ivory-100 group-hover:text-gold-200">Customer accounts & Manager assignments</h2>
+        <p class="mt-2 text-sm leading-6 text-ivory-400">Review account coverage, pending Quote Requests, primary Managers and cover assignments. Assign or end an assignment using the existing workflow.</p>
+      </a>
+      <a href="/admin/business-verifications/" class="group rounded-lg border border-charcoal-600 bg-charcoal-900 p-5 hover:border-gold-500/60">
+        <h2 class="font-semibold text-ivory-100 group-hover:text-gold-200">Business verification</h2>
+        <p class="mt-2 text-sm leading-6 text-ivory-400">Review identity status, history, existing orders and provenance. Record a decision with the existing audited Admin action.</p>
+      </a>
+    </section>
+
+    <p class="mt-6 text-xs leading-5 text-ivory-500">
+      Access and role changes remain restricted to the existing trusted Admin controls. Staff-role lifecycle actions are not exposed here until the one-primary-role rule is enforced at the server/database boundary.
+    </p>
   </div>
+
+  <script>
+    type OverviewAccount = {
+      name?: string | null;
+      business_name?: string | null;
+      pending_requests?: number | null;
+      order_count?: number | null;
+      verification_status?: string | null;
+    };
+    type OverviewManager = { profile_id: string; name: string | null };
+    type OverviewResponse = {
+      clients?: OverviewAccount[];
+      queue?: OverviewAccount[];
+      managers?: OverviewManager[];
+      meta?: { counts?: Partial<Record<'no_record' | 'unverified' | 'pending' | 'needs_info', number | null>> };
+      error?: string;
+    };
+
+    function requiredElement<T extends HTMLElement>(id: string): T {
+      const element = document.getElementById(id);
+      if (!element) throw new Error('Missing Admin overview element: ' + id);
+      return element as T;
+    }
+
+    const statusEl = requiredElement<HTMLParagraphElement>('overview-status');
+    const clientMetric = requiredElement<HTMLParagraphElement>('metric-clients');
+    const unassignedMetric = requiredElement<HTMLParagraphElement>('metric-unassigned');
+    const managerMetric = requiredElement<HTMLParagraphElement>('metric-managers');
+    const verificationMetric = requiredElement<HTMLParagraphElement>('metric-verification');
+    const unassignedPreview = requiredElement<HTMLDivElement>('unassigned-preview');
+    const verificationPreview = requiredElement<HTMLDivElement>('verification-preview');
+    const managerPreview = requiredElement<HTMLDivElement>('manager-preview');
+
+    function setMessage(container: HTMLElement, message: string, tone: 'muted' | 'error' = 'muted') {
+      container.replaceChildren();
+      const p = document.createElement('p');
+      p.className = tone === 'error' ? 'text-sm text-red-300' : 'text-sm text-ivory-400';
+      p.textContent = message;
+      container.appendChild(p);
+    }
+
+    async function getJson(url: string): Promise<OverviewResponse> {
+      const response = await fetch(url, { headers: { accept: 'application/json' } });
+      const body = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(body.error || 'Request failed (' + response.status + ').');
+      return body;
+    }
+
+    function addPreviewRow(container: HTMLElement, title: string | null | undefined, detail: string, href: string) {
+      const row = document.createElement('a');
+      row.href = href;
+      row.className = 'flex flex-wrap items-center justify-between gap-2 rounded-md border border-charcoal-600 bg-charcoal-900/70 px-3 py-3 hover:border-gold-500/50';
+      const left = document.createElement('span');
+      left.className = 'min-w-0 text-sm font-medium text-ivory-200';
+      left.textContent = title || '(Unnamed account)';
+      const right = document.createElement('span');
+      right.className = 'shrink-0 text-xs text-ivory-400';
+      right.textContent = detail;
+      row.append(left, right);
+      container.appendChild(row);
+    }
+
+    function renderUnassigned(rows: OverviewAccount[]) {
+      unassignedPreview.replaceChildren();
+      if (!rows.length) return setMessage(unassignedPreview, 'All customer accounts currently have an active primary Manager.');
+      for (const account of rows.slice(0, 5)) {
+        const count = Number(account.pending_requests || 0);
+        addPreviewRow(
+          unassignedPreview,
+          account.name,
+          count + ' pending Quote Request' + (count === 1 ? '' : 's'),
+          '/admin/clients/',
+        );
+      }
+      if (rows.length > 5) {
+        const p = document.createElement('p');
+        p.className = 'pt-1 text-xs text-ivory-500';
+        p.textContent = (rows.length - 5) + ' more account(s) in the queue.';
+        unassignedPreview.appendChild(p);
+      }
+    }
+
+    function renderVerifications(queue: OverviewAccount[]) {
+      verificationPreview.replaceChildren();
+      if (!queue.length) return setMessage(verificationPreview, 'No business verification records need review.');
+      for (const item of queue.slice(0, 5)) {
+        const orders = Number(item.order_count || 0);
+        addPreviewRow(
+          verificationPreview,
+          item.name || item.business_name || '(Unnamed business)',
+          (item.verification_status || 'needs review').replaceAll('_', ' ') + ' · ' + orders + ' order' + (orders === 1 ? '' : 's'),
+          '/admin/business-verifications/',
+        );
+      }
+      if (queue.length > 5) {
+        const p = document.createElement('p');
+        p.className = 'pt-1 text-xs text-ivory-500';
+        p.textContent = (queue.length - 5) + ' more record(s) in the review queue.';
+        verificationPreview.appendChild(p);
+      }
+    }
+
+    function renderManagers(managers: OverviewManager[]) {
+      managerPreview.replaceChildren();
+      if (!managers.length) return setMessage(managerPreview, 'No active Manager role assignments were found.');
+      for (const manager of managers) {
+        const tag = document.createElement('span');
+        tag.className = 'rounded-md border border-charcoal-600 bg-charcoal-900 px-3 py-2 text-sm text-ivory-200';
+        tag.textContent = manager.name || 'Manager account';
+        managerPreview.appendChild(tag);
+      }
+    }
+
+    async function loadOverview() {
+      statusEl.textContent = 'Refreshing live account data…';
+      const urls = [
+        '/api/admin/clients/',
+        '/api/admin/unassigned-clients/',
+        '/api/admin/managers/',
+        '/api/admin/business-verification/',
+      ];
+      const results = await Promise.allSettled(urls.map(getJson));
+      const [clientsResult, unassignedResult, managersResult, verificationResult] = results;
+
+      if (clientsResult.status === 'fulfilled') {
+        clientMetric.textContent = String(clientsResult.value.clients?.length ?? 0);
+      } else {
+        clientMetric.textContent = '—';
+      }
+
+      if (unassignedResult.status === 'fulfilled') {
+        const rows = unassignedResult.value.queue ?? [];
+        unassignedMetric.textContent = String(rows.length);
+        renderUnassigned(rows);
+      } else {
+        unassignedMetric.textContent = '—';
+        setMessage(unassignedPreview, unassignedResult.reason instanceof Error ? unassignedResult.reason.message : 'Could not load unassigned accounts.', 'error');
+      }
+
+      if (managersResult.status === 'fulfilled') {
+        const managers = managersResult.value.managers ?? [];
+        managerMetric.textContent = String(managers.length);
+        renderManagers(managers);
+      } else {
+        managerMetric.textContent = '—';
+        setMessage(managerPreview, managersResult.reason instanceof Error ? managersResult.reason.message : 'Could not load Manager records.', 'error');
+      }
+
+      if (verificationResult.status === 'fulfilled') {
+        const queue = verificationResult.value.queue ?? [];
+        const counts = verificationResult.value.meta?.counts;
+        const reviewCount = counts
+          ? Number(counts.no_record || 0) + Number(counts.unverified || 0) + Number(counts.pending || 0) + Number(counts.needs_info || 0)
+          : queue.length;
+        verificationMetric.textContent = String(reviewCount);
+        renderVerifications(queue);
+      } else {
+        verificationMetric.textContent = '—';
+        setMessage(verificationPreview, verificationResult.reason instanceof Error ? verificationResult.reason.message : 'Could not load verification records.', 'error');
+      }
+
+      const failed = results.filter((result) => result.status === 'rejected').length;
+      statusEl.textContent = failed
+        ? 'Some overview data could not be loaded. Failed sections show an error; use Refresh to try again.'
+        : 'Live account, assignment, Manager and verification data loaded.';
+    }
+
+    document.getElementById('refresh-overview')?.addEventListener('click', loadOverview);
+    loadOverview();
+  </script>
 </AuthenticatedLayout>

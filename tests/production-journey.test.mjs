@@ -148,7 +148,32 @@ async function submit(jobId, designerCookie, { note, checklist, name = 'job.dst'
   return { ...r, fileId };
 }
 async function review(jobId, leaderCookie, decision, reasons = []) {
-  return api(`/api/production/jobs/${jobId}/review`, { method: 'POST', cookie: leaderCookie, body: { decision, reasons, note: decision === 'approve' ? 'Leader check complete' : 'Correct and resubmit', checklist_results: {} } });
+  const { data: items, error } = await admin
+    .from('job_checklists')
+    .select('id,required')
+    .eq('job_id', jobId)
+    .order('sort_order');
+  if (error) throw new Error('load Leader checklist: ' + error.message);
+  let markedRequired = false;
+  const checklist_results = (items ?? []).map((item) => {
+    const shouldFail = decision === 'return' && item.required && !markedRequired;
+    if (shouldFail) markedRequired = true;
+    return {
+      checklist_id: item.id,
+      result: shouldFail ? 'fail' : 'pass',
+      ...(shouldFail ? { note: 'Test fixture: required check needs correction.' } : {}),
+    };
+  });
+  return api('/api/production/jobs/' + jobId + '/review', {
+    method: 'POST',
+    cookie: leaderCookie,
+    body: {
+      decision,
+      reasons,
+      note: decision === 'approve' ? 'Leader check complete' : 'Correct and resubmit',
+      checklist_results,
+    },
+  });
 }
 async function approve(jobId, managerCookie, decision, reasons = []) {
   return api(`/api/production/jobs/${jobId}/approve`, { method: 'POST', cookie: managerCookie, body: { decision, reasons, note: decision === 'approve' ? 'Approved' : 'Returned' } });
@@ -160,7 +185,7 @@ async function deliver(jobId, supportCookie) {
   return api(`/api/production/jobs/${jobId}/deliver`, { method: 'POST', cookie: supportCookie, body: { note: 'Delivered to customer' } });
 }
 const server = spawn('node', ['dist/server/entry.mjs'], { env: { ...process.env, PORT: String(PORT), HOST: '127.0.0.1' }, stdio: 'inherit' });
-let adminUser, mgrA, mgrB, leader, leadMgr, designer, designer2, support, custA, custA2, custB, accA, accB;
+let adminUser, mgrA, mgrB, leader, designer, designer2, designerWrongSkill, support, custA, custA2, custB, accA, accB;
 let jobs = {};
 try {
   const up = await waitForServer();
@@ -172,10 +197,19 @@ try {
   mgrA = await mkUser('mgrA', 'manager');
   mgrB = await mkUser('mgrB', 'manager');
   leader = await mkStaff('leader', ['leader']);
-  leadMgr = await mkStaff('leadmgr', ['leader', 'manager']);
   designer = await mkStaff('designer', ['production']);
   designer2 = await mkStaff('designer2', ['production']);
+  designerWrongSkill = await mkStaff('designer-vector-only', ['production']);
   support = await mkStaff('support', ['support']);
+
+  const skills = await admin.from('staff_skills').insert([
+    { staff_profile_id: designer.staffProfileId, skill: 'digitizing', is_active: true },
+    { staff_profile_id: designer.staffProfileId, skill: 'vector_art', is_active: true },
+    { staff_profile_id: designer.staffProfileId, skill: 'patch_prep', is_active: true },
+    { staff_profile_id: designer2.staffProfileId, skill: 'digitizing', is_active: true },
+    { staff_profile_id: designerWrongSkill.staffProfileId, skill: 'vector_art', is_active: true },
+  ]);
+  if (skills.error) throw new Error('staff skills: ' + skills.error.message);
 
   custA = await mkUser('custA');
   custA2 = await mkUser('custA2');
@@ -206,7 +240,6 @@ try {
   const ccA2 = await login(custA2.email);
   const ccB = await login(custB.email);
   const cLeader = await login(leader.email);
-  const cLeadMgr = await login(leadMgr.email);
   const cDesigner = await login(designer.email);
   const cDesigner2 = await login(designer2.email);
   const cSupport = await login(support.email);
@@ -253,20 +286,70 @@ try {
 
   // ── E: digitizing with a Leader return and Designer resubmission ──
   await prepJob(mgrAClient, aJobs.digitizing.id);
+
+  const unscopedRoster = await api('/api/production/roster', { cookie: cmgA });
+  ok('unscoped production roster request is rejected', unscopedRoster.status === 400, 'status=' + unscopedRoster.status);
+
+  const leaderRosterPath = '/api/production/roster?job_id=' + aJobs.digitizing.id + '&assignment_role=leader';
+  const managerLeaderRoster = await api(leaderRosterPath, { cookie: cmgA });
+  const managerLeaderIds = (managerLeaderRoster.body?.staff ?? []).map((s) => s.staff_profile_id);
+  ok('Manager roster contains trusted Leaders', managerLeaderRoster.status === 200 && managerLeaderIds.includes(leader.staffProfileId));
+  ok('Manager roster excludes non-Leaders', !managerLeaderIds.includes(designer.staffProfileId) && !managerLeaderIds.includes(support.staffProfileId));
+  const managerDesignerRoster = await api(leaderRosterPath.replace('assignment_role=leader', 'assignment_role=designer'), { cookie: cmgA });
+  ok('Manager cannot view Designer roster before Leader delegation', managerDesignerRoster.status === 403, 'status=' + managerDesignerRoster.status);
+
+  const supportAsLeader = await assign(aJobs.digitizing.id, support.staffProfileId, 'leader', cmgA);
+  ok('Support role cannot be assigned as Leader', supportAsLeader.status === 409, 'status=' + supportAsLeader.status);
+  const designerAsLeader = await assign(aJobs.digitizing.id, designer.staffProfileId, 'leader', cmgA);
+  ok('Production role cannot be assigned as Leader', designerAsLeader.status === 409, 'status=' + designerAsLeader.status);
+
   ok('manager assigns Leader (digitizing)', (await assign(aJobs.digitizing.id, leader.staffProfileId, 'leader', cmgA)).status === 200);
+
+  const designerRosterPath = '/api/production/roster?job_id=' + aJobs.digitizing.id + '&assignment_role=designer';
+  const leaderDesignerRoster = await api(designerRosterPath, { cookie: cLeader });
+  const leaderDesignerIds = (leaderDesignerRoster.body?.staff ?? []).map((s) => s.staff_profile_id);
+  ok('Leader roster contains qualified Digitizers', leaderDesignerRoster.status === 200 && leaderDesignerIds.includes(designer.staffProfileId));
+  ok('Leader roster excludes Designers missing the Digitizing skill', !leaderDesignerIds.includes(designerWrongSkill.staffProfileId));
+  const wrongSkillAssignment = await assign(aJobs.digitizing.id, designerWrongSkill.staffProfileId, 'designer', cLeader);
+  ok('Leader cannot assign a Designer without the job skill', wrongSkillAssignment.status === 409, 'status=' + wrongSkillAssignment.status);
+  const managerDirectDesigner = await assign(aJobs.digitizing.id, designer.staffProfileId, 'designer', cmgA);
+  ok('Manager cannot bypass Leader assignment for Designer', managerDirectDesigner.status === 403, 'status=' + managerDirectDesigner.status);
+
   ok('leader assigns Designer (digitizing)', (await assign(aJobs.digitizing.id, designer.staffProfileId, 'designer', cLeader)).status === 200);
   let sub = await submit(aJobs.digitizing.id, cDesigner, { note: 'First pass', uploaderId: designer.id });
   ok('designer submits digitizing work', sub.status === 200, JSON.stringify(sub.body));
+  const { data: digitizingChecklist } = await admin
+    .from('job_checklists')
+    .select('id,required')
+    .eq('job_id', aJobs.digitizing.id)
+    .eq('required', true)
+    .order('sort_order')
+    .limit(1)
+    .single();
+  const incompleteLeaderReview = await api('/api/production/jobs/' + aJobs.digitizing.id + '/review', {
+    method: 'POST', cookie: cLeader,
+    body: { decision: 'approve', reasons: [], note: 'Missing checklist', checklist_results: [] },
+  });
+  ok('Leader cannot complete a review with missing required checklist results', incompleteLeaderReview.status === 409, 'status=' + incompleteLeaderReview.status);
+  const failedApproval = await api('/api/production/jobs/' + aJobs.digitizing.id + '/review', {
+    method: 'POST', cookie: cLeader,
+    body: { decision: 'approve', reasons: [], note: 'Attempt failed check approval', checklist_results: [{ checklist_id: digitizingChecklist.id, result: 'fail' }] },
+  });
+  ok('Leader cannot approve a failed required checklist item', failedApproval.status === 409, 'status=' + failedApproval.status);
   let rev = await review(aJobs.digitizing.id, cLeader, 'return', ['Stitch count mismatch']);
   ok('leader returns digitizing for correction', rev.status === 200 && rev.body.result?.status === 'revision_requested', JSON.stringify(rev.body));
   let ev = await q(`select event_type from workflow_events where entity_type='production_job' and entity_id=$1 order by created_at`, [aJobs.digitizing.id]);
   ok('leader return logged as job.revision_requested', ev.some((e) => e.event_type === 'job.revision_requested'), 'events=' + ev.map((e) => e.event_type).join(','));
+  const returnedChecklist = (await admin.from('production_jobs').select('leader_check_results').eq('id', aJobs.digitizing.id).single()).data?.leader_check_results ?? [];
+  ok('Leader return stores the failed checklist outcome', returnedChecklist.some((item) => item.checklist_id === digitizingChecklist.id && item.result === 'fail'));
   let notifs = await q(`select count(*)::int n from notifications where event_key='job.revision_requested' and payload->>'job_id'=$1`, [aJobs.digitizing.id]);
   ok('designer/manager notified of the return', notifs[0].n > 0, 'count=' + notifs[0].n);
   sub = await submit(aJobs.digitizing.id, cDesigner, { note: 'Corrected pass', name: 'revision.dst', uploaderId: designer.id });
   ok('designer resubmits after return', sub.status === 200, JSON.stringify(sub.body));
   rev = await review(aJobs.digitizing.id, cLeader, 'approve');
   ok('leader approves corrected digitizing work', rev.status === 200 && rev.body.result?.status === 'leader_checked', JSON.stringify(rev.body));
+  const passedChecklist = (await admin.from('production_jobs').select('leader_check_results').eq('id', aJobs.digitizing.id).single()).data?.leader_check_results ?? [];
+  ok('Leader approval stores every passing checklist result', passedChecklist.some((item) => item.checklist_id === digitizingChecklist.id && item.result === 'pass'));
   let appr = await approve(aJobs.digitizing.id, cmgA, 'approve');
   ok('manager approves corrected digitizing work', appr.status === 200 && appr.body.result?.status === 'manager_approved', JSON.stringify(appr.body));
   let pub = await publish(aJobs.digitizing.id, cSupport);
@@ -279,6 +362,36 @@ try {
   await prepJob(mgrAClient, aJobs.vector.id);
   ok('manager assigns Leader (vector)', (await assign(aJobs.vector.id, leader.staffProfileId, 'leader', cmgA)).status === 200);
   ok('leader assigns Designer (vector)', (await assign(aJobs.vector.id, designer.staffProfileId, 'designer', cLeader)).status === 200);
+  const oldVectorReceivedAt = new Date(Date.now() - 48 * 60 * 60 * 1000).toISOString();
+  const oldVectorDate = await admin
+    .from('production_jobs')
+    .update({ created_at: oldVectorReceivedAt })
+    .eq('id', aJobs.vector.id);
+  if (oldVectorDate.error) throw new Error('set old received date for scope fixture: ' + oldVectorDate.error.message);
+
+  const leaderToday = await api('/api/production/jobs?scope=today', { cookie: cLeader });
+  const leaderAll = await api('/api/production/jobs?scope=all', { cookie: cLeader });
+  const leaderTodayIds = (leaderToday.body?.jobs ?? []).map((job) => job.id);
+  const leaderAllIds = (leaderAll.body?.jobs ?? []).map((job) => job.id);
+  ok('Leader Today contains newly received delegated work', leaderToday.status === 200 && leaderTodayIds.includes(aJobs.digitizing.id));
+  ok('Leader Today excludes older delegated work', !leaderTodayIds.includes(aJobs.vector.id));
+  ok('Leader All includes older delegated work', leaderAll.status === 200 && leaderAllIds.includes(aJobs.digitizing.id) && leaderAllIds.includes(aJobs.vector.id));
+  ok('Leader Today/All expose only Leader assignments', leaderAll.body?.assignment_role === 'leader' && leaderToday.body?.assignment_role === 'leader');
+
+  const designerToday = await api('/api/production/jobs?scope=today', { cookie: cDesigner });
+  const designerAll = await api('/api/production/jobs?scope=all', { cookie: cDesigner });
+  const designerTodayIds = (designerToday.body?.jobs ?? []).map((job) => job.id);
+  const designerAllIds = (designerAll.body?.jobs ?? []).map((job) => job.id);
+  ok('Designer Today contains newly received assigned work', designerToday.status === 200 && designerTodayIds.includes(aJobs.digitizing.id));
+  ok('Designer Today excludes older assigned work', !designerTodayIds.includes(aJobs.vector.id));
+  ok('Designer All includes older assigned work', designerAll.status === 200 && designerAllIds.includes(aJobs.digitizing.id) && designerAllIds.includes(aJobs.vector.id));
+  ok('Designer Today/All expose only Designer assignments', designerAll.body?.assignment_role === 'designer' && designerToday.body?.assignment_role === 'designer');
+
+  const invalidScope = await api('/api/production/jobs?scope=everything', { cookie: cLeader });
+  ok('Unsupported production queue scope is rejected', invalidScope.status === 400, 'status=' + invalidScope.status);
+  const managerProductionList = await api('/api/production/jobs?scope=all', { cookie: cmgA });
+  ok('Manager is redirected to the client-scoped Manager production queue', managerProductionList.status === 403, 'status=' + managerProductionList.status);
+
   sub = await submit(aJobs.vector.id, cDesigner, { note: 'Vector pass', uploaderId: designer.id });
   ok('designer submits vector work', sub.status === 200, JSON.stringify(sub.body));
   const vectorFileId = sub.fileId;
@@ -301,13 +414,13 @@ try {
 
   // ── E: patches with a Leader who is also a Manager (no self-approval) ──
   await prepJob(mgrAClient, aJobs.patches.id);
-  ok('manager assigns Leader/Manager (patches)', (await assign(aJobs.patches.id, leadMgr.staffProfileId, 'leader', cmgA)).status === 200);
-  ok('leader assigns Designer (patches)', (await assign(aJobs.patches.id, designer.staffProfileId, 'designer', cLeadMgr)).status === 200);
+  ok('manager assigns Leader/Manager (patches)', (await assign(aJobs.patches.id, leader.staffProfileId, 'leader', cmgA)).status === 200);
+  ok('leader assigns Designer (patches)', (await assign(aJobs.patches.id, designer.staffProfileId, 'designer', cLeader)).status === 200);
   sub = await submit(aJobs.patches.id, cDesigner, { note: 'Patch pass', uploaderId: designer.id });
   ok('designer submits patch work', sub.status === 200, JSON.stringify(sub.body));
-  rev = await review(aJobs.patches.id, cLeadMgr, 'approve');
+  rev = await review(aJobs.patches.id, cLeader, 'approve');
   ok('leader/manager completes the Leader check', rev.status === 200 && rev.body.result?.status === 'leader_checked', JSON.stringify(rev.body));
-  let self = await approve(aJobs.patches.id, cLeadMgr, 'approve');
+  let self = await approve(aJobs.patches.id, cLeader, 'approve');
   ok('Leader who checked cannot approve as Manager', self.status === 403, 'status=' + self.status);
   appr = await approve(aJobs.patches.id, cmgA, 'approve');
   ok('another Manager approves patches work', appr.status === 200 && appr.body.result?.status === 'manager_approved', JSON.stringify(appr.body));

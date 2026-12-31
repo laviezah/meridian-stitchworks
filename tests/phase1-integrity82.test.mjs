@@ -43,6 +43,8 @@ async function ensureProfile(email) {
   const { data } = await supaAdmin.from('profiles').select('id').eq('email', email).maybeSingle();
   if (data?.id) return data.id;
   const u = await mkUser(email);
+  c.userIds ??= [];
+  c.userIds.push(u.id);
   const byId = await supaAdmin.from('profiles').select('id').eq('id', u.id).maybeSingle();
   if (byId?.data?.id) return byId.data.id;
   const { data: p, error } = await supaAdmin.from('profiles').insert({ id: u.id, email }).select('id').maybeSingle();
@@ -75,7 +77,7 @@ async function seed() {
   c.pids = {};
   for (const k of ['mgr', 'ss1', 'ss2']) c.pids[k] = await ensureProfile(U(k));
   c.role = {};
-  for (const k of ['manager', 'senior_sales', 'support']) c.role[k] = await roleId(k);
+  for (const k of ['manager', 'senior_sales']) c.role[k] = await roleId(k);
 
   c.acctA = rid();
   c.acctB = rid();
@@ -107,7 +109,6 @@ async function seed() {
     { profile_id: c.pids.mgr, role_id: c.role.manager, granted_at: now(), revoked_at: null },
     { profile_id: c.pids.ss1, role_id: c.role.senior_sales, granted_at: now(), revoked_at: null },
     { profile_id: c.pids.ss2, role_id: c.role.senior_sales, granted_at: now(), revoked_at: null },
-    { profile_id: c.pids.ss2, role_id: c.role.support, granted_at: now(), revoked_at: null },
   ]);
 
   c.mgr = await asClient(U('mgr'));
@@ -122,6 +123,7 @@ async function cleanup() {
   if (c.reqA || c.reqB) await del('quote_request_interactions', 'quote_request_id', [c.reqA, c.reqB]);
   if (c.reqA || c.reqB) await del('quote_requests', 'id', [c.reqA, c.reqB]);
   if (c.acctA || c.acctB) await del('customer_accounts', 'id', [c.acctA, c.acctB]);
+  if (c.pids) await del('user_role_assignments', 'profile_id', Object.values(c.pids));
   if (c.staff) {
     await del('senior_sales_assignments', 'staff_profile_id', Object.values(c.staff));
     await del('staff_profiles', 'id', Object.values(c.staff));

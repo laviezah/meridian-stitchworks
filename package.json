@@ -43,7 +43,8 @@
     "test:phase21:verification": "node --experimental-strip-types tests/phase21-business-verification.test.mjs",
     "test:e2e:prepared": "node scripts/prepare-test-build.mjs && node tests/quote-accept.test.mjs && node tests/order-quote-both-level.test.mjs && node tests/direct-repeat-orders.test.mjs && node tests/phase23-admin-verification.test.mjs",
     "test:signup:endpoint": "node --experimental-strip-types tests/signup-endpoint-di.test.mjs",
-    "test:e2e:repeat": "node scripts/prepare-test-build.mjs && node tests/repeat-order-e2e.test.mjs"
+    "test:e2e:repeat": "node scripts/prepare-test-build.mjs && node tests/repeat-order-e2e.test.mjs",
+    "test:role:integrity": "node tests/primary-role-integrity.test.mjs"
   },
   "dependencies": {
     "@astrojs/check": "^0.9.4",

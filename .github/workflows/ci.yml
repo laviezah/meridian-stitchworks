@@ -145,3 +145,6 @@ jobs:
       - name: Production journey (E/F/G, incl. replacement G)
         if: ${{ env.SKIP_DB_TESTS != 'true' }}
         run: npm run test:production:journey
+      - name: Q9 single primary staff role integrity (including concurrent grants)
+        if: ${{ env.SKIP_DB_TESTS != 'true' }}
+        run: npm run test:role:integrity

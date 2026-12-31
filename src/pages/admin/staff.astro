@@ -1,0 +1,366 @@
+---
+import AuthenticatedLayout from '../../layouts/AuthenticatedLayout.astro';
+import { createSupabaseServerClient } from '../../lib/supabase/server';
+import { getSession, hasRole } from '../../lib/auth/session';
+
+export const prerender = false;
+
+const supabase = createSupabaseServerClient(Astro.cookies, Astro.request.headers.get('cookie'));
+const ctx = await getSession(supabase);
+if (!ctx.user || !hasRole(ctx, 'admin')) return Astro.redirect('/login/?next=/admin/staff/');
+const currentProfileId = ctx.user.id;
+---
+
+<AuthenticatedLayout title="Staff directory" workspace="Admin" user={ctx.user.user_metadata} roles={ctx.roles}>
+  <div id="staff-app" data-profile-id={currentProfileId} class="mx-auto max-w-7xl">
+    <header class="flex flex-wrap items-start justify-between gap-4">
+      <div>
+        <p class="text-xs font-semibold uppercase tracking-[0.18em] text-gold-300">Platform administration</p>
+        <h1 class="mt-2 text-3xl font-bold text-ivory-100">Staff directory &amp; primary roles</h1>
+        <p class="mt-2 max-w-3xl text-sm leading-6 text-ivory-300">
+          Review staff identities and their trusted primary role. Each staff identity may have one active role; revoke the current role before assigning a different one.
+        </p>
+      </div>
+      <nav class="flex flex-wrap gap-2 text-sm">
+        <a href="/admin/" class="rounded-md border border-charcoal-600 px-3 py-2 text-ivory-200 hover:bg-charcoal-800">Overview</a>
+        <a href="/admin/clients/" class="rounded-md border border-charcoal-600 px-3 py-2 text-ivory-200 hover:bg-charcoal-800">Client assignments</a>
+        <a href="/admin/business-verifications/" class="rounded-md border border-charcoal-600 px-3 py-2 text-ivory-200 hover:bg-charcoal-800">Business verification</a>
+      </nav>
+    </header>
+
+    <div class="mt-5 rounded-lg border border-amber-500/40 bg-amber-950/20 p-4 text-sm leading-6 text-amber-100">
+      <strong>Review legacy conflicts carefully.</strong> Existing multiple-role records are shown for manual reconciliation. They have not been automatically revoked or rewritten. Do not add another role to a profile with an active role; first review the person’s correct primary role, then revoke only the incorrect assignment. Changes take effect immediately.
+    </div>
+
+    <p id="staff-status" class="mt-5 text-sm text-ivory-400" role="status" aria-live="polite">Loading staff identities…</p>
+
+    <section class="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4" aria-label="Staff directory summary">
+      <article class="rounded-lg border border-charcoal-600 bg-charcoal-800 p-4">
+        <p class="text-xs text-ivory-400">Identities in directory</p>
+        <p id="metric-total" class="mt-2 text-2xl font-semibold tabular-nums text-ivory-100">—</p>
+      </article>
+      <article class="rounded-lg border border-charcoal-600 bg-charcoal-800 p-4">
+        <p class="text-xs text-ivory-400">Needs review</p>
+        <p id="metric-review" class="mt-2 text-2xl font-semibold tabular-nums text-amber-200">—</p>
+      </article>
+      <article class="rounded-lg border border-charcoal-600 bg-charcoal-800 p-4">
+        <p class="text-xs text-ivory-400">Multiple active roles</p>
+        <p id="metric-multiple" class="mt-2 text-2xl font-semibold tabular-nums text-amber-200">—</p>
+      </article>
+      <article class="rounded-lg border border-charcoal-600 bg-charcoal-800 p-4">
+        <p class="text-xs text-ivory-400">Missing staff profile</p>
+        <p id="metric-missing" class="mt-2 text-2xl font-semibold tabular-nums text-ivory-100">—</p>
+      </article>
+    </section>
+
+    <section class="mt-6 rounded-lg border border-charcoal-600 bg-charcoal-800 p-4">
+      <div class="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+        <label class="block text-sm text-ivory-300">Search name, email or profile ID
+          <input id="staff-search" type="search" autocomplete="off" placeholder="Search staff…" class="mt-1 w-full rounded-md border border-charcoal-600 bg-charcoal-950 px-3 py-2 text-sm text-ivory-100" />
+        </label>
+        <label class="block text-sm text-ivory-300">Staff profile status
+          <select id="staff-status-filter" class="mt-1 w-full rounded-md border border-charcoal-600 bg-charcoal-950 px-3 py-2 text-sm text-ivory-100">
+            <option value="all">All statuses</option>
+            <option value="active">Active profile</option>
+            <option value="inactive">Inactive profile</option>
+            <option value="missing">Missing staff profile</option>
+          </select>
+        </label>
+        <label class="block text-sm text-ivory-300">Primary role
+          <select id="staff-role-filter" class="mt-1 w-full rounded-md border border-charcoal-600 bg-charcoal-950 px-3 py-2 text-sm text-ivory-100">
+            <option value="all">All roles</option>
+            <option value="admin">Admin</option>
+            <option value="manager">Manager</option>
+            <option value="leader">Leader</option>
+            <option value="production">Designer / Production</option>
+            <option value="support">Support</option>
+            <option value="senior_sales">Senior Sales</option>
+          </select>
+        </label>
+        <label class="flex items-end gap-2 pb-2 text-sm text-ivory-300">
+          <input id="staff-review-filter" type="checkbox" class="h-4 w-4 accent-amber-400" />
+          Needs review only
+        </label>
+      </div>
+      <div class="mt-4 flex flex-wrap items-center justify-between gap-3">
+        <p id="staff-count" class="text-xs text-ivory-400">—</p>
+        <button id="staff-refresh" type="button" class="rounded-md border border-gold-500/40 px-3 py-2 text-sm text-gold-200 hover:bg-gold-500/10">Refresh directory</button>
+      </div>
+    </section>
+
+    <div id="staff-table" class="mt-4 overflow-x-auto rounded-lg border border-charcoal-600 bg-charcoal-800">
+      <p class="p-5 text-sm text-ivory-400">Loading staff…</p>
+    </div>
+    <div class="mt-4 flex items-center justify-between gap-3">
+      <button id="staff-previous" type="button" disabled class="rounded-md border border-charcoal-600 px-3 py-2 text-sm text-ivory-300 disabled:opacity-40">Previous</button>
+      <p id="staff-page" class="text-xs text-ivory-400">Page —</p>
+      <button id="staff-next" type="button" disabled class="rounded-md border border-charcoal-600 px-3 py-2 text-sm text-ivory-300 disabled:opacity-40">Next</button>
+    </div>
+  </div>
+
+  <script>
+    type StaffRole = { id: string; key: string; label: string; granted_at: string };
+    type StaffRow = {
+      profile_id: string;
+      display_name: string;
+      email: string | null;
+      identity_kind: string;
+      staff_status: string;
+      active_roles: StaffRole[];
+      active_role_count: number;
+      has_multiple_active_roles: boolean;
+      identity_mismatch: boolean;
+      missing_staff_profile: boolean;
+      needs_review: boolean;
+    };
+    type DirectoryResponse = {
+      staff: StaffRow[];
+      meta: { total: number; page: number; page_size: number; page_count: number; needs_review: number; multiple_roles: number; identity_mismatch: number; missing_staff_profile: number };
+      error?: string;
+    };
+
+    function element<T extends HTMLElement>(id: string): T {
+      const found = document.getElementById(id);
+      if (!found) throw new Error('Missing staff directory element: ' + id);
+      return found as T;
+    }
+
+    const app = element<HTMLDivElement>('staff-app');
+    const currentProfileId = app.dataset.profileId || '';
+    const statusEl = element<HTMLParagraphElement>('staff-status');
+    const tableEl = element<HTMLDivElement>('staff-table');
+    const searchEl = element<HTMLInputElement>('staff-search');
+    const statusFilterEl = element<HTMLSelectElement>('staff-status-filter');
+    const roleFilterEl = element<HTMLSelectElement>('staff-role-filter');
+    const reviewFilterEl = element<HTMLInputElement>('staff-review-filter');
+    const pageSize = 50;
+    let page = 1;
+    let pageCount = 1;
+    let loading = false;
+
+    const roles = [
+      ['admin', 'Admin'], ['manager', 'Manager'], ['leader', 'Leader'],
+      ['production', 'Designer / Production'], ['support', 'Support'], ['senior_sales', 'Senior Sales'],
+    ] as const;
+
+    function textCell(value: string | null | undefined, secondary = false) {
+      const cell = document.createElement('td');
+      cell.className = secondary ? 'px-3 py-3 text-xs text-ivory-400' : 'px-3 py-3 text-sm text-ivory-200';
+      cell.textContent = value || '—';
+      return cell;
+    }
+
+    function addRoleBadge(container: HTMLElement, role: StaffRole) {
+      const badge = document.createElement('span');
+      badge.className = 'inline-flex rounded-md border border-charcoal-500 bg-charcoal-900 px-2 py-1 text-xs text-ivory-200';
+      badge.textContent = role.label;
+      container.appendChild(badge);
+    }
+
+    function addActionButton(container: HTMLElement, label: string, action: string, profileId: string, roleKey: string) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.dataset.action = action;
+      button.dataset.profileId = profileId;
+      button.dataset.roleKey = roleKey;
+      button.className = action === 'revoke'
+        ? 'rounded border border-red-500/50 px-2 py-1 text-xs text-red-200 hover:bg-red-950/40'
+        : 'rounded border border-gold-500/50 px-2 py-1 text-xs text-gold-200 hover:bg-gold-950/30';
+      button.textContent = label;
+      container.appendChild(button);
+    }
+
+    function renderRows(rows: StaffRow[]) {
+      tableEl.replaceChildren();
+      if (!rows.length) {
+        const empty = document.createElement('p');
+        empty.className = 'p-5 text-sm text-ivory-400';
+        empty.textContent = 'No staff identities match these filters.';
+        tableEl.appendChild(empty);
+        return;
+      }
+
+      const table = document.createElement('table');
+      table.className = 'w-full min-w-[900px] text-left';
+      const thead = document.createElement('thead');
+      thead.className = 'bg-charcoal-900 text-xs uppercase tracking-wide text-ivory-400';
+      const heading = document.createElement('tr');
+      for (const label of ['Staff identity', 'Identity / profile', 'Active primary role(s)', 'Review flags', 'Role actions']) {
+        const th = document.createElement('th');
+        th.className = 'px-3 py-3 font-semibold';
+        th.textContent = label;
+        heading.appendChild(th);
+      }
+      thead.appendChild(heading);
+      table.appendChild(thead);
+
+      const tbody = document.createElement('tbody');
+      for (const row of rows) {
+        const tr = document.createElement('tr');
+        tr.className = 'border-t border-charcoal-700 align-top';
+
+        const identity = document.createElement('td');
+        identity.className = 'px-3 py-3';
+        const name = document.createElement('p');
+        name.className = 'text-sm font-medium text-ivory-100';
+        name.textContent = row.display_name;
+        const email = document.createElement('p');
+        email.className = 'mt-1 text-xs text-ivory-400';
+        email.textContent = row.email || 'No email on profile';
+        const id = document.createElement('p');
+        id.className = 'mt-1 break-all text-[10px] text-ivory-500';
+        id.textContent = row.profile_id;
+        identity.append(name, email, id);
+        tr.appendChild(identity);
+
+        tr.appendChild(textCell(row.identity_kind + ' · ' + row.staff_status));
+
+        const roleCell = document.createElement('td');
+        roleCell.className = 'px-3 py-3';
+        const roleWrap = document.createElement('div');
+        roleWrap.className = 'flex flex-wrap gap-1.5';
+        if (row.active_roles.length) row.active_roles.forEach((role) => addRoleBadge(roleWrap, role));
+        else {
+          const none = document.createElement('span');
+          none.className = 'text-xs text-ivory-500';
+          none.textContent = 'No active primary role';
+          roleWrap.appendChild(none);
+        }
+        roleCell.appendChild(roleWrap);
+        tr.appendChild(roleCell);
+
+        const flags = document.createElement('td');
+        flags.className = 'px-3 py-3';
+        const flagList: string[] = [];
+        if (row.has_multiple_active_roles) flagList.push('Multiple active roles');
+        if (row.identity_mismatch) flagList.push('Customer identity with staff role');
+        if (row.missing_staff_profile) flagList.push('Missing staff profile');
+        if (row.active_role_count === 0) flagList.push('No active primary role');
+        if (flagList.length) {
+          for (const label of flagList) {
+            const p = document.createElement('p');
+            p.className = 'mb-1 text-xs text-amber-200';
+            p.textContent = label;
+            flags.appendChild(p);
+          }
+        } else {
+          const ok = document.createElement('p');
+          ok.className = 'text-xs text-emerald-300';
+          ok.textContent = 'No role issues detected';
+          flags.appendChild(ok);
+        }
+        tr.appendChild(flags);
+
+        const actions = document.createElement('td');
+        actions.className = 'px-3 py-3';
+        if (row.profile_id === currentProfileId) {
+          const protectedLabel = document.createElement('p');
+          protectedLabel.className = 'text-xs text-ivory-500';
+          protectedLabel.textContent = 'Your own role is protected';
+          actions.appendChild(protectedLabel);
+        } else {
+          const actionWrap = document.createElement('div');
+          actionWrap.className = 'flex flex-wrap gap-2';
+          if (row.active_roles.length) {
+            for (const role of row.active_roles) addActionButton(actionWrap, 'Revoke ' + role.label, 'revoke', row.profile_id, role.key);
+          } else {
+            const select = document.createElement('select');
+            select.className = 'rounded border border-charcoal-600 bg-charcoal-950 px-2 py-1 text-xs text-ivory-100';
+            select.dataset.grantRole = row.profile_id;
+            for (const [key, label] of roles) {
+              const option = document.createElement('option');
+              option.value = key;
+              option.textContent = label;
+              select.appendChild(option);
+            }
+            actionWrap.appendChild(select);
+            addActionButton(actionWrap, 'Grant role', 'grant', row.profile_id, '');
+          }
+          actions.appendChild(actionWrap);
+        }
+        tr.appendChild(actions);
+        tbody.appendChild(tr);
+      }
+      table.appendChild(tbody);
+      tableEl.appendChild(table);
+    }
+
+    async function load() {
+      if (loading) return;
+      loading = true;
+      statusEl.textContent = 'Loading staff directory…';
+      const params = new URLSearchParams({
+        q: searchEl.value.trim(),
+        status: statusFilterEl.value,
+        role: roleFilterEl.value,
+        needs_review: String(reviewFilterEl.checked),
+        page: String(page),
+        page_size: String(pageSize),
+      });
+      try {
+        const response = await fetch('/api/admin/staff/?' + params.toString(), { headers: { accept: 'application/json' } });
+        const body = await response.json() as DirectoryResponse;
+        if (!response.ok) throw new Error(body.error || 'Could not load staff directory.');
+        renderRows(body.staff ?? []);
+        const meta = body.meta;
+        pageCount = Math.max(1, meta?.page_count ?? 1);
+        element<HTMLElement>('metric-total').textContent = String(meta?.total ?? 0);
+        element<HTMLElement>('metric-review').textContent = String(meta?.needs_review ?? 0);
+        element<HTMLElement>('metric-multiple').textContent = String(meta?.multiple_roles ?? 0);
+        element<HTMLElement>('metric-missing').textContent = String(meta?.missing_staff_profile ?? 0);
+        element<HTMLElement>('staff-count').textContent = (meta?.total ?? 0) + ' matching identity/identities';
+        element<HTMLElement>('staff-page').textContent = 'Page ' + page + ' of ' + pageCount;
+        element<HTMLButtonElement>('staff-previous').disabled = page <= 1;
+        element<HTMLButtonElement>('staff-next').disabled = page >= pageCount;
+        statusEl.textContent = 'Directory loaded. Role changes are applied immediately and kept in the role assignment history.';
+      } catch (error) {
+        statusEl.textContent = error instanceof Error ? error.message : 'Could not load staff directory.';
+        tableEl.replaceChildren();
+      } finally {
+        loading = false;
+      }
+    }
+
+    async function changeRole(profileId: string, roleKey: string, revoke: boolean) {
+      const roleLabel = roles.find(([key]) => key === roleKey)?.[1] ?? roleKey;
+      const prompt = revoke
+        ? 'Revoke the ' + roleLabel + ' role for this identity? Access changes immediately.'
+        : 'Grant ' + roleLabel + ' as this identity’s single active primary staff role?';
+      if (!window.confirm(prompt)) return;
+      statusEl.textContent = revoke ? 'Revoking role…' : 'Granting primary role…';
+      try {
+        const response = await fetch('/api/admin/assign-role/', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ profileId, roleKey, revoke }),
+        });
+        const body = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(body.error || 'Role change failed (' + response.status + ').');
+        statusEl.textContent = revoke ? 'Role revoked. Historical assignment retained.' : 'Primary role granted.';
+        await load();
+      } catch (error) {
+        statusEl.textContent = error instanceof Error ? error.message : 'Role change failed.';
+      }
+    }
+
+    tableEl.addEventListener('click', (event) => {
+      const target = event.target as HTMLElement;
+      const button = target.closest<HTMLButtonElement>('button[data-action]');
+      if (!button) return;
+      const profileId = button.dataset.profileId || '';
+      const action = button.dataset.action;
+      const select = tableEl.querySelector<HTMLSelectElement>('select[data-grant-role="' + CSS.escape(profileId) + '"]');
+      if (action === 'revoke') void changeRole(profileId, button.dataset.roleKey || '', true);
+      if (action === 'grant' && select?.value) void changeRole(profileId, select.value, false);
+    });
+
+    searchEl.addEventListener('change', () => { page = 1; void load(); });
+    statusFilterEl.addEventListener('change', () => { page = 1; void load(); });
+    roleFilterEl.addEventListener('change', () => { page = 1; void load(); });
+    reviewFilterEl.addEventListener('change', () => { page = 1; void load(); });
+    element<HTMLButtonElement>('staff-refresh').addEventListener('click', () => void load());
+    element<HTMLButtonElement>('staff-previous').addEventListener('click', () => { page = Math.max(1, page - 1); void load(); });
+    element<HTMLButtonElement>('staff-next').addEventListener('click', () => { page = Math.min(pageCount, page + 1); void load(); });
+    void load();
+  </script>
+</AuthenticatedLayout>

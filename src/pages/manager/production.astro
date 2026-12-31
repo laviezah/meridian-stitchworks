@@ -105,16 +105,15 @@ if (!ctx.user || !requireRole(ctx, 'manager', 'admin')) {
       .join(' · ');
   }
 
-  let staffOptions: Array<{ staff_profile_id: string; display_name: string; profile_id: string }> = [];
 
-  function assignForm(job) {
+  function assignForm(job, eligibleLeaders = []) {
     if (!['queued', 'assigned'].includes(job.status)) return '';
     return `
       <form data-action="assign" data-job-id="${esc(job.id)}" data-role="leader" class="mt-4 rounded-md border border-charcoal-600 bg-charcoal-900/40 p-3">
         <p class="mb-2 text-xs font-semibold uppercase tracking-wide text-gold-200/80">Assign a Leader</p>
         <select name="staff_profile_id" class="w-full rounded-md border border-charcoal-600 bg-charcoal-900 px-3 py-2 text-sm text-ivory-100">
           <option value="">Choose staff…</option>
-          ${staffOptions.map((s) => `<option value="${esc(s.staff_profile_id)}">${esc(s.display_name)}</option>`).join('')}
+          ${eligibleLeaders.map((s) => `<option value="${esc(s.staff_profile_id)}">${esc(s.display_name)}</option>`).join('')}
         </select>
         <button type="submit" class="mt-2 rounded-md bg-gold-500 px-3 py-2 text-sm font-medium text-charcoal-900">Assign</button>
       </form>`;
@@ -139,7 +138,7 @@ if (!ctx.user || !requireRole(ctx, 'manager', 'admin')) {
       </form>`;
   }
 
-  function renderCard(job) {
+  function renderCard(job, eligibleLeaders = []) {
     return `
       <article data-job-id="${esc(job.id)}" class="rounded-lg border border-charcoal-600 bg-charcoal-800 p-5">
         <div class="flex flex-wrap items-start justify-between gap-3">
@@ -163,7 +162,7 @@ if (!ctx.user || !requireRole(ctx, 'manager', 'admin')) {
         </div>
         ${job.submission ? `<p class="mt-2 text-xs text-ivory-400">Latest submission: ${esc(job.submission.status)} · ${new Date(job.submission.created_at).toLocaleString()}</p>` : ''}
         ${job.rejection_reason ? `<p class="mt-2 text-sm text-amber-300">Return reason: ${esc(typeof job.rejection_reason === 'string' ? job.rejection_reason : JSON.stringify(job.rejection_reason))}</p>` : ''}
-        ${assignForm(job)}
+        ${assignForm(job, eligibleLeaders)}
         ${approveForm(job)}
       </article>`;
   }
@@ -172,14 +171,27 @@ if (!ctx.user || !requireRole(ctx, 'manager', 'admin')) {
     summaryEl.textContent = 'Loading queue…';
     try {
       const { jobs } = await api('/api/manager/production');
-      const { staff: roster } = await api('/api/production/roster').catch(() => ({ staff: [] }));
-      staffOptions = roster ?? [];
       if (!jobs?.length) {
         queueEl.innerHTML = '<div class="rounded-lg border border-charcoal-600 bg-charcoal-800 p-5 text-ivory-300">No production jobs in your queue.</div>';
         summaryEl.textContent = '';
         return;
       }
-      queueEl.innerHTML = jobs.map(renderCard).join('');
+      const cards = await Promise.all(
+        jobs.map(async (job) => {
+          let eligibleLeaders = [];
+          if (['queued', 'assigned'].includes(job.status)) {
+            try {
+              const query = new URLSearchParams({ job_id: job.id, assignment_role: 'leader' });
+              const roster = await api(`/api/production/roster?${query.toString()}`);
+              eligibleLeaders = roster.staff ?? [];
+            } catch {
+              eligibleLeaders = [];
+            }
+          }
+          return renderCard(job, eligibleLeaders);
+        }),
+      );
+      queueEl.innerHTML = cards.join('');
       summaryEl.textContent = `${jobs.length} job${jobs.length === 1 ? '' : 's'} in your queue.`;
       bindActions();
     } catch (error) {

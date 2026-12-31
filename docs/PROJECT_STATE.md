@@ -1,10 +1,14 @@
 # Project State — Meridian Stitchworks
 
-Snapshot: 2026-12-31 (Round 75 + convergence). No push/deploy/production access; test/dev only.
+Snapshot: 2026-12-31 (Round 75, convergence, production eligibility and Leader checklist hardening). No push/deploy/production access; test/dev only.
 
 ## Current focus
 
 - Round 75 closed the outstanding G0.1 matrix failures by fixing fixtures/test-DB state, not the authorization gate: `test:rls` 32/0 (missing `account_id` fixture), `test:workflow` 37/0 (verified-customer fixture via the existing admin RPC + forward-only `0102` restoring the dropped `quote.converted_to_order` workflow_event, applied to the test DB), `test:auth:audit` 21/0 and `test:quote:immutability` 24/0 (same unverified-account fixture gap). Gate intact throughout.
+
+- Current post-convergence work hardens the existing production assignment boundary and Leader review. Test migrations 20261231155601_secure_production_assignment_eligibility.sql and 20261231160851_leader_review_structured_checklist.sql are applied to meridian-test only. Manager roster is job-specific and Leader-only; Designer roster is job-specific, Production-role and skill-filtered; direct Manager-to-Designer assignment is denied. Leader checklist outcomes are validated and stored in the existing leader_check_results field. No new tables were added.
+- Latest production journey: 144 passed / 0 failed, including role/skill denial, required checklist completion/failure, Leader and Designer Today/All assignment-role/date scoping, Manager queue separation, result persistence, resubmission, Manager approval, Support publishing/delivery, revision lineage and cross-account authorization. npm run check: 0 errors / 0 warnings (83 hints); npm run build:test: Complete.
+
 
 ## Verified baselines
 
@@ -16,7 +20,7 @@ Snapshot: 2026-12-31 (Round 75 + convergence). No push/deploy/production access;
 
 ## Next
 
-- Owner review of the Round 75 fixture closures; apply 0102 via the normal chain on any fresh DB; then the isolated-DB rehearsal, grandfathering decision, and Railway deploy (last, gated).
+- Next, add real authenticated browser tests for Owner/Admin, Manager, Leader, Designer and Support. Then complete the remaining workspace presentation gaps without duplicating records: complete the new /admin/ live overview with staff directory and role lifecycle after auditing/enforcing Q9 one-primary-role in the server/database; provide clearer separate Leader/Designer navigation (the current shared /production/ route already has role-labelled content); add Designer workload/availability context and complete progress/clarification flows. API/cookie E2E is not browser proof. Keep the isolated fresh-database rehearsal, migration reconciliation, grandfathering decision and any Railway deploy gated; production remains untouched.
 
 ## Owner/Admin test bootstrap — Round 75
 
@@ -24,3 +28,12 @@ Snapshot: 2026-12-31 (Round 75 + convergence). No push/deploy/production access;
 - Profile and staff display names were synchronized through the existing profile/staff-profile architecture. Role assignment uses `system_roles` and `user_role_assignments`; the existing grant trigger creates staff profiles; customer accounts use `create_customer_account_at_signup`.
 - `scripts/seed-owners.mjs` is a reusable test-only utility pinned to the test project. It is idempotent, reads verification status only, and never sets passwords, writes verification state or prints account identifiers.
 - The utility was syntax-checked and its help path exercised only. It was **not run** against Supabase during convergence. `owners.seed.json` and recovery-link files remain local-only and are not committed.
+
+
+## Post-convergence production eligibility and Leader checklist (2026-12-31)
+
+- Test-only migrations applied: 20261231155601_secure_production_assignment_eligibility.sql and 20261231160851_leader_review_structured_checklist.sql. Existing job_assignments, staff_profiles, staff_skills, system_roles, user_role_assignments, job_checklists and production_jobs.leader_check_results remain the one source of truth; no tables were added.
+- UI updates: /manager/production uses the job-scoped Leader roster; /production/ uses the assigned Leader's job-scoped Designer roster and renders existing job_checklists as Pass/Fail controls with optional notes. Existing Designer file upload/submission was not replaced.
+- Verified: npm run check 0 errors / 0 warnings (83 hints); npm run build:test complete; node --check tests/production-journey.test.mjs; git diff --check; npm run test:production:journey 144 passed / 0 failed. The completed journey covers role/skill, checklist and Today/All boundaries, Manager queue separation, production and revision delivery, release isolation and cross-account denial. The previous run briefly encountered a quote-request statement timeout; the completed 144/144 run is green. No production access.
+- Remaining presentation gaps: /admin/ now provides a live overview linked to existing management pages, but staff directory/role lifecycle and reporting are not yet built; role controls remain withheld pending Q9 one-primary-role enforcement; Leader and Designer still share the /production/ route despite role-labelled workspaces; Designer workload/availability context and parts of progress/clarification are incomplete; authenticated browser evidence for each role is not yet complete. Do not call the whole partner-readiness definition of done complete.
+- Git: working tree changes are uncommitted; branch remains ubuntu-round74, 9 commits ahead / 0 behind. No commit/push/merge/rebase/deploy.

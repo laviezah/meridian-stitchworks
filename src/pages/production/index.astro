@@ -31,14 +31,26 @@ const myStaffProfileId = staffRow?.[0]?.id ?? null;
   >
     <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
       <div>
-        <h2 class="text-xl font-semibold text-ivory-100">My queue</h2>
+        <h2 class="text-xl font-semibold text-ivory-100">
+          {hasRole(ctx, 'leader') ? 'Team Leader — delegated jobs' : hasRole(ctx, 'support') ? 'Support — assigned cases' : 'Designer — my jobs'}
+        </h2>
         <p class="mt-1 text-sm text-ivory-400">
-          Work only on jobs assigned to you. Managers assign Leaders, Leaders assign Designers, and Support publishes only Manager-approved work.
+          {hasRole(ctx, 'leader')
+            ? 'Today shows jobs received today and delegated to you. All shows every job currently delegated to you within your Managers’ client scope.'
+            : hasRole(ctx, 'support')
+              ? 'Work only on cases explicitly assigned to Support. Publish the exact Manager-approved submission and record delivery; do not approve production work.'
+              : 'Today shows jobs received today and actively assigned to you. All shows every job currently assigned to you. Your work stays separate from quotes, prices and customer contact records.'}
         </p>
       </div>
-      <button id="refresh" type="button" class="rounded-md border border-gold-500/40 px-3 py-2 text-sm text-gold-200 hover:bg-gold-500/10">
-        Refresh
-      </button>
+      <div class="flex flex-wrap items-center gap-2">
+        {(hasRole(ctx, 'leader') || hasRole(ctx, 'production')) && <div id="queue-scopes" class="flex rounded-md border border-charcoal-600 p-1" aria-label="Production job date filter">
+          <button type="button" data-scope="today" aria-pressed="true" class="rounded px-3 py-1.5 text-sm font-medium bg-gold-500 text-charcoal-900">Today</button>
+          <button type="button" data-scope="all" aria-pressed="false" class="rounded px-3 py-1.5 text-sm font-medium text-gold-200 hover:bg-charcoal-700">All</button>
+        </div>}
+        <button id="refresh" type="button" class="rounded-md border border-gold-500/40 px-3 py-2 text-sm text-gold-200 hover:bg-gold-500/10">
+          Refresh
+        </button>
+      </div>
     </div>
     <p id="status" class="mb-4 min-h-5 text-sm text-ivory-400" role="status">Loading jobs…</p>
     <div id="jobs" class="grid gap-4"></div>
@@ -51,9 +63,10 @@ const myStaffProfileId = staffRow?.[0]?.id ?? null;
   if (!app) throw new Error('Production app mount missing');
   const jobsEl = document.getElementById('jobs');
   const statusEl = document.getElementById('status');
+  const scopeEl = document.getElementById('queue-scopes');
   const roles = new Set(JSON.parse(app.dataset.roles || '[]'));
+  let selectedScope = 'today';
   const myStaff = app.dataset.myStaff ? JSON.parse(app.dataset.myStaff) : null;
-  let staffOptions: Array<{ staff_profile_id: string; display_name: string; profile_id: string }> = [];
   const esc = (value) =>
     String(value ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -75,7 +88,7 @@ const myStaffProfileId = staffRow?.[0]?.id ?? null;
     completed: 'Completed', revision_requested: 'Revision requested',
   };
 
-  function assignOptions(job, detail) {
+  function assignOptions(job, detail, eligibleStaff = []) {
     const isManager = roles.has('manager');
     const isLeader = roles.has('leader');
     const myLeader = (detail?.assignments || []).some(
@@ -92,7 +105,7 @@ const myStaffProfileId = staffRow?.[0]?.id ?? null;
         </p>
         <select name="staff_profile_id" class="w-full rounded-md border border-charcoal-600 bg-charcoal-900 px-3 py-2 text-sm text-ivory-100">
           <option value="">Choose staff…</option>
-          ${staffOptions.map((s) => `<option value="${esc(s.staff_profile_id)}">${esc(s.display_name)}</option>`).join('')}
+          ${eligibleStaff.map((s) => `<option value="${esc(s.staff_profile_id)}">${esc(s.display_name)}</option>`).join('')}
         </select>
         <button type="submit" class="mt-2 rounded-md bg-gold-500 px-3 py-2 text-sm font-medium text-charcoal-900">Assign</button>
       </form>`;
@@ -132,17 +145,41 @@ const myStaffProfileId = staffRow?.[0]?.id ?? null;
       (a) => a.active && a.staff_profile_id === myStaff && a.assignment_role === 'leader',
     );
     if (roles.has('leader') && myLeader && detail?.job?.status === 'submitted_for_review') {
+      const checklistItems = detail?.checklists || [];
+      const checklist = checklistItems.length
+        ? checklistItems
+            .map((item) => `
+              <div data-checklist-row class="rounded-md border border-charcoal-700 bg-charcoal-950/40 p-3">
+                <div class="mb-2 flex flex-wrap items-center gap-2">
+                  <span class="text-sm text-ivory-200">${esc(item.item_text)}</span>
+                  ${item.required ? '<span class="text-xs text-amber-200">Required</span>' : '<span class="text-xs text-ivory-400">Optional</span>'}
+                </div>
+                <label class="block text-sm text-ivory-300">Result
+                  <select data-checklist-result data-checklist-id="${esc(item.id)}" data-required="${item.required ? 'true' : 'false'}" ${item.required ? 'required' : ''} class="mt-1 w-full rounded-md border border-charcoal-600 bg-charcoal-900 px-3 py-2 text-sm text-ivory-100">
+                    <option value="">Choose Pass or Fail…</option>
+                    <option value="pass">Pass</option>
+                    <option value="fail">Fail</option>
+                  </select>
+                </label>
+                <label class="mt-2 block text-sm text-ivory-300">Finding / note (optional)
+                  <input data-checklist-note maxlength="1000" class="mt-1 w-full rounded-md border border-charcoal-600 bg-charcoal-900 px-3 py-2 text-sm text-ivory-100" placeholder="Add a brief note for this check" />
+                </label>
+              </div>`)
+            .join('')
+        : '<p class="text-sm text-ivory-400">No checklist items are defined for this job. The review will record an empty checklist.</p>';
       return `
         <form data-action="review" class="mt-4 rounded-md border border-charcoal-600 bg-charcoal-900/40 p-3">
-          <p class="mb-2 text-xs font-semibold uppercase tracking-wide text-gold-200/80">Leader check</p>
-          <div class="flex flex-wrap gap-4 text-sm text-ivory-300">
+          <p class="mb-3 text-xs font-semibold uppercase tracking-wide text-gold-200/80">Leader quality check</p>
+          <p class="mb-3 text-sm text-ivory-400">Mark each required item Pass or Fail. All required items must pass before you can approve this submission.</p>
+          <div class="space-y-3">${checklist}</div>
+          <div class="mt-4 flex flex-wrap gap-4 text-sm text-ivory-300">
             <label><input type="radio" name="decision" value="approve" checked /> Approve</label>
             <label><input type="radio" name="decision" value="return" /> Return for correction</label>
           </div>
           <label class="mt-3 block text-sm text-ivory-300">Reasons (one per line, required for a return)
             <textarea name="reasons" rows="2" class="mt-1 w-full rounded-md border border-charcoal-600 bg-charcoal-900 px-3 py-2 text-sm text-ivory-100"></textarea>
           </label>
-          <label class="mt-3 block text-sm text-ivory-300">Note
+          <label class="mt-3 block text-sm text-ivory-300">Review note
             <textarea name="note" rows="2" class="mt-1 w-full rounded-md border border-charcoal-600 bg-charcoal-900 px-3 py-2 text-sm text-ivory-100"></textarea>
           </label>
           <button type="submit" class="mt-3 rounded-md bg-gold-500 px-3 py-2 text-sm font-medium text-charcoal-900">Complete Leader check</button>
@@ -167,7 +204,6 @@ const myStaffProfileId = staffRow?.[0]?.id ?? null;
     }
     return '';
   }
-
   function supportForm(detail) {
     if (!roles.has('support')) return '';
     if (detail?.job?.status === 'manager_approved') {
@@ -187,7 +223,7 @@ const myStaffProfileId = staffRow?.[0]?.id ?? null;
     return '';
   }
 
-  function renderCard(job, detail) {
+  function renderCard(job, detail, eligibleStaff = []) {
     const j = detail?.job ?? job;
     const assignments = (detail?.assignments || [])
       .map((a) => `${esc(a.display_name || 'Staff')} (${esc(a.assignment_role)})${a.active ? '' : ' — unassigned'}`)
@@ -225,37 +261,53 @@ const myStaffProfileId = staffRow?.[0]?.id ?? null;
         ${submitForm(detail)}
         ${reviewForm(detail)}
         ${supportForm(detail)}
-        ${assignOptions(job, detail)}
+        ${assignOptions(job, detail, eligibleStaff)}
       </article>`;
   }
 
   async function load() {
     statusEl.textContent = 'Loading jobs…';
     try {
-      const { jobs } = await api('/api/production/jobs');
-      try {
-        const { staff } = await api('/api/production/roster');
-        staffOptions = staff ?? [];
-      } catch {
-        staffOptions = [];
-      }
+      const { jobs, day, time_zone: timeZone } = await api('/api/production/jobs?scope=' + selectedScope);
       if (!jobs?.length) {
-        jobsEl.innerHTML = '<div class="rounded-lg border border-charcoal-600 bg-charcoal-800 p-5 text-ivory-300">No jobs are assigned to your scope right now.</div>';
-        statusEl.textContent = '';
+        const emptyText = selectedScope === 'today'
+          ? 'No jobs were received today in your active assignment scope.'
+          : 'No active jobs are currently assigned to you.';
+        jobsEl.innerHTML = '<div class="rounded-lg border border-charcoal-600 bg-charcoal-800 p-5 text-ivory-300">' + esc(emptyText) + '</div>';
+        statusEl.textContent = selectedScope === 'today' && day ? 'Today: ' + day + ' (' + esc(timeZone || 'America/Chicago') + ')' : '';
         return;
       }
       const cards = await Promise.all(
         jobs.map(async (job) => {
+          let detail = null;
           try {
-            const detail = (await api(`/api/production/jobs/${job.id}/detail`)).job;
-            return renderCard(job, detail);
+            detail = (await api(`/api/production/jobs/${job.id}/detail`)).job;
           } catch {
-            return renderCard(job, null);
+            detail = null;
           }
+
+          const isLeader = roles.has('leader');
+          const myLeader = (detail?.assignments || []).some(
+            (a) => a.active && a.staff_profile_id === myStaff && a.assignment_role === 'leader',
+          );
+          const needsDesignerRoster = isLeader && myLeader && detail?.job?.status === 'assigned';
+          let candidates = [];
+          if (needsDesignerRoster) {
+            try {
+              const query = new URLSearchParams({ job_id: job.id, assignment_role: 'designer' });
+              const roster = await api(`/api/production/roster?${query.toString()}`);
+              candidates = roster.staff ?? [];
+            } catch (error) {
+              statusEl.textContent = error.message || 'Could not load eligible Designers.';
+            }
+          }
+          return renderCard(job, detail, candidates);
         }),
       );
       jobsEl.innerHTML = cards.join('');
-      statusEl.textContent = `${jobs.length} job${jobs.length === 1 ? '' : 's'} loaded.`;
+      statusEl.textContent = selectedScope === 'today' && day
+        ? jobs.length + ' job' + (jobs.length === 1 ? '' : 's') + ' received on ' + day + ' (' + (timeZone || 'America/Chicago') + ').'
+        : jobs.length + ' currently assigned job' + (jobs.length === 1 ? '' : 's') + '.';
       bindActions();
     } catch (error) {
       statusEl.textContent = '';
@@ -306,6 +358,29 @@ const myStaffProfileId = staffRow?.[0]?.id ?? null;
             .map((line) => line.trim())
             .filter(Boolean);
           body.note = String(data.get('note') || '');
+          if (action === 'review') {
+            body.checklist_results = [];
+            for (const input of form.querySelectorAll('[data-checklist-result]')) {
+              const result = input.value;
+              const required = input.dataset.required === 'true';
+              if (required && !result) {
+                return alert('Complete every required checklist item before submitting the Leader check.');
+              }
+              if (!result) continue;
+              const row = input.closest('[data-checklist-row]');
+              const itemNote = String(row?.querySelector('[data-checklist-note]')?.value || '').trim();
+              body.checklist_results.push({
+                checklist_id: input.dataset.checklistId,
+                result,
+                ...(itemNote ? { note: itemNote } : {}),
+              });
+            }
+            if (body.decision === 'approve' && body.checklist_results.some(
+              (item) => form.querySelector('[data-checklist-id="' + item.checklist_id + '"]')?.dataset.required === 'true' && item.result !== 'pass',
+            )) {
+              return alert('A required quality check failed. Return the submission for correction instead of approving it.');
+            }
+          }
         } else if (action === 'publish' || action === 'deliver') {
           body.note = String(data.get('note') || '');
         } else if (action === 'assign') {
@@ -332,6 +407,22 @@ const myStaffProfileId = staffRow?.[0]?.id ?? null;
     });
   }
 
+  scopeEl?.querySelectorAll('[data-scope]').forEach((button) => {
+    button.addEventListener('click', () => {
+      const nextScope = button.dataset.scope;
+      if (nextScope !== 'today' && nextScope !== 'all') return;
+      selectedScope = nextScope;
+      scopeEl.querySelectorAll('[data-scope]').forEach((item) => {
+        const active = item.dataset.scope === selectedScope;
+        item.setAttribute('aria-pressed', String(active));
+        item.classList.toggle('bg-gold-500', active);
+        item.classList.toggle('text-charcoal-900', active);
+        item.classList.toggle('text-gold-200', !active);
+        item.classList.toggle('hover:bg-charcoal-700', !active);
+      });
+      load();
+    });
+  });
   document.getElementById('refresh')?.addEventListener('click', load);
   load();
 </script>

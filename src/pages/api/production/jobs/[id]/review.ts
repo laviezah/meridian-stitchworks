@@ -19,7 +19,21 @@ export const POST: APIRoute = async ({ params, request, cookies }) => {
   }
   const reasons = Array.isArray(body?.reasons) ? body.reasons : [];
   const note = typeof body?.note === 'string' ? body.note : '';
-  const checklistResults = body?.checklist_results ?? null;
+  const checklistResults = body?.checklist_results;
+  if (!Array.isArray(checklistResults) || checklistResults.length > 100) {
+    return json(400, { error: 'Provide the structured Leader checklist results.' });
+  }
+  for (const result of checklistResults) {
+    if (
+      !result ||
+      typeof result !== 'object' ||
+      !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(result.checklist_id ?? '') ||
+      !['pass', 'fail'].includes(result.result) ||
+      (result.note !== undefined && (typeof result.note !== 'string' || result.note.length > 1000))
+    ) {
+      return json(400, { error: 'Each checklist result needs a valid item, Pass/Fail result and optional short note.' });
+    }
+  }
 
   const { data, error } = await supabase.rpc('leader_review_job', {
     p_job_id: id,

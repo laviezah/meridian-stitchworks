@@ -660,3 +660,17 @@ Functions (all SECURITY DEFINER, pinned `search_path`, in-function active staff-
 
 ### D. Repository / safety
 - HEAD remains `293dd00`; no commits, pushes, deployments or production access. Pre-commit safeguard intact. Diff-check exit 0 (CRLF normalization warnings only). New files: 0086–0089, the admin page/API, phase23 test, inventory/CSV scripts, updated docs/PROJECT_STATE. No order-creation changes, no backfill/enforcement, no Phase 3.
+
+
+
+## 26. Production assignment eligibility and Leader checklist enforcement (2026-12-31)
+
+- assign_production_job(job_id, staff_profile_id, assignment_role) is the canonical assignment boundary. A Leader target must be an active staff profile with a current, non-revoked trusted leader role. A Designer target must be active, hold the trusted production role, and have an active staff_skills record equal to the job's production_jobs.job_type.
+- The responsibility chain is enforced in the database: Manager (or Admin) assigns a Leader within the Manager's client scope; only the assigned, still-active Leader can assign a Designer. Manager cannot bypass the Leader step to assign a Designer.
+- production_roster(job_id, assignment_role) is job-scoped. An authorized Manager/Admin can request eligible Leaders; only the assigned Leader can request eligible Designers. The roster filters active staff, trusted live roles, and for Designers the job-specific skill. The old unscoped no-argument roster is removed. The API validates parameters; the database enforces scope and eligibility.
+- leader_review_job accepts structured checklist results only. Each unique checklist ID must belong to the current job; required items must all have a result; approval is rejected if any required item is fail. A return requires at least one reason and stores the checklist outcome in the existing production_jobs.leader_check_results field. No separate checklist store is introduced.
+- The changed SECURITY DEFINER routines use an empty search path, schema-qualified application objects, and no anonymous execute grant. Test-project catalog checks confirmed authenticated execution and anonymous denial for the updated assignment, roster, role helper and review functions.
+- These rules were applied and verified on test project jzmfoirxibdlziiqsibt only. Production was not read or changed. Full journey: 134 passed / 0 failed.
+
+
+- The authenticated production jobs endpoint derives candidate jobs only from the caller's active staff profile and active job_assignments matching the caller's operational assignment role (leader or designer). Today applies a received/created-date range in America/Chicago; All removes only that date filter, not the active-assignment or role restriction. Manager/Admin use the separate client-scoped Manager queue; Support continues through its dedicated authorized-case RPCs. No global production-job list is exposed by the new filter.

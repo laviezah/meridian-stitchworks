@@ -2103,7 +2103,7 @@ migration/deploy/commit.
 
 **Migration 0072** (`0072_fix_support_assignment_lookup.sql`): Fixes 0071's bug where `support_assigned_to_job()` compared `staff_profiles.id` directly to `auth.uid()` without joining through `staff_profiles` (which maps id → profile_id/auth uid). Also restores the Support role check (user_role_assignments + system_roles key='support') so revoked/inactive roles still deny. Applied to test DB (verified: function joins through staff_profiles and checks role).
 
-**API fix** (`src/pages/api/production/jobs.ts`): 
+**API fix** (`src/pages/api/production/jobs.ts`):
 1. Changed Support job list query from `job_assignments` to `support_case_assignments` with `status='active'` filter.
 2. Fixed role query from `.select('system_roles:key')` (returned null) to `.select('system_roles!inner(key)')` with correct mapping — this was why Support saw 0 jobs.
 
@@ -2548,3 +2548,34 @@ Blockers unchanged, not claimed: fresh 0090–0101 rehearsal (no Docker/disposab
 - Preserved Ubuntu `0102_restore_quote_converted_workflow_event.sql`; renamed the Windows ledger-security migration to `0103_secure_migrations_ledger.sql` to prevent duplicate migration versions. Existing test-DB ledger security was checked read-only and not re-applied; the custom ledger remains empty pending independent migration reconciliation.
 - Added a test-only Owner bootstrap utility and updated partner-readiness instructions for Ubuntu. The utility is pinned to `jzmfoirxibdlziiqsibt`, uses existing triggers/RPCs, does not set passwords or business verification, and was syntax/help-tested only (not executed against Supabase).
 - Verification: `test:ledger` 13/13; `npm run check` 0 errors/0 warnings (83 hints); `npm run build:test` Complete. No push, production access, migration apply or deployment.
+
+
+## Production assignment eligibility + structured Leader checklist — 2026-12-31 (Ubuntu, test-only)
+
+- Added forward migration 20261231155601_secure_production_assignment_eligibility.sql: trusted, active, non-revoked Leader/Production role checks; Designer skill must match the job type; Manager-to-Leader and assigned-Leader-to-Designer chain enforced in the existing assign_production_job operation. Replaced the global no-argument roster with production_roster(job_id, assignment_role), filtered and authorized per job.
+- Updated /api/production/roster, /manager/production and /production/ to request only candidates relevant to each job and role. Existing upload/submission flow and canonical assignment tables were retained.
+- Added forward migration 20261231160851_leader_review_structured_checklist.sql: checklist IDs must belong to the job, be unique, use Pass/Fail, and cover every required checklist row. Approval is blocked when any required item fails. Return and approval store validated results in the existing production_jobs.leader_check_results field; no parallel checklist table/system was added.
+- Updated the Leader review form and API to render/submit per-item Pass/Fail results and optional notes. Test journey rejects incomplete and failed-required approvals and checks that failure/pass outcomes are persisted.
+- Test project only: jzmfoirxibdlziiqsibt. Both migrations applied there; live catalog confirms updated SECURITY DEFINER functions use an empty search path, allow authenticated execution and deny anonymous execution.
+- Verification: npm run check 0 errors / 0 warnings (83 hints); npm run build:test Complete (existing HeroFlag3D chunk-size warning); node --check tests/production-journey.test.mjs; git diff --check; npm run test:production:journey 134 passed / 0 failed. Journey covers Digitizing, Vector, Patch and revision flows, assignment authorization, checklist enforcement, Manager approval, exact-version Support publication/delivery, release UI and customer/account isolation.
+- The first journey attempt encountered a 10-second timeout in the existing quote-request is_admin() policy path; direct helper profiling was about 2 ms and the next full rerun passed 134/134. No authorization gate was weakened.
+- Production was not read or changed. No push, commit, merge, rebase or deployment. ubuntu-round74 remains authoritative.
+
+
+## Leader/Designer Today and All production queues — 2026-12-31 (Ubuntu, test-only)
+
+- Updated the existing production jobs API and shared /production/ workspace. Leader and Designer see role-labelled Today/All controls; Today means the canonical job received/created date in America/Chicago, and All means all currently active assignments for that same operational role. The date-boundary helper was checked across ordinary, spring-forward and fall-back days (24h, 23h and 25h).
+- The query starts from the caller's active staff profile and active job_assignments for either leader or designer role, then loads only those canonical production_jobs. Manager/Admin use /api/manager/production; Support retains its own assigned-case list and does not see Leader/Designer filters.
+- Expanded tests verify old/current received dates, Today/All behavior for both Leaders and Designers, role separation, invalid scope rejection and Manager queue separation.
+- Full test-only production journey: 144 passed / 0 failed. It includes assignment eligibility and structured checklist checks, all Digitizing/Vector/Patch workflows, revisions, Manager final approval, Support approved-version publication/delivery, release isolation and cross-account denials. The public-signup rate-limit response from the external email service created no staff profile or internal role.
+- Latest-source validation after Support-specific UI adjustment: npm run check 0 errors / 0 warnings (83 hints); npm run build:test Complete with test marker jzmfoirxibdlziiqsibt. Existing HeroFlag3D client chunk (~792 kB) warning remains. node --check tests/production-journey.test.mjs and git diff --check passed.
+- No production access, commit, push, merge, rebase or deployment. ubuntu-round74 remains authoritative.
+
+
+## Admin live overview — 2026-12-31 (Ubuntu, test build)
+
+- Replaced the /admin/ placeholder with a role-guarded, read-first Business Overview. It fetches customer accounts, unassigned accounts, active Managers and the needs-review business verification queue through the existing /api/admin/clients/, /api/admin/unassigned-clients/, /api/admin/managers/ and /api/admin/business-verification/ routes.
+- Added compact previews and direct links to the existing /admin/clients/ and /admin/business-verifications/ management workspaces. No new API, database object, role or duplicate management flow was added. Data rendering uses DOM text nodes, not interpolated untrusted HTML; each section has loading/error/empty states and a refresh action.
+- Page authorization is Admin-only. tests/phase23-admin-verification.test.mjs: 30 passed / 0 failed, including Admin access, Manager/anonymous denial, dashboard metric regions and links. npm run build:test completed on test marker jzmfoirxibdlziiqsibt; existing HeroFlag3D chunk warning remains.
+- Staff directory, staff lifecycle/role grant UI, activity and consolidated reporting remain incomplete. Role grant/revoke controls were deliberately not exposed because the Q9 one-primary-role invariant must first be audited and enforced in the database/API. No Owner role or impersonation route added.
+- No production access, commit, push, merge, rebase or deployment. Ubuntu ubuntu-round74 remains authoritative.

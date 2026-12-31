@@ -153,7 +153,42 @@ try {
   const adminCookie = await login(adminUser.email);
   const managerCookie = await login(manager.email);
   const customerCookie = await login(customer.email);
+
+  const roleTarget = await mkUser('role-target', 'staff');
+  createdUsers.push(roleTarget.id);
+  const roleGrant = await api('/api/admin/assign-role', {
+    method: 'POST', cookie: adminCookie,
+    body: { profileId: roleTarget.id, roleKey: 'leader' },
+  });
+  ok('Admin can grant one primary role to a separate staff identity', roleGrant.status === 201, String(roleGrant.status));
+  const roleConflict = await api('/api/admin/assign-role', {
+    method: 'POST', cookie: adminCookie,
+    body: { profileId: roleTarget.id, roleKey: 'manager' },
+  });
+  ok('Admin cannot add a second active role', roleConflict.status === 409, String(roleConflict.status));
+  const roleRevoke = await api('/api/admin/assign-role', {
+    method: 'POST', cookie: adminCookie,
+    body: { profileId: roleTarget.id, roleKey: 'leader', revoke: true },
+  });
+  ok('Admin can revoke a different staff identity primary role', roleRevoke.status === 200, String(roleRevoke.status));
+  const roleAfterRevocation = await admin.from('user_role_assignments')
+    .select('id,revoked_at,system_roles!inner(key)')
+    .eq('profile_id', roleTarget.id)
+    .order('granted_at', { ascending: true });
+  ok('Role change preserves the revoked assignment history', !roleAfterRevocation.error &&
+    roleAfterRevocation.data?.length === 1 && !!roleAfterRevocation.data[0].revoked_at);
   const secondCookie = await login(second.email);
+
+  const selfGrant = await api('/api/admin/assign-role', {
+    method: 'POST', cookie: adminCookie,
+    body: { profileId: adminUser.id, roleKey: 'manager' },
+  });
+  ok('Admin cannot grant a second role to their own identity', selfGrant.status === 409, String(selfGrant.status));
+  const selfRevoke = await api('/api/admin/assign-role', {
+    method: 'POST', cookie: adminCookie,
+    body: { profileId: adminUser.id, roleKey: 'admin', revoke: true },
+  });
+  ok('Admin cannot revoke their own primary role', selfRevoke.status === 409, String(selfRevoke.status));
 
   // Queue authorization and contents.
   const queue = await api('/api/admin/business-verification?status=all', { cookie: adminCookie });
@@ -251,7 +286,58 @@ try {
   const contactEvent = (phoneItem?.events ?? []).find((e) => e.source === 'contact_update');
   ok('contact update recorded without status change', !!contactEvent && contactEvent.from_status === contactEvent.to_status, JSON.stringify(contactEvent));
 
-  // Admin page access: admin 200; Manager/anon redirected to login.
+  // Admin home renders the live dashboard and reuses existing management pages.
+  const adminHome = await fetch(BASE + '/admin/', {
+    headers: { cookie: adminCookie },
+    redirect: 'manual',
+  });
+  const adminHomeHtml = await adminHome.text();
+  ok('Admin overview loads for Admin', adminHome.status === 200, String(adminHome.status));
+  ok(
+    'Admin overview links existing client and verification workspaces',
+    adminHomeHtml.includes('/admin/clients/') && adminHomeHtml.includes('/admin/business-verifications/'),
+    'missing existing-workspace links',
+  );
+  ok(
+    'Admin overview provides live metrics and loading/error status regions',
+    adminHomeHtml.includes('metric-clients') && adminHomeHtml.includes('metric-unassigned') &&
+      adminHomeHtml.includes('metric-managers') && adminHomeHtml.includes('metric-verification') &&
+      adminHomeHtml.includes('overview-status'),
+    'dashboard regions missing',
+  );
+
+  const managerHome = await fetch(BASE + '/admin/', {
+    headers: { cookie: managerCookie },
+    redirect: 'manual',
+  });
+  ok('Manager cannot open Admin overview', managerHome.status === 302 || managerHome.status === 403, String(managerHome.status));
+
+  const anonymousHome = await fetch(BASE + '/admin/', { redirect: 'manual' });
+  ok('anonymous user cannot open Admin overview', anonymousHome.status === 302 || anonymousHome.status === 401 || anonymousHome.status === 403, String(anonymousHome.status));
+
+  // Staff directory uses the existing profiles, staff_profiles and trusted role records.
+  const staffDirectory = await api('/api/admin/staff/?page_size=50&q=' + encodeURIComponent(adminUser.email), { cookie: adminCookie });
+  ok('Admin can read the staff directory', staffDirectory.status === 200, JSON.stringify(staffDirectory.body?.error));
+  ok('Staff directory returns paged rows and review metadata', Array.isArray(staffDirectory.body?.staff) &&
+    typeof staffDirectory.body?.meta?.total === 'number' && typeof staffDirectory.body?.meta?.multiple_roles === 'number' &&
+    typeof staffDirectory.body?.meta?.missing_staff_profile === 'number');
+  const adminRow = (staffDirectory.body?.staff ?? []).find((row) => row.profile_id === adminUser.id);
+  ok('Directory resolves the signed-in Admin from trusted role rows', !!adminRow && adminRow.active_roles.some((role) => role.key === 'admin'));
+
+  const staffPage = await fetch(BASE + '/admin/staff/', { headers: { cookie: adminCookie }, redirect: 'manual' });
+  const staffPageHtml = await staffPage.text();
+  ok('Admin staff directory page loads for Admin', staffPage.status === 200, String(staffPage.status));
+  ok('Staff directory page exposes review flags and primary-role filters', staffPageHtml.includes('Multiple active roles') &&
+    staffPageHtml.includes('Primary role') && staffPageHtml.includes('staff-review-filter'));
+
+  const managerStaffApi = await api('/api/admin/staff/', { cookie: managerCookie });
+  ok('Manager cannot read the staff directory API', managerStaffApi.status === 403, String(managerStaffApi.status));
+  const anonymousStaffApi = await api('/api/admin/staff/');
+  ok('Anonymous user cannot read the staff directory API', anonymousStaffApi.status === 403, String(anonymousStaffApi.status));
+  const managerStaffPage = await fetch(BASE + '/admin/staff/', { headers: { cookie: managerCookie }, redirect: 'manual' });
+  ok('Manager cannot open the staff directory page', managerStaffPage.status === 302 || managerStaffPage.status === 403, String(managerStaffPage.status));
+
+  // Existing Admin verification page access remains unchanged.
   const pageAdmin = await api('/admin/business-verifications/', { cookie: adminCookie });
   ok('admin page loads for Admin', pageAdmin.status === 200, String(pageAdmin.status));
   const pageManager = await api('/admin/business-verifications/', { cookie: managerCookie });
