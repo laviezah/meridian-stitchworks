@@ -1,4 +1,4 @@
-# Migration ledger — design (G0.3), not yet applied
+# Migration ledger — design and status (G0.3)
 
 ## Problem
 
@@ -17,7 +17,7 @@ migration (0102+), and reconcile each environment separately.
 
 ```sql
 create table if not exists public.migrations_applied (
-  version    integer primary key,
+  version    bigint primary key,
   name       text not null,
   checksum   text,
   applied_at timestamptz not null default now(),
@@ -51,8 +51,15 @@ Guard (`scripts/apply_mig.mjs` extension, or a new `scripts/ledger-check.mjs`):
 
 ## Status
 
-**Mechanism implemented (test DB).** `scripts/ledger-check.mjs` (`--init` / `--dry-run` / `--record <v>`) and `public.migrations_applied (version bigint pk, name, checksum, applied_at, applied_by)` now exist in the test DB. `--dry-run` is clean: 99 on-disk migrations (through `20261223140947_...`), 0 ledger entries, 99 pending, no drift/duplicates. The ledger is **deliberately left empty** — backfilling would assert applied history that is not per-version verified (the existing object-existence reconciliation covers ~0001–0066; 0067–0101 need their own checks). `--record` is the operator step after each real apply (smoke-tested, then removed so the ledger stays honest).
+**Mechanism implemented (test DB), hardened, and table secured.**
 
-**Findings:** migration filenames mix numeric (`1_`–`101_`, with gaps) and timestamp-based (`20261223140947_...`) names, so ordering-based "hole below max" detection is unreliable — the guard therefore refuses only drift (ledger entry not on disk) and duplicates, and treats pending as informational. A numeric `integer` version column would overflow the 14-digit timestamp names, so it is `bigint`.
+- `scripts/ledger-check.mjs` (`--init` / `--dry-run` / `--record <v>`) and `public.migrations_applied (version bigint pk, name, checksum, applied_at, applied_by)` exist in the test DB.
+- Hardening (G0.3 follow-up): `--dry-run` fails closed on a missing table or any ledger read error; every ledger row's `name` and SHA-256 `checksum` is compared with the on-disk file (content drift is a problem); `--record` rejects duplicate on-disk versions, verifies an existing row before writing, and refuses a mismatch (a matching replay exits 0). pg's bigint-as-text version is normalised before matching.
+- Table secured (`0102_secure_migrations_ledger.sql`, applied to the test DB): RLS enabled, no policies, and all privileges revoked from `anon`/`authenticated`/`public`; `postgres`/`service_role` retain maintenance access (both BYPASSRLS). `anon` SELECT/INSERT returns 42501; service_role still reads 0 rows.
+- Verification: 15/15 checks (clean dry-run, checksum mismatch, record/re-record/mismatch, duplicate on-disk, missing table, ledger left empty).
+- The ledger is **deliberately left empty** — backfilling would assert applied history that is not per-version verified (the existing object-existence reconciliation covers ~0001–0066; 0067–0101 need their own checks). 0102 is applied but unrecorded pending that decision. `--dry-run` reports 100 on-disk migrations (through `20261223140947_...`), 0 ledger entries, 100 pending, no drift/duplicates.
+- `npm run check` 0 errors/0 warnings (83 hints); `test:security:no-rls-tables` 28/28 on a clean rerun (one initial run hit a stale signup fixture, then passed).
+
+**Findings:** migration filenames mix numeric (`1_`–`101_`, with gaps) and timestamp-based (`20261223140947_...`) names, so ordering-based "hole below max" detection is unreliable — the guard therefore refuses drift (ledger entry not on disk), content changes (name/checksum mismatch), and duplicates, and treats pending as informational. A numeric `integer` version column would overflow the 14-digit timestamp names, so it is `bigint`.
 
 **Still owner decisions:** backfilling the ledger (which versions to assert applied, per the reconciliation evidence), and the separate production reconciliation (do not backfill/claim production history without a verified connection).

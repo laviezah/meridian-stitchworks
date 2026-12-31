@@ -88,6 +88,21 @@ try {
   const cm = await login(mgr.email);
   const cc = await login(cust.email);
 
+  // ── 0. Establish a business-verified customer before quote acceptance.
+  //    The gate (can_create_order) requires status='verified'; new accounts
+  //    start 'pending' (0084). The assigned manager is authorized via
+  //    managed_account_ids() to decide verification. This is a fixture setup
+  //    step — the app gate itself is not weakened.
+  const mgrClient = await signInClient(mgr.email);
+  const verifyRes = await mgrClient.rpc('admin_set_business_verification', {
+    p_account_id: acc,
+    p_status: 'verified',
+    p_reason: 'workflow e2e setup: verified customer',
+  });
+  ok('setup: manager verifies the customer business account', !!verifyRes.data, verifyRes.error?.message ?? '');
+  ok('setup: verification status is now verified', (await admin.from('customer_business_verifications').select('status').eq('account_id', acc).single()).data?.status === 'verified',
+    'status=' + (await admin.from('customer_business_verifications').select('status').eq('account_id', acc).single()).data?.status);
+
   // ── 1. Submit: 201 + sequential QT + auto-assignment + workflow event + notification ──
   const submit = await api('/api/quotes/request', {
     method: 'POST', cookie: cc,

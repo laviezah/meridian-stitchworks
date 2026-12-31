@@ -84,6 +84,8 @@ Phase 1 is limited to:
 12. Existing Manager auto-assignment behavior remains primary-Manager-first.
 13. RLS, RPC and API tests verify server/database authorization, not only UI visibility.
 
+**G0.1 mapping (2026-12-30):** 1–2, 13 → `test:phase1:authz` + `test:auth:audit`; 3–5, 13 → `test:phase1:authz`; 6–8 → support authorization (recorded 41/41; no standalone npm script — wire into G0.6); 9–10 → `test:phase1:integrity82`; 11–12 → `test:production:journey` + `test:workflow`; 13 → `test:rls`, `test:auth:audit`, `test:phase1:authz`.
+
 **Explicitly out of scope for Phase 1:** signup changes, intake hardening, quote pricing, quote approval/acceptance changes, Direct Orders, repeat orders, Free Trial and proof/sample implementation. Those remain in their later phases.
 
 **Prerequisite foundation (earlier rounds, not Part A–D of this Phase 1):** Supabase SSR/auth integration and route protection, RLS/Storage baseline, shared authenticated layout and `identity_kind`/realm routing, and the Admin `manager_client_assignments`/Unassigned clients screen remain prerequisites tracked in the foundation work; they are not repeated here as Phase 1 scope.

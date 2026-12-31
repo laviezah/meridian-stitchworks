@@ -2492,13 +2492,27 @@ Documentation-only; no source, migrations, tests, database, environment, deploy,
 
 - G0.6 CI scope: extended `.github/workflows/ci.yml` `db-and-e2e` job with the suites the plan's F8 found missing — Replacement RPC 19/19 + HTTP 13/13, Repeat 30/30 (`test:e2e:repeat`), Route middleware 19/19 (incl. no-slash), and Production journey 120/120. All green locally (production-journey re-confirmed 120/120).
 - G0.7 H8 service-role audit: `docs/service-role-audit.md`. Correction to F13: actual is **2** privileged-client routes (`auth/signup.ts` atomic via RPC — 3/3; `manager/queue.ts` read-only `quote_workflow_status_batch` batch), not 12/8; neither is a non-transactional write. Rule recorded for any future admin-client write.
-- G0.3 migration ledger: `docs/migration-ledger-design.md` (design only, not applied — additive `public.migrations_applied` + guard that refuses gaps/duplicates/regressions, `--dry-run`; test-DB apply and production reconciliation are owner decisions).
+- G0.3 migration ledger: implemented in the test DB (`scripts/ledger-check.mjs` + `public.migrations_applied`) and hardened/secured; see the G0.3 section below and `docs/migration-ledger-design.md`. Backfill and production reconciliation remain owner decisions.
 - No push/deploy/production.
 
 ---
 
 ## G0.3 ledger implemented (test DB; no push/deploy/production)
 
-- `scripts/ledger-check.mjs` (`--init` / `--dry-run` / `--record <v>`) + `public.migrations_applied (version bigint pk, name, checksum, applied_at, applied_by)` in the **test** DB. `--dry-run` clean: 99 on-disk (through `20261223140947_...`), 0 ledger entries, 99 pending, no drift/duplicates. `--record` smoke-tested then removed, so the ledger stays empty/honest pending a backfill decision.
+- `scripts/ledger-check.mjs` (`--init` / `--dry-run` / `--record <v>`) + `public.migrations_applied (version bigint pk, name, checksum, applied_at, applied_by)` in the **test** DB. `--dry-run` clean: 100 on-disk (through `20261223140947_...`, incl. 0102), 0 ledger entries, 100 pending, no drift/duplicates. 0102 (ledger lockdown) is applied but unrecorded; `--record` is the operator step after each real apply. Hardening follow-up below.
 - Guard refuses drift (ledger entry not on disk) and duplicates; pending is informational. Numeric `integer` version would overflow the 14-digit timestamp names, so it is `bigint`. Migration filenames mix numeric (`1_`–`101_`, gapped) and timestamp-based names, so ordering-based hole detection was removed as unreliable.
 - Backfill (which versions to assert applied) and the separate production reconciliation remain owner decisions. No push/deploy/production.
+
+## G0.3 hardening pass (test DB; no push/deploy/production)
+
+- Hardened `scripts/ledger-check.mjs`:
+  - `--dry-run` fails closed: a missing ledger table or any ledger read error exits 1 (no more silent empty ledger).
+  - Compares every ledger row's `name` and SHA-256 `checksum` with the on-disk migration; content drift is a problem, not just missing versions.
+  - `--record` rejects duplicate on-disk versions, verifies any existing row (name/checksum) before writing, and refuses a mismatch; a matching replay exits 0.
+  - Normalises pg's bigint-as-text `version` before matching.
+- Secured the table in `0102_secure_migrations_ledger.sql` (applied to the test DB): RLS enabled, no policies, all privileges revoked from `anon`/`authenticated`/`public`; `postgres`/`service_role` retain maintenance access (BYPASSRLS). Verified: `anon` SELECT/INSERT -> 42501; service_role still reads 0 rows; ledger 0 rows.
+- Verification: 15/15 checks — clean dry-run, checksum mismatch exits 1, record/re-record/mismatch behavior, duplicate on-disk exits 1, missing table exits 1 and is reported, ledger left empty.
+- `npm run check` 0 errors/0 warnings (83 hints); `test:security:no-rls-tables` 28/28 on a clean rerun (one initial run hit a stale signup fixture, then passed).
+- Ledger intentionally still empty (no backfill); 0102 is applied but unrecorded pending the backfill decision. No push/deploy/production.
+- E2E plan reconciled with Round 74: direction confirmed (Gate G0 → phases; canonical order path; owner decisions; test-only), basis updated from `42b0467`/2026-12-28 to `3323013`/Round 74. Execution order: G0.1 matrix → Phase 1 acceptance checklist → Phase 2 H2/H4 (Phase 3 only after G0.2 + D1).
+- `tests/ledger-guard.test.mjs` (13/13) and the `npm run test:ledger` script added; the test leaves the ledger in its pre-test state (0 rows).
